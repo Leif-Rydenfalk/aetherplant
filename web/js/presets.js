@@ -40,6 +40,42 @@ export const WEATHER_NAMES = [
 ];
 
 export const PRESETS = {
+  alphaPluck: {
+    name: 'Mysterious Alpha Pluck (Dark Magical 2011)',
+    cat: 'Alpha Dark',
+    harmLevel: 0.72, harmTilt: -0.32, wtLevel: 0.58, wtA: 2, wtB: 3, wtMorph: 0.34,
+    unison: 3, detune: 9, fmDepth: 92, fmRatio: 2.0, fmDecay: 0.14,
+    subLevel: 0.18, noiseLevel: 0.025, pianoHammer: 0.42, shimmer: 0.22, drive: 0.14,
+    filterMode: 0, cutoff: 1450, reso: 2.4, filterEnv: 2800,
+    atk: 0.004, dec: 0.85, sus: 0.06, rel: 1.85,
+    lfo1Rate: 0.55, lfo1Cut: 0.10, lfo1Vib: 0.06, lfo2Rate: 0.22, lfo2Morph: 0.28,
+    width: 0.82, distMode: 0, harmOct: 0,
+    harmonics: [1.0, 0.36, 0.52, 0.14, 0.24, 0.08, 0.12, 0.05, 0.06, 0.03, 0.04, 0.02, 0.02, 0.01, 0.01, 0.0],
+  },
+  moogBass: {
+    name: 'Vintage Moog Ladder Bass (Fat Dark Analog)',
+    cat: 'Alpha Dark',
+    harmLevel: 0.82, harmTilt: -0.35, wtLevel: 0.88, wtA: 1, wtB: 9, wtMorph: 0.28,
+    unison: 3, detune: 11, fmDepth: 28, fmRatio: 1.0, fmDecay: 0.22,
+    subLevel: 0.96, noiseLevel: 0.01, pianoHammer: 0.0, shimmer: 0.0, drive: 0.36,
+    filterMode: 0, cutoff: 340, reso: 2.6, filterEnv: 920,
+    atk: 0.012, dec: 0.55, sus: 0.72, rel: 0.55,
+    lfo1Rate: 0.45, lfo1Cut: 0.14, lfo1Vib: 0.02, lfo2Rate: 0.18, lfo2Morph: 0.15,
+    width: 0.35, distMode: 0, harmOct: -1,
+    harmonics: [1.0, 0.78, 0.58, 0.42, 0.30, 0.20, 0.14, 0.09, 0.06, 0.04, 0.02, 0.01, 0, 0, 0, 0],
+  },
+  darkTapePad: {
+    name: 'Mysterious Dark Tape Pad (Alpha Fog)',
+    cat: 'Alpha Dark',
+    harmLevel: 0.48, harmTilt: -0.55, wtLevel: 0.86, wtA: 2, wtB: 6, wtMorph: 0.44,
+    unison: 5, detune: 21, fmDepth: 24, fmRatio: 1.5, fmDecay: 1.4,
+    subLevel: 0.38, noiseLevel: 0.045, pianoHammer: 0.0, shimmer: 0.18, drive: 0.16,
+    filterMode: 0, cutoff: 980, reso: 1.8, filterEnv: 640,
+    atk: 0.95, dec: 1.8, sus: 0.82, rel: 3.4,
+    lfo1Rate: 0.32, lfo1Cut: 0.18, lfo1Vib: 0.11, lfo2Rate: 0.14, lfo2Morph: 0.42,
+    width: 0.96, distMode: 0, harmOct: 0,
+    harmonics: [1.0, 0.52, 0.44, 0.18, 0.22, 0.10, 0.08, 0.05, 0.04, 0.02, 0.02, 0.01, 0.01, 0, 0, 0],
+  },
   feltPiano: {
     name: 'Nostalgic Felt Piano (C418 / Minecraft Style)',
     cat: 'Piano',

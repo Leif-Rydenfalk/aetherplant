@@ -382,13 +382,13 @@ function scheduleStep(stepIndex, time) {
     }
   }
 
-  // 4. Bass
+  // 4. Bass (Moog Bass by default on dark Alpha tracks!)
   if (trackEnabled.bass) {
     const bp = songData.bassPattern[step];
     if (bp) {
       const root = songData.bassRoots[bar];
-      const bPreset = state.hardBass ? 'aetherBass' : 'subWarmBass';
-      playPresetVoice(bPreset, root + (bp === 2 ? 12 : 0), 0.76, stepDur * 6.0, time, state.hardBass ? 0.55 : 0.42);
+      const bPreset = state.hardBass ? 'aetherBass' : (songData.bassPreset || 'moogBass');
+      playPresetVoice(bPreset, root + (bp === 2 ? 12 : 0), 0.84, stepDur * 7.5, time, state.hardBass ? 0.55 : 0.54);
     }
   }
 
@@ -1110,7 +1110,7 @@ function buildAtlasAndRooms() {
 }
 
 buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); syncBirdUI(); syncSfxUI();
-loadSong('swedenDream'); renderFxChainBar(); renderVisualizer();
+loadSong('moogCityAlpha'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
   b.textContent = '🦀 Rust/WASM 54KB DSP Active';
