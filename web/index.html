@@ -195,6 +195,23 @@
 
   <!-- TAB 0: 120+ PROCEDURAL SOUND ATLAS & EMBERWILD 24-RAY RAYTRACED ACOUSTICS -->
   <div class="tab-panel active" data-panel="atlas">
+    <section class="mod pink" style="border-color:rgba(244,63,94,0.5);">
+      <div class="mod-head">
+        <div class="mod-title"><span class="mod-dot"></span>10+ Min Evolving Dark-Moll Dread Symphonies (Game Entry Music + 65s Dying Reverb Swell)</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          <select id="dreadTrackSelect" class="sel"></select>
+          <button id="dreadPlayBtn" class="btn play">🌑 Start 11m Evolving Dread</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div id="dreadActBtns" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+        <span id="dreadStatus" style="font-size:11px;color:var(--gold);font-weight:700;">Ready • Click Start or Jump to any Act (I–VI)</span>
+      </div>
+      <div style="height:8px;background:#0a0e1b;border:1px solid var(--border);border-radius:99px;overflow:hidden;">
+        <div id="dreadProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22d3ee,#a855f7,#f43f5e,#fbbf24);transition:width 0.25s;"></div>
+      </div>
+    </section>
+
     <section class="mod violet">
       <div class="mod-head">
         <div class="mod-title"><span class="mod-dot"></span>Emberwild 24-Ray Procedural Raytraced Acoustics (Live Room Simulator)</div>

@@ -10,6 +10,7 @@ import {
 import { SONGS } from './songs.js';
 import { CATALOG_100, CATALOG_CATEGORIES } from './catalog100.js';
 import { ACOUSTIC_ROOMS, measureRoom } from './emberwild-acoustics.js';
+import { DREAD_TRACKS, ACTS, DreadConductor } from './dread-conductor.js';
 
 const $ = (id) => document.getElementById(id);
 const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -1115,7 +1116,80 @@ function buildAtlasAndRooms() {
   renderAtlasGrid();
 }
 
-buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); syncBirdUI(); syncSfxUI();
+// =========================================================================
+// 8. 10+ MINUTE EVOLVING DARK-MOLL DREAD CONDUCTOR UI
+// =========================================================================
+const dreadConductor = new DreadConductor({
+  playVoice: (preset, midi, vel, dur, offsetSec, gain) => {
+    ensureAudio();
+    playPresetVoice(preset, midi, vel, dur, ctx.currentTime + offsetSec, gain);
+  },
+  playDrum: (kind, offsetSec, gain) => {
+    ensureAudio();
+    playDrum(kind, ctx.currentTime + offsetSec, gain);
+  },
+  playBell: (offsetSec, gain) => {
+    ensureAudio();
+    const st = wasm.renderSfx(ctx.sampleRate, 3, 0.36, 3.8, 0.96, 0.05, 0.32, (Math.random() * 1e9) | 0);
+    const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+    if (buf) {
+      const s = ctx.createBufferSource(); s.buffer = buf;
+      const g = ctx.createGain(); g.gain.value = gain;
+      s.connect(g).connect(masterIn); s.start(ctx.currentTime + offsetSec);
+    }
+  },
+  setSwell: (isSwell, wetness) => {
+    state.reverbMix = wetness;
+    state.endlessSpace = true;
+    state.infDelay = isSwell;
+    if (ctx && spaceFbGains.length) {
+      const fb = isSwell ? 0.978 : 0.945;
+      spaceFbGains.forEach(g => g.gain.setTargetAtTime(fb, ctx.currentTime, 0.4));
+      verbWetGain.gain.setTargetAtTime(wetness * 3.2, ctx.currentTime, 0.3);
+      verbDryGain.gain.setTargetAtTime(isSwell ? 0.02 : Math.max(0.06, 1 - wetness * 0.94), ctx.currentTime, 0.3);
+    }
+  },
+  onUpdate: ({ track, elapsed, frac, act, intensity }) => {
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    $('dreadProgressBar').style.width = `${(frac * 100).toFixed(1)}%`;
+    $('dreadStatus').textContent = `${act.name} • ${fmt(elapsed)} / ${fmt(track.durationSec)} • Dread ${Math.round(intensity * 100)}% • Layers: ${act.layers.join(', ')}`;
+    document.querySelectorAll('#dreadActBtns button').forEach((b, i) => b.classList.toggle('active-toggle', i === act.id));
+  },
+});
+
+function buildDreadUI() {
+  const sel = $('dreadTrackSelect');
+  Object.entries(DREAD_TRACKS).forEach(([k, t]) => {
+    const o = document.createElement('option'); o.value = k; o.textContent = t.name; sel.appendChild(o);
+  });
+  const ab = $('dreadActBtns');
+  ACTS.forEach((a, idx) => {
+    const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = a.name;
+    b.addEventListener('click', () => {
+      ensureAudio();
+      dreadConductor.trackKey = sel.value;
+      dreadConductor.jumpToAct(idx);
+      $('dreadPlayBtn').textContent = '■ Stop Dread Symphony';
+      $('dreadPlayBtn').classList.add('active');
+    });
+    ab.appendChild(b);
+  });
+  $('dreadPlayBtn').addEventListener('click', () => {
+    ensureAudio();
+    const btn = $('dreadPlayBtn');
+    if (dreadConductor.running) {
+      dreadConductor.stop();
+      btn.textContent = '🌑 Start 11m Evolving Dread';
+      btn.classList.remove('active');
+    } else {
+      dreadConductor.start(sel.value, 0);
+      btn.textContent = '■ Stop Dread Symphony';
+      btn.classList.add('active');
+    }
+  });
+}
+
+buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); buildDreadUI(); syncBirdUI(); syncSfxUI();
 loadSong('elegyOfDeath'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');

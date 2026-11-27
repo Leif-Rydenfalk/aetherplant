@@ -5,6 +5,7 @@ import { PRESETS, BIRD_SPECIES, SFX_PRESETS, DRUM_NAMES, REVERB_IR_NAMES, MATERI
 import { SONGS } from '../web/js/songs.js';
 import { CATALOG_100 } from '../web/js/catalog100.js';
 import { ACOUSTIC_ROOMS, measureRoom } from '../web/js/emberwild-acoustics.js';
+import { DREAD_TRACKS, ACTS, evaluateArc } from '../web/js/dread-conductor.js';
 
 await wasm.ready();
 
@@ -89,4 +90,20 @@ test('Emberwild 24-ray procedural acoustics compatibility (open, wood, wool, cav
   assert.ok(m.stoneCavern.reverb.decay > m.woodCabin.reverb.decay * 3, 'stone cavern rings much longer than wood cabin');
   assert.ok(m.woolSanctuary.reverb.wet < m.woodCabin.reverb.wet && m.woolSanctuary.reverb.damp < m.woodCabin.reverb.damp, 'wool absorbs highs');
   assert.ok(m.deepVault.reverb.decay > m.stoneCavern.reverb.decay, 'deep vault is longer than stone cavern');
+});
+test('10+ minute Evolving Dark-Moll Dread Symphonies cover 6 Acts with 60s+ dying reverb swell', () => {
+  const keys = Object.keys(DREAD_TRACKS);
+  assert.ok(keys.length >= 5, `expected >=5 dread tracks, got ${keys.length}`);
+  for (const k of keys) {
+    const tr = DREAD_TRACKS[k];
+    assert.ok(tr.durationSec >= 600, `${k}: >= 10 minutes (${tr.durationSec}s)`);
+    const swellDur = (1 - ACTS[5].startFrac) * tr.durationSec;
+    assert.ok(swellDur >= 60, `${k}: dying reverb swell >= 60s (${swellDur.toFixed(1)}s)`);
+    const a1 = evaluateArc(10, tr.durationSec);
+    const a5 = evaluateArc(tr.durationSec * 0.84, tr.durationSec);
+    const a6 = evaluateArc(tr.durationSec * 0.94, tr.durationSec);
+    assert.equal(a1.act.id, 0);
+    assert.ok(a5.intensity > 0.9, `${k}: apex reaches >90% dread`);
+    assert.equal(a6.isSwell, true, `${k}: ends in dying reverb swell`);
+  }
 });
