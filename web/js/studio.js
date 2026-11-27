@@ -8,6 +8,8 @@ import {
   BIRD_SPECIES, BIRD_CONTOURS, SFX_PRESETS, packParams64,
 } from './presets.js';
 import { SONGS } from './songs.js';
+import { CATALOG_100, CATALOG_CATEGORIES } from './catalog100.js';
+import { ACOUSTIC_ROOMS, measureRoom } from './emberwild-acoustics.js';
 
 const $ = (id) => document.getElementById(id);
 const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -916,7 +918,127 @@ function buildWorldLab() {
   });
 }
 
-buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); syncBirdUI(); syncSfxUI();
+// =========================================================================
+// 7. 123-SOUND ATLAS & EMBERWILD 24-RAY RAYTRACED ACOUSTICS SIMULATOR
+// =========================================================================
+let currentAtlasCat = 'All';
+let currentRoomKey = 'grandCathedral';
+
+function applyRaytracedRoom(roomKey) {
+  ensureAudio();
+  currentRoomKey = roomKey;
+  const m = measureRoom(roomKey);
+  state.verbIR = m.irPreset;
+  state.verbDur = Math.max(1.2, Math.min(12.0, m.reverb.decay * 1.35));
+  state.reverbMix = Math.max(0.06, Math.min(0.95, m.reverb.wet * 1.15));
+  state.verbPre = Math.round(m.reverb.predelay * 1000);
+  state.verbShimmer = m.shimmer;
+  state.endlessSpace = roomKey === 'deepVault' || roomKey === 'grandCathedral';
+  syncUI();
+  rebuildReverbIR();
+  $('rayMetrics').textContent =
+    `24-Ray Probe → enc ${(m.probe.enclosure * 100).toFixed(0)}% • free ${m.probe.free.toFixed(1)}m • sky ${(m.probe.open * 100).toFixed(0)}% • abs ${(m.probe.absorb * 100).toFixed(0)}%  |  decay ${m.reverb.decay.toFixed(2)}s • wet ${(m.reverb.wet * 100).toFixed(0)}% • pre ${Math.round(m.reverb.predelay * 1000)}ms • damp ${Math.round(m.reverb.damp)}Hz`;
+  document.querySelectorAll('#roomPadGrid .pad-btn').forEach(b => b.classList.toggle('selected', b.dataset.room === roomKey));
+}
+
+function playCatalogItem(item, when = null) {
+  ensureAudio();
+  const t0 = when !== null ? when : ctx.currentTime;
+  if (item.type === 'sfx') {
+    const st = wasm.renderSfx(ctx.sampleRate, item.kind, item.pitch, item.dur, item.resonance, item.grit, item.brightness, (Math.random() * 1e9) | 0);
+    const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+    if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; const g = ctx.createGain(); g.gain.value = 0.88; s.connect(g).connect(masterIn); s.start(t0); }
+  } else if (item.type === 'mat') {
+    const st = wasm.renderMaterial(ctx.sampleRate, item.mat, item.act, item.intensity ?? 1.0, item.pitch ?? 1.0, (Math.random() * 1e9) | 0);
+    const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+    if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; const g = ctx.createGain(); g.gain.value = 0.90; s.connect(g).connect(masterIn); s.start(t0); }
+  } else if (item.type === 'weather') {
+    const st = wasm.renderWeather(ctx.sampleRate, item.kind, item.dur ?? 3.5, item.intensity ?? 0.85, item.brightness ?? 0.55, (Math.random() * 1e9) | 0);
+    const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+    if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; const g = ctx.createGain(); g.gain.value = 0.65; s.connect(g).connect(masterIn); s.start(t0); }
+  } else if (item.type === 'bird') {
+    const sp = BIRD_SPECIES[item.species];
+    if (sp) playBird(sp, t0, 0.72);
+  } else if (item.type === 'drum') {
+    playDrum(item.kind, t0, 0.82);
+  } else if (item.type === 'voice') {
+    const notes = item.chord || [item.midi || 60];
+    notes.forEach((m, i) => playPresetVoice(item.preset, m, 0.78, item.dur || 2.6, t0 + i * 0.08, 0.45));
+  }
+}
+
+function renderAtlasGrid() {
+  const q = ($('atlasSearch').value || '').trim().toLowerCase();
+  const grid = $('atlasPadGrid'); grid.innerHTML = '';
+  const items = CATALOG_100.filter(it =>
+    (currentAtlasCat === 'All' || it.cat === currentAtlasCat) &&
+    (!q || it.name.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q))
+  );
+  items.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'pad-btn';
+    btn.innerHTML = `<span class="pad-name">${item.name}</span><span class="pad-meta">${item.cat} • Rust/WASM</span>`;
+    btn.addEventListener('click', () => playCatalogItem(item));
+    grid.appendChild(btn);
+  });
+}
+
+function buildAtlasAndRooms() {
+  const rg = $('roomPadGrid'); rg.innerHTML = '';
+  Object.entries(ACOUSTIC_ROOMS).forEach(([key, room]) => {
+    const btn = document.createElement('button');
+    btn.className = 'pad-btn' + (key === currentRoomKey ? ' selected' : '');
+    btn.dataset.room = key;
+    btn.innerHTML = `<span class="pad-name">🏛 ${room.name}</span><span class="pad-meta">${room.desc}</span>`;
+    btn.addEventListener('click', () => {
+      applyRaytracedRoom(key);
+      // Audition a felt piano note + arrow click in the newly raytraced room!
+      playPresetVoice('feltPiano', 62, 0.82, 2.2, ctx.currentTime, 0.65);
+    });
+    rg.appendChild(btn);
+  });
+
+  const cbar = $('atlasCatBar'); cbar.innerHTML = '';
+  CATALOG_CATEGORIES.forEach(cat => {
+    const b = document.createElement('button');
+    b.className = 'btn sm' + (cat === currentAtlasCat ? ' active-toggle' : '');
+    const count = cat === 'All' ? CATALOG_100.length : CATALOG_100.filter(x => x.cat === cat).length;
+    b.textContent = `${cat} (${count})`;
+    b.addEventListener('click', () => {
+      currentAtlasCat = cat;
+      cbar.querySelectorAll('button').forEach(el => el.classList.toggle('active-toggle', el === b));
+      renderAtlasGrid();
+    });
+    cbar.appendChild(b);
+  });
+
+  $('atlasSearch').addEventListener('input', renderAtlasGrid);
+  $('bowComboBtn').addEventListener('click', () => {
+    ensureAudio();
+    const t = ctx.currentTime;
+    const byId = (id) => CATALOG_100.find(x => x.id === id);
+    playCatalogItem(byId('bow_draw'), t);
+    playCatalogItem(byId('bow_twang'), t + 0.42);
+    playCatalogItem(byId('arrow_whoosh'), t + 0.48);
+    playCatalogItem(byId('arrow_wood'), t + 0.78);
+  });
+  $('playShowcaseBtn').addEventListener('click', () => {
+    ensureAudio();
+    const t = ctx.currentTime;
+    const byId = (id) => CATALOG_100.find(x => x.id === id);
+    playCatalogItem(byId('amb_2'), t);              // Soft Rain
+    playCatalogItem(byId('heav_felt_c418'), t + 0.1);
+    playCatalogItem(byId('bird_robin'), t + 1.0);
+    playCatalogItem(byId('heav_harp_up'), t + 1.8);
+    playCatalogItem(byId('bow_twang'), t + 2.8);
+    playCatalogItem(byId('arrow_whoosh'), t + 2.9);
+    playCatalogItem(byId('heav_528'), t + 3.4);
+  });
+
+  renderAtlasGrid();
+}
+
+buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); syncBirdUI(); syncSfxUI();
 loadSong('swedenDream'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');

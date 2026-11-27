@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as wasm from '../web/js/wasm.js';
 import { PRESETS, BIRD_SPECIES, SFX_PRESETS, DRUM_NAMES, REVERB_IR_NAMES, MATERIAL_NAMES, MATERIAL_ACTIONS, WEATHER_NAMES, packParams64 } from '../web/js/presets.js';
 import { SONGS } from '../web/js/songs.js';
+import { CATALOG_100 } from '../web/js/catalog100.js';
+import { ACOUSTIC_ROOMS, measureRoom } from '../web/js/emberwild-acoustics.js';
 
 await wasm.ready();
 
@@ -49,4 +51,29 @@ test('all songs reference valid presets', () => {
     assert.ok(PRESETS[s.preset], `${k}: ${s.preset}`);
     if (s.padPreset) assert.ok(PRESETS[s.padPreset], `${k}: ${s.padPreset}`);
   }
+});
+test('100+ procedural sound catalog (123 sounds incl. bow/arrow & heavenly) all render cleanly', () => {
+  assert.ok(CATALOG_100.length >= 100, `expected >=100 sounds, got ${CATALOG_100.length}`);
+  for (const item of CATALOG_100) {
+    let st = null;
+    if (item.type === 'sfx') st = wasm.renderSfx(22050, item.kind, item.pitch, Math.min(item.dur, 0.6), item.resonance, item.grit, item.brightness, 11);
+    else if (item.type === 'mat') st = wasm.renderMaterial(22050, item.mat, item.act, item.intensity ?? 1, item.pitch ?? 1, 22);
+    else if (item.type === 'weather') st = wasm.renderWeather(22050, item.kind, 1.6, item.intensity ?? 0.85, item.brightness ?? 0.55, 33);
+    else if (item.type === 'bird') { const b = BIRD_SPECIES[item.species]; st = wasm.renderBird(22050, b.baseFreq, b.sweep, b.contour, b.trillRate, b.trillDepth, b.syllables, b.spacing, b.sylDur, b.brightness, b.breath, 44); }
+    else if (item.type === 'drum') st = wasm.renderDrum(22050, item.kind, 1.0, 0.35, 0.7, 55);
+    else if (item.type === 'voice') st = wasm.renderVoice(packParams64(PRESETS[item.preset]), 22050, 261.63, 0.4, 0.8, 66);
+    assertStereo(st, `catalog:${item.id}`);
+  }
+});
+test('Emberwild 24-ray procedural acoustics compatibility (open, wood, wool, cave, cathedral, deep)', () => {
+  const m = {};
+  for (const k of Object.keys(ACOUSTIC_ROOMS)) {
+    m[k] = measureRoom(k);
+    const ir = wasm.renderReverbIR(22050, m[k].irPreset, Math.min(2.0, m[k].reverb.decay), 0.7, m[k].shimmer);
+    assertStereo(ir, `roomIR:${k}`);
+  }
+  assert.ok(m.openMeadow.reverb.wet < 0.05 && m.openMeadow.probe.open > 0.9, 'open meadow is dry');
+  assert.ok(m.stoneCavern.reverb.decay > m.woodCabin.reverb.decay * 3, 'stone cavern rings much longer than wood cabin');
+  assert.ok(m.woolSanctuary.reverb.wet < m.woodCabin.reverb.wet && m.woolSanctuary.reverb.damp < m.woodCabin.reverb.damp, 'wool absorbs highs');
+  assert.ok(m.deepVault.reverb.decay > m.stoneCavern.reverb.decay, 'deep vault is longer than stone cavern');
 });

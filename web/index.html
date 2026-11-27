@@ -162,7 +162,8 @@
 
 <div class="tabs">
   <div class="tab-group">
-    <button class="tab-btn active" data-tab="synth">🎛 Parametric Synth &amp; Endless Space FX</button>
+    <button class="tab-btn active" data-tab="atlas">✨ 120+ Sound Atlas &amp; Raytraced Acoustics</button>
+    <button class="tab-btn" data-tab="synth">🎛 Parametric Synth &amp; Endless Space FX</button>
     <button class="tab-btn" data-tab="sequencer">🎼 Minecraft Piano &amp; Symphonies (12)</button>
     <button class="tab-btn" data-tab="birds">🐦 Bio-Acoustic Bird Lab (14)</button>
     <button class="tab-btn" data-tab="world">🧱 Blocks, Footsteps &amp; Weather (90)</button>
@@ -191,8 +192,32 @@
     </div>
   </section>
 
+  <!-- TAB 0: 120+ PROCEDURAL SOUND ATLAS & EMBERWILD 24-RAY RAYTRACED ACOUSTICS -->
+  <div class="tab-panel active" data-panel="atlas">
+    <section class="mod violet">
+      <div class="mod-head">
+        <div class="mod-title"><span class="mod-dot"></span>Emberwild 24-Ray Procedural Raytraced Acoustics (Live Room Simulator)</div>
+        <span id="rayMetrics" style="font-size:11px;color:var(--cyan);font-weight:700;">Select a room to cast 24 Fibonacci rays &amp; steer the Rust/WASM reverb live</span>
+      </div>
+      <div id="roomPadGrid" class="pad-grid"></div>
+    </section>
+
+    <section class="mod gold">
+      <div class="mod-head">
+        <div class="mod-title"><span class="mod-dot"></span>123 Procedural Sounds, Bow &amp; Arrow, Heavenly Sounds &amp; Ambiences</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          <input id="atlasSearch" type="text" placeholder="Search bow, heavenly, glass, rain…" style="background:#0c1020;border:1px solid var(--border);border-radius:7px;padding:5px 10px;font-size:12px;width:210px;" />
+          <button id="playShowcaseBtn" class="btn play">✦ Play Heavenly &amp; World Showcase</button>
+          <button id="bowComboBtn" class="btn gold">🏹 Fire Bow &amp; Arrow Combo</button>
+        </div>
+      </div>
+      <div id="atlasCatBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+      <div id="atlasPadGrid" class="pad-grid" style="max-height:420px;overflow-y:auto;padding-right:4px;"></div>
+    </section>
+  </div>
+
   <!-- TAB 1: PARAMETRIC SYNTH & GRAND ENDLESS SPACE FX -->
-  <div class="tab-panel active" data-panel="synth">
+  <div class="tab-panel" data-panel="synth">
     <section class="mod gold">
       <div class="mod-head">
         <div class="mod-title"><span class="mod-dot"></span>Phase Plant Performance Macros</div>
