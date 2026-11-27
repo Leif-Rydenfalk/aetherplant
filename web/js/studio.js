@@ -163,19 +163,19 @@ function ensureAudio() {
     inp.connect(verbDryGain).connect(out);
     inp.connect(verbPreN).connect(hp).connect(convNode).connect(verbWetGain).connect(out);
 
-    // 6-Line Lush Endless Space Tank (diffused long prime delays + warm damping + soft limiter)
+    // 6-Line Lush Endless Space Tank (independent non-latching delay lines + warm damping)
     spaceFbGains = [];
-    const tankClip = ctx.createWaveShaper(); tankClip.curve = makeDistCurve(0.22, 'tube');
-    const tankOut = ctx.createGain(); tankOut.gain.value = 0.42;
+    const tankOut = ctx.createGain(); tankOut.gain.value = 0.34;
     const primeTimes = [0.043, 0.067, 0.097, 0.131, 0.173, 0.227];
     const pans = [-0.9, 0.9, -0.6, 0.6, -0.3, 0.3];
     primeTimes.forEach((dt, i) => {
       const d = ctx.createDelay(0.4); d.delayTime.value = dt;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400 - i * 260;
+      const hpLine = ctx.createBiquadFilter(); hpLine.type = 'highpass'; hpLine.frequency.value = 85;
       const fb = ctx.createGain(); fb.gain.value = 0.0;
       const pan = ctx.createStereoPanner(); pan.pan.value = pans[i];
       verbPreN.connect(d);
-      d.connect(lp).connect(fb).connect(tankClip).connect(d);
+      d.connect(lp).connect(hpLine).connect(fb).connect(d);
       d.connect(pan).connect(tankOut);
       spaceFbGains.push(fb);
     });
@@ -183,18 +183,19 @@ function ensureAudio() {
     fxModules.hybridVerb = { id: 'hybridVerb', label: 'Grand Space Verb', enabled: true, input: inp, output: out };
   }
 
-  // FX 6: Cosmic Feedback Loop Bus (Out -> Delay -> Warm LP -> Soft Clip -> Chain In)
+  // FX 6: Cosmic Feedback Loop Bus (Out -> Delay -> Warm LP -> DC Blocker -> Chain In)
   fxLoopDelay = ctx.createDelay(2.5); fxLoopDelay.delayTime.value = state.loopTime / 1000;
   fxLoopFilter = ctx.createBiquadFilter(); fxLoopFilter.type = 'lowpass'; fxLoopFilter.frequency.value = 1800;
-  fxLoopGain = ctx.createGain(); fxLoopGain.gain.value = state.loopFb * 0.45;
-  const loopClip = ctx.createWaveShaper(); loopClip.curve = makeDistCurve(0.25, 'tube');
-  chainOut.connect(fxLoopDelay).connect(fxLoopFilter).connect(loopClip).connect(fxLoopGain).connect(chainIn);
+  const loopHp = ctx.createBiquadFilter(); loopHp.type = 'highpass'; loopHp.frequency.value = 90;
+  fxLoopGain = ctx.createGain(); fxLoopGain.gain.value = state.loopFb * 0.24;
+  chainOut.connect(fxLoopDelay).connect(fxLoopFilter).connect(loopHp).connect(fxLoopGain).connect(chainIn);
 
+  const dcBlock = ctx.createBiquadFilter(); dcBlock.type = 'highpass'; dcBlock.frequency.value = 24;
   compressor = ctx.createDynamicsCompressor();
   compressor.threshold.value = -10; compressor.ratio.value = 3.5; compressor.attack.value = 0.008;
   masterGain = ctx.createGain(); masterGain.gain.value = state.masterVol;
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.84;
-  chainOut.connect(compressor).connect(masterGain).connect(analyser).connect(ctx.destination);
+  chainOut.connect(dcBlock).connect(compressor).connect(masterGain).connect(analyser).connect(ctx.destination);
 
   rebuildFxChain();
   updateAllFx();
@@ -245,13 +246,13 @@ function updateAllFx() {
   delayFbR.gain.setTargetAtTime(dFb * 0.96, now, 0.04);
 
   verbPreN.delayTime.setTargetAtTime(state.verbPre / 1000, now, 0.03);
-  verbDryGain.gain.setTargetAtTime(Math.max(0.06, 1.0 - state.reverbMix * 0.94), now, 0.03);
-  verbWetGain.gain.setTargetAtTime(state.reverbMix * 3.1, now, 0.03);
-  const spaceFb = state.endlessSpace ? 0.965 : 0.62;
+  verbDryGain.gain.setTargetAtTime(Math.max(0.08, 1.0 - state.reverbMix * 0.90), now, 0.03);
+  verbWetGain.gain.setTargetAtTime(state.reverbMix * 2.1, now, 0.03);
+  const spaceFb = state.endlessSpace ? 0.84 : 0.56;
   spaceFbGains.forEach(g => g.gain.setTargetAtTime(spaceFb, now, 0.06));
 
   fxLoopDelay.delayTime.setTargetAtTime(state.loopTime / 1000, now, 0.04);
-  fxLoopGain.gain.setTargetAtTime(state.loopFb * 0.42, now, 0.04);
+  fxLoopGain.gain.setTargetAtTime(state.loopFb * 0.22, now, 0.04);
   masterGain.gain.setTargetAtTime(state.masterVol, now, 0.02);
 }
 
@@ -1222,10 +1223,12 @@ function rustTrackTitle(seed) {
   return `${n} of the ${a} (#${s} • ${k} ${sc})`;
 }
 
-let rustTrackSrc = null, rustTrackTimer = null, rustTrackStart = 0, rustTrackDur = 0, lastRustStereo = null, lastRustSr = 22050, lastRustSeed = 666;
+let rustTrackSrc = null, rustTrackTimer = null, rustTrackStart = 0, rustTrackDur = 0, lastRustStereo = null, lastRustSr = 22050, lastRustSeed = 666, lastRustBlobUrl = null;
 
 function stopRustTrack() {
   if (rustTrackSrc) { try { rustTrackSrc.stop(); } catch {} rustTrackSrc = null; }
+  const aEl = $('rustAudioEl');
+  if (aEl && !aEl.paused) { try { aEl.pause(); aEl.currentTime = 0; } catch {} }
   if (rustTrackTimer) { clearInterval(rustTrackTimer); rustTrackTimer = null; }
   $('rustPlayTrackBtn').textContent = '▶ Play Complete Rust Track';
   $('rustPlayTrackBtn').classList.remove('active');
@@ -1262,26 +1265,22 @@ async function generateAndPlayRustTrack(seedOverride = null) {
   const ms = Math.round(performance.now() - t0);
   if (!st) { $('rustTrackStatus').textContent = 'Rust/WASM render failed'; return; }
   lastRustStereo = st; lastRustSr = sr; lastRustSeed = seed;
-  const buf = wasm.stereoToAudioBuffer(ctx, st, sr);
-  if (!buf) return;
-  if (ctx.state === 'suspended') await ctx.resume();
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const g = ctx.createGain(); g.gain.value = 0.96;
-  // Direct to compressor/master so the Rust double-stacked 18s hall reverb stays crystal clean!
-  src.connect(g).connect(compressor);
-  src.onended = () => { if (rustTrackSrc === src) stopRustTrack(); };
-  src.start();
-  rustTrackSrc = src;
-  rustTrackStart = ctx.currentTime;
-  rustTrackDur = buf.duration;
+  // Play via native HTML5 <audio controls> (100% reliable in Chrome + live scrubber + volume!)
+  const aEl = $('rustAudioEl');
+  if (lastRustBlobUrl) URL.revokeObjectURL(lastRustBlobUrl);
+  lastRustBlobUrl = URL.createObjectURL(wasm.encodeWav(st.left, st.right, sr));
+  aEl.src = lastRustBlobUrl;
+  aEl.volume = Math.max(0.2, state.masterVol);
+  aEl.onended = () => stopRustTrack();
+  await aEl.play().catch(() => {});
+  rustTrackStart = performance.now() / 1000;
+  rustTrackDur = durSec;
   $('rustPlayTrackBtn').textContent = '■ Stop Rust Track';
   $('rustPlayTrackBtn').classList.add('active');
   $('rustTrackStatus').textContent = `▶ Playing: ${title} • Mixed in Rust in ${ms}ms (${durSec}s stereo + 18s double-hall swell)`;
   rustTrackTimer = setInterval(() => {
-    if (!ctx || !rustTrackSrc) return;
-    const el = Math.min(rustTrackDur, Math.max(0, ctx.currentTime - rustTrackStart));
-    const pct = (el / Math.max(1, rustTrackDur)) * 100;
+    if (!aEl || aEl.paused) return;
+    const pct = (aEl.currentTime / Math.max(1, aEl.duration || durSec)) * 100;
     $('rustTrackProgress').style.width = `${pct.toFixed(1)}%`;
   }, 150);
 }
