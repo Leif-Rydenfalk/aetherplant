@@ -1331,7 +1331,7 @@ buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAt
 loadSong('elegyOfDeath'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
-  b.textContent = '🦀 Rust/WASM 54KB DSP Active';
+  b.textContent = '🦀 Rust/WASM DSP • Safe Limiter v3';
   b.classList.remove('warn');
 }).catch(err => {
   $('wasmBadge').textContent = 'WASM Error: ' + err.message;
