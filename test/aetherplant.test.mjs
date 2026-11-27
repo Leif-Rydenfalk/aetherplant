@@ -107,3 +107,18 @@ test('10+ minute Evolving Dark-Moll Dread Symphonies cover 6 Acts with 60s+ dyin
     assert.equal(a6.isSwell, true, `${k}: ends in dying reverb swell`);
   }
 });
+test('Rust/WASM infinite procedural dark-dread track mixer generates unique tracks per seed', () => {
+  const a = wasm.renderDreadTrack(11025, 666, 16, 0.88, 0.92);
+  const b = wasm.renderDreadTrack(11025, 1337, 16, 0.88, 0.92);
+  const c = wasm.renderDreadTrack(11025, 9001, 16, 0.90, 0.95);
+  assertStereo(a, 'rustDreadTrack:666');
+  assertStereo(b, 'rustDreadTrack:1337');
+  assertStereo(c, 'rustDreadTrack:9001');
+  let diffAB = 0, diffAC = 0;
+  for (let i = 0; i < a.left.length; i += 17) {
+    diffAB += Math.abs(a.left[i] - b.left[i]);
+    diffAC += Math.abs(a.left[i] - c.left[i]);
+  }
+  assert.ok(diffAB > 25, `seeds 666 vs 1337 must be unique (diff=${diffAB.toFixed(1)})`);
+  assert.ok(diffAC > 25, `seeds 666 vs 9001 must be unique (diff=${diffAC.toFixed(1)})`);
+});

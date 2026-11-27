@@ -87,6 +87,12 @@ export function applyLongHallReverb(left, right, sr = 44100, rt60 = 9.5, wet = 0
   return copyStereo(n);
 }
 
+export function renderDreadTrack(sr = 22050, seed = 42, durSec = 60, darkness = 0.82, danger = 0.85) {
+  if (!hasWasm() || !X.synth_render_dread_track) return null;
+  const n = X.synth_render_dread_track(sr, seed >>> 0, durSec, darkness, danger);
+  return copyStereo(n);
+}
+
 export function stereoToAudioBuffer(ctx, stereo, sr) {
   if (!ctx || !stereo || !stereo.left.length) return null;
   const buf = ctx.createBuffer(2, stereo.left.length, sr);

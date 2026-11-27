@@ -1189,7 +1189,122 @@ function buildDreadUI() {
   });
 }
 
-buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); buildDreadUI(); syncBirdUI(); syncSfxUI();
+// =========================================================================
+// 9. RUST/WASM INFINITE PROCEDURAL DARK & DANGEROUS TRACK MIXER UI
+// =========================================================================
+const GOTHIC_NOUNS = ['Elegy', 'Ashes', 'Requiem', 'Catacomb', 'Oath', 'Shroud', 'Throne', 'Abyss', 'Vigil', 'Tomb', 'Dirge', 'Eclipse', 'Hollow', 'Crypt', 'Covenant', 'Lament'];
+const GOTHIC_ADJ = ['Dead King', 'Black Spire', 'Sunken Vault', 'Dying Sun', 'Pale Warden', 'Iron Crown', 'Silent Forest', 'Forgotten Bell', 'Blood Moon', 'Frozen Altar', 'Endless Pit', 'Cursed Hall', 'Last Ember', 'Weeping Stone', 'Obsidian Gate', 'Shadowed Deep'];
+const DARK_SCALES = ['Phrygian', 'Harmonic Minor', 'Locrian', 'Hungarian Minor', 'Natural Minor'];
+const DARK_KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const CURATED_DARK_SEEDS = [
+  { seed: 666, tag: '☠ #666 Abyssal Descent' },
+  { seed: 1337, tag: '🌑 #1337 Shadowed Crypt' },
+  { seed: 4096, tag: '🔔 #4096 Funeral Spire' },
+  { seed: 7777, tag: '🕯 #7777 Dead King Vigil' },
+  { seed: 9001, tag: '⚔ #9001 Dread Cathedral' },
+  { seed: 31415, tag: '🌫 #31415 Black Mist' },
+  { seed: 88888, tag: '💀 #88888 Sunken Tomb' },
+  { seed: 99999, tag: '🔥 #99999 Last Ember' },
+];
+
+function rustTrackTitle(seed) {
+  const s = (Math.abs(seed | 0) || 1) >>> 0;
+  const n = GOTHIC_NOUNS[s % GOTHIC_NOUNS.length];
+  const a = GOTHIC_ADJ[((s * 2654435761) >>> 24) % GOTHIC_ADJ.length];
+  const k = DARK_KEYS[s % 12];
+  const sc = DARK_SCALES[((s >>> 4) ^ (s * 7)) % DARK_SCALES.length];
+  return `${n} of the ${a} (#${s} • ${k} ${sc})`;
+}
+
+let rustTrackSrc = null, rustTrackTimer = null, rustTrackStart = 0, rustTrackDur = 0, lastRustStereo = null, lastRustSr = 22050, lastRustSeed = 666;
+
+function stopRustTrack() {
+  if (rustTrackSrc) { try { rustTrackSrc.stop(); } catch {} rustTrackSrc = null; }
+  if (rustTrackTimer) { clearInterval(rustTrackTimer); rustTrackTimer = null; }
+  $('rustPlayTrackBtn').textContent = '▶ Play Complete Rust Track';
+  $('rustPlayTrackBtn').classList.remove('active');
+}
+
+function generateAndPlayRustTrack(seedOverride = null) {
+  ensureAudio();
+  if (!wasm.hasWasm()) return;
+  stopRustTrack();
+  if (dreadConductor.running) { dreadConductor.stop(); $('dreadPlayBtn').textContent = '🌑 Start 11m Evolving Dread'; $('dreadPlayBtn').classList.remove('active'); }
+
+  const seed = seedOverride !== null ? seedOverride : (parseInt($('rustSeedInput').value, 10) || 666);
+  $('rustSeedInput').value = seed;
+  const durSec = parseFloat($('rustDurSelect').value) || 75;
+  const darkness = parseFloat($('rustDarkness').value) || 0.88;
+  const danger = parseFloat($('rustDanger').value) || 0.92;
+  const sr = 22050;
+  const title = rustTrackTitle(seed);
+
+  $('rustTrackStatus').textContent = `🦀 Rendering ${title} (${durSec}s) in Rust/WASM…`;
+  document.querySelectorAll('#rustSeedGallery button').forEach(b => b.classList.toggle('active-toggle', Number(b.dataset.seed) === seed));
+
+  setTimeout(() => {
+    const t0 = performance.now();
+    const st = wasm.renderDreadTrack(sr, seed, durSec, darkness, danger);
+    const ms = Math.round(performance.now() - t0);
+    if (!st) { $('rustTrackStatus').textContent = 'Rust/WASM render failed'; return; }
+    lastRustStereo = st; lastRustSr = sr; lastRustSeed = seed;
+    const buf = wasm.stereoToAudioBuffer(ctx, st, sr);
+    if (!buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = 0.96;
+    // Direct to compressor/master so the Rust double-stacked 18s hall reverb stays crystal clean!
+    src.connect(g).connect(compressor);
+    src.onended = () => { if (rustTrackSrc === src) stopRustTrack(); };
+    src.start();
+    rustTrackSrc = src;
+    rustTrackStart = ctx.currentTime;
+    rustTrackDur = buf.duration;
+    $('rustPlayTrackBtn').textContent = '■ Stop Rust Track';
+    $('rustPlayTrackBtn').classList.add('active');
+    $('rustTrackStatus').textContent = `▶ Playing: ${title} • Mixed in Rust in ${ms}ms (${durSec}s stereo + 18s double-hall swell)`;
+    rustTrackTimer = setInterval(() => {
+      if (!ctx || !rustTrackSrc) return;
+      const el = Math.min(rustTrackDur, Math.max(0, ctx.currentTime - rustTrackStart));
+      const pct = (el / Math.max(1, rustTrackDur)) * 100;
+      $('rustTrackProgress').style.width = `${pct.toFixed(1)}%`;
+    }, 150);
+  }, 15);
+}
+
+function buildRustInfiniteUI() {
+  const gal = $('rustSeedGallery');
+  CURATED_DARK_SEEDS.forEach(({ seed, tag }) => {
+    const b = document.createElement('button');
+    b.className = 'btn sm';
+    b.dataset.seed = String(seed);
+    b.textContent = tag;
+    b.addEventListener('click', () => generateAndPlayRustTrack(seed));
+    gal.appendChild(b);
+  });
+  $('rustDarkness').addEventListener('input', e => { $('val_rustDarkness').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
+  $('rustDanger').addEventListener('input', e => { $('val_rustDanger').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
+  $('rustRandomTrackBtn').addEventListener('click', () => {
+    const nextSeed = 100 + Math.floor(Math.random() * 999899);
+    generateAndPlayRustTrack(nextSeed);
+  });
+  $('rustPlayTrackBtn').addEventListener('click', () => {
+    if (rustTrackSrc) stopRustTrack();
+    else generateAndPlayRustTrack(null);
+  });
+  $('rustExportTrackBtn').addEventListener('click', () => {
+    if (!wasm.hasWasm()) return;
+    const seed = parseInt($('rustSeedInput').value, 10) || 666;
+    const durSec = parseFloat($('rustDurSelect').value) || 75;
+    const darkness = parseFloat($('rustDarkness').value) || 0.88;
+    const danger = parseFloat($('rustDanger').value) || 0.92;
+    const st = (lastRustStereo && lastRustSeed === seed) ? lastRustStereo : wasm.renderDreadTrack(44100, seed, durSec, darkness, danger);
+    const sr = (lastRustStereo && lastRustSeed === seed) ? lastRustSr : 44100;
+    downloadWav(st, sr, `aetherplant-dark-dread-seed-${seed}.wav`);
+  });
+}
+
+buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); buildDreadUI(); buildRustInfiniteUI(); syncBirdUI(); syncSfxUI();
 loadSong('elegyOfDeath'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
