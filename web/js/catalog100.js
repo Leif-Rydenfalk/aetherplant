@@ -36,6 +36,7 @@ export const CATALOG_100 = [
   { id: 'sword_slash',   name: 'Steel Sword Slash',       cat: 'Combat & Magic', type: 'sfx', kind: 4, pitch: 1.15, dur: 0.28, resonance: 0.45, grit: 0.50, brightness: 0.78 },
   { id: 'heavy_cleave',  name: 'Greatsword Heavy Cleave', cat: 'Combat & Magic', type: 'sfx', kind: 4, pitch: 0.72, dur: 0.42, resonance: 0.68, grit: 0.72, brightness: 0.70 },
   { id: 'shield_block',  name: 'Iron Shield Block',       cat: 'Combat & Magic', type: 'sfx', kind: 3, pitch: 0.82, dur: 0.55, resonance: 0.76, grit: 0.55, brightness: 0.72 },
+  { id: 'iron_shield_cathedral', name: '★ Iron Shield Block (Saved Cathedral Hall)', cat: 'Combat & Magic', type: 'sfx', kind: 3, pitch: 0.80, dur: 0.62, resonance: 0.82, grit: 0.56, brightness: 0.66 },
   { id: 'parry_ring',    name: 'Blade Parry Ring',        cat: 'Combat & Magic', type: 'sfx', kind: 3, pitch: 1.68, dur: 0.95, resonance: 0.94, grit: 0.25, brightness: 0.96 },
   { id: 'anvil_forge',   name: 'Anvil Hammer Forge',      cat: 'Combat & Magic', type: 'sfx', kind: 3, pitch: 1.24, dur: 1.35, resonance: 0.92, grit: 0.40, brightness: 0.88 },
   { id: 'tnt_boom',      name: 'TNT / Blast Explosion',   cat: 'Combat & Magic', type: 'sfx', kind: 6, pitch: 0.90, dur: 2.10, resonance: 0.70, grit: 0.88, brightness: 0.58 },

@@ -843,31 +843,32 @@ impl Engine {
         let mut rng = Rng::new(seed.wrapping_mul(0x9E37_79B9) ^ 0xDEAD_BEEF);
         let midi_f = |m: f32| -> f32 { 440.0 * 2.0f32.powf((m - 69.0) / 12.0) };
 
-        // 1. Pick unique dark root (C#..B), dark deadly scale, progression, and slow tempo (42..52 BPM)
-        let root_midi = 49.0 + ((rng.next_u32() % 12) as f32) - 6.0; // ~E2..Eb3
-        let scale_id = rng.next_u32() % 5;
+        // 1. Pick unique subterranean dark root (C2..G#2), PURE DEATH/MYSTERY scales (zero happy intervals!),
+        //    deadly progressions, slow tempo (38..48 BPM), and a Wet<->Dry transition archetype (0..3).
+        let root_midi = 36.0 + ((rng.next_u32() % 9) as f32); // C2..G#2 — tomb-deep!
+        let scale_id = rng.next_u32() % 4;
         let scale: [i32; 8] = match scale_id {
-            0 => [0, 1, 3, 5, 7, 8, 10, 12],  // Phrygian Death Moll
-            1 => [0, 2, 3, 5, 7, 8, 11, 12],  // Harmonic Minor Dread
-            2 => [0, 1, 3, 5, 6, 8, 10, 12],  // Locrian Abyssal Horror
-            3 => [0, 2, 3, 6, 7, 8, 11, 12],  // Hungarian / Dark Sorcery Minor
-            _ => [0, 2, 3, 5, 7, 8, 10, 12],  // Aeolian Shadow Moll
+            0 => [0, 1, 3, 4, 6, 8, 10, 11],  // Locrian Death (minor 2nd + tritone + dim 4th)
+            1 => [0, 1, 3, 6, 7, 8, 11, 12],  // Phrygian Abyssal Tritone
+            2 => [0, 1, 3, 5, 6, 8, 9, 11],   // Double-Flat Funeral Moll
+            _ => [0, 2, 3, 5, 6, 8, 9, 11],   // Diminished Crypt Mystery
         };
         let prog_id = rng.next_u32() % 4;
         let prog_roots: [i32; 4] = match prog_id {
-            0 => [0, 1, -2, -5],   // i -> bII -> bVII -> v (deadly Phrygian)
-            1 => [0, 5, 8, 7],     // i -> iv -> bVI -> V (sad moll requiem)
-            2 => [0, 8, 6, 7],     // i -> bVI -> #iv° -> V (dangerous abyss)
-            _ => [0, 3, 1, 7],     // i -> bIII -> bII -> V (mysterious ancient ruins)
+            0 => [0, 1, 6, -1],    // i -> bII -> tritone -> vii° (pure dread)
+            1 => [0, 6, 1, 8],     // i -> tritone -> bII -> bVI (deadly)
+            2 => [0, 3, 6, 1],     // i -> bIII -> tritone -> bII (mysterious tomb)
+            _ => [0, -1, 1, 6],    // i -> vii° -> bII -> tritone (descending death)
         };
-        let bpm = 42.0 + rng.f32() * 10.0;
+        let trans_mode = rng.next_u32() % 4; // 0=Wet->Dry->Explosion, 1=Dry->Wet->Vacuum->Climax, 2=Wet<->Dry Pendulum, 3=Tomb->DryAmbush->Collapse
+        let bpm = 38.0 + rng.f32() * 10.0;
         let beat = 60.0 / bpm;
         let bar_dur = beat * 4.0;
-        // Reserve final 28% of track for the HUGE dying reverb swell!
+        // Reserve final 28% of track for the HUGE 100% wet dying reverb swell!
         let active_dur = dur_sec * 0.72;
         let num_bars = ((active_dur / bar_dur) as usize).max(4);
 
-        // Generate a memorable 4-note haunting dark pluck motif unique to this seed
+        // Generate a haunting, sparse 5-note death-pluck motif unique to this seed
         let mut motif = [0usize; 5];
         for k in 0..5 { motif[k] = (rng.next_u32() as usize) % scale.len(); }
 
@@ -881,60 +882,58 @@ impl Engine {
             }
         };
 
-        // Helper: configure self.params for one of our 6 dark orchestral/Moog instruments
-        // Fast 4-harmonic + 1-unison configuration: 18x faster in WASM while the double-stacked
-        // 18s stereo Hadamard Hall Reverb supplies lush wide stereo diffusion & infinite tail!
+        // Helper: configure self.params for 6 ULTRA-DARK tomb/abyss instruments (all light tones heavily darkened!)
         let set_inst = |p: &mut [f32; 64], inst: u32, dark: f32| {
             for x in p.iter_mut() { *x = 0.0; }
-            for k in 0..4 { p[32 + k] = 1.0 / ((k + 1) as f32); }
-            let d_cut = 1.0 - dark * 0.45;
+            for k in 0..4 { p[32 + k] = 1.0 / ((k + 1) as f32).powf(1.35); }
+            let d_cut = 1.0 - dark * 0.58;
             match inst {
-                // 0: Subterranean Dark Moog Ladder Bass
+                // 0: Subterranean Tomb Moog Bass (deep, menacing, dark)
                 0 => {
-                    p[0]=0.84; p[1]=-0.72; p[2]=0.90; p[3]=1.0; p[4]=9.0; p[5]=0.26;
-                    p[6]=1.0; p[7]=6.0; p[8]=18.0; p[9]=1.0; p[10]=0.25; p[11]=0.98;
-                    p[15]=0.38; p[17]=210.0 * d_cut + 70.0; p[18]=3.0; p[19]=360.0;
-                    p[20]=0.02; p[21]=0.6; p[22]=0.78; p[23]=0.55; p[24]=0.35; p[25]=0.12; p[29]=0.35; p[31]=-1.0;
+                    p[0]=0.88; p[1]=-0.84; p[2]=0.94; p[3]=1.0; p[4]=9.0; p[5]=0.22;
+                    p[6]=1.0; p[7]=6.0; p[8]=14.0; p[9]=1.0; p[10]=0.20; p[11]=1.0;
+                    p[15]=0.42; p[17]=145.0 * d_cut + 55.0; p[18]=3.4; p[19]=220.0;
+                    p[20]=0.03; p[21]=0.7; p[22]=0.82; p[23]=0.60; p[24]=0.30; p[25]=0.14; p[29]=0.30; p[31]=-1.0;
                 }
-                // 1: Shadowed Dark Mysterious Pluck
+                // 1: Shadowed Death Pluck (dark, muffled, eerie — zero bright chimes)
                 1 => {
-                    p[0]=0.72; p[1]=-0.58; p[2]=0.60; p[3]=2.0; p[4]=8.0; p[5]=0.38;
-                    p[6]=1.0; p[7]=6.0; p[8]=52.0; p[9]=2.0; p[10]=0.14; p[11]=0.22; p[13]=0.42; p[14]=0.10;
-                    p[15]=0.16; p[17]=760.0 * d_cut + 180.0; p[18]=2.5; p[19]=1100.0;
-                    p[20]=0.006; p[21]=0.95; p[22]=0.05; p[23]=0.85; p[24]=0.42; p[25]=0.12; p[26]=0.07; p[29]=0.88;
+                    p[0]=0.76; p[1]=-0.72; p[2]=0.55; p[3]=2.0; p[4]=8.0; p[5]=0.34;
+                    p[6]=1.0; p[7]=6.0; p[8]=42.0; p[9]=2.0; p[10]=0.12; p[11]=0.32; p[13]=0.35; p[14]=0.04;
+                    p[15]=0.22; p[17]=420.0 * d_cut + 110.0; p[18]=2.8; p[19]=520.0;
+                    p[20]=0.008; p[21]=0.85; p[22]=0.04; p[23]=0.75; p[24]=0.36; p[25]=0.10; p[26]=0.06; p[29]=0.85;
                 }
-                // 2: Dark Tape Fog Pad / Bowed Strings
+                // 2: Graveyard Tape Fog Pad (hollow, dark, ghostly)
                 2 => {
-                    p[0]=0.48; p[1]=-0.55; p[2]=0.88; p[3]=6.0; p[4]=2.0; p[5]=0.42;
-                    p[6]=1.0; p[7]=10.0; p[8]=16.0; p[9]=1.5; p[10]=1.4; p[11]=0.35; p[12]=0.04; p[14]=0.16;
-                    p[15]=0.12; p[17]=1150.0 * d_cut + 220.0; p[18]=1.6; p[19]=600.0;
-                    p[20]=0.85; p[21]=1.2; p[22]=0.84; p[23]=1.1; p[24]=0.32; p[25]=0.16; p[26]=0.11; p[29]=0.96;
+                    p[0]=0.50; p[1]=-0.70; p[2]=0.92; p[3]=6.0; p[4]=2.0; p[5]=0.38;
+                    p[6]=1.0; p[7]=10.0; p[8]=12.0; p[9]=1.5; p[10]=1.4; p[11]=0.45; p[12]=0.05; p[14]=0.06;
+                    p[15]=0.18; p[17]=620.0 * d_cut + 130.0; p[18]=1.9; p[19]=320.0;
+                    p[20]=0.90; p[21]=1.2; p[22]=0.84; p[23]=1.0; p[24]=0.28; p[25]=0.18; p[26]=0.12; p[29]=0.96;
                 }
-                // 3: Grand Cathedral Pipe Organ of Dread
+                // 3: Crypt Pipe Organ of Death (darkened low reeds)
                 3 => {
-                    p[0]=0.90; p[1]=-0.12; p[2]=0.40; p[3]=5.0; p[4]=2.0; p[5]=0.35;
-                    p[6]=1.0; p[7]=6.0; p[11]=0.60; p[14]=0.22; p[15]=0.14;
-                    p[17]=2200.0 * d_cut + 350.0; p[18]=1.1; p[19]=450.0;
-                    p[20]=0.12; p[21]=0.4; p[22]=0.90; p[23]=0.85; p[29]=0.88;
+                    p[0]=0.90; p[1]=-0.45; p[2]=0.45; p[3]=5.0; p[4]=2.0; p[5]=0.32;
+                    p[6]=1.0; p[7]=6.0; p[11]=0.72; p[14]=0.08; p[15]=0.22;
+                    p[17]=880.0 * d_cut + 180.0; p[18]=1.3; p[19]=260.0;
+                    p[20]=0.14; p[21]=0.4; p[22]=0.90; p[23]=0.85; p[29]=0.88;
                 }
-                // 4: Abyssal Dark Choir
+                // 4: Abyssal Ghost Choir (hollow dark vowels, zero bright shimmer)
                 4 => {
-                    p[0]=0.38; p[1]=-0.30; p[2]=0.94; p[3]=4.0; p[4]=5.0; p[5]=0.55;
-                    p[6]=1.0; p[7]=10.0; p[11]=0.20; p[12]=0.04; p[14]=0.55;
-                    p[17]=1900.0 * d_cut + 300.0; p[18]=1.3; p[19]=800.0;
-                    p[20]=0.85; p[21]=1.1; p[22]=0.88; p[23]=1.1; p[24]=4.5; p[26]=0.12; p[29]=1.0;
+                    p[0]=0.42; p[1]=-0.55; p[2]=0.96; p[3]=4.0; p[4]=5.0; p[5]=0.48;
+                    p[6]=1.0; p[7]=10.0; p[11]=0.30; p[12]=0.05; p[14]=0.18;
+                    p[17]=780.0 * d_cut + 160.0; p[18]=1.6; p[19]=380.0;
+                    p[20]=0.88; p[21]=1.1; p[22]=0.88; p[23]=1.1; p[24]=4.2; p[26]=0.14; p[29]=1.0;
                 }
-                // 5: Dangerous Ember Dread Brass
+                // 5: Deadly War Horn / Dread Brass (low, ominous, guttural)
                 _ => {
-                    p[0]=0.65; p[1]=0.08; p[2]=0.88; p[3]=7.0; p[4]=1.0; p[5]=0.32;
-                    p[6]=1.0; p[7]=8.0; p[8]=95.0; p[9]=1.0; p[10]=0.45; p[11]=0.55;
-                    p[15]=0.32; p[17]=950.0 * d_cut + 240.0; p[18]=2.1; p[19]=2100.0;
-                    p[20]=0.22; p[21]=0.7; p[22]=0.74; p[23]=0.75; p[24]=3.8; p[26]=0.10; p[29]=0.82; p[31]=-1.0;
+                    p[0]=0.70; p[1]=-0.35; p[2]=0.92; p[3]=7.0; p[4]=1.0; p[5]=0.28;
+                    p[6]=1.0; p[7]=8.0; p[8]=70.0; p[9]=1.0; p[10]=0.45; p[11]=0.68;
+                    p[15]=0.38; p[17]=540.0 * d_cut + 140.0; p[18]=2.4; p[19]=980.0;
+                    p[20]=0.24; p[21]=0.7; p[22]=0.76; p[23]=0.75; p[24]=3.4; p[26]=0.12; p[29]=0.82; p[31]=-1.0;
                 }
             }
         };
 
-        // 2. Render & Mix Bar-by-Bar with Evolving Dread Escalation (0.18 -> 1.00)!
+        // 2. Render & Mix Bar-by-Bar with Evolving Death Escalation + Iron Shield Block Cathedral Impacts!
         for bar in 0..num_bars {
             let t_bar = 0.2 + (bar as f32) * bar_dur;
             let frac = (bar as f32) / (num_bars.max(1) as f32);
@@ -942,81 +941,125 @@ impl Engine {
             let pr = prog_roots[bar % 4] as f32;
             let chord_root = root_midi + pr;
 
-            // Subterranean Dark Moog Bass (drops octave deeper as dread builds!)
-            let bass_m = chord_root - if lvl > 0.55 { 24.0 } else { 12.0 };
-            set_inst(&mut self.params, 0, darkness);
-            let n = self.render_voice(sr, midi_f(bass_m), bar_dur * 0.92, 0.86, seed.wrapping_add(bar as u32));
-            add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar, 0.26 + lvl * 0.14);
+            // Sudden vacuum drop right before the final death climax (bar == num_bars - 2)!
+            let is_vacuum = num_bars >= 6 && bar == num_bars - 2;
 
-            // Shadowed Mysterious Dark Plucks (evolving variation of seed motif)
+            // Subterranean Dark Moog Bass (drops octave deeper as dread builds!)
+            if !is_vacuum {
+                let bass_m = chord_root - if lvl > 0.50 { 12.0 } else { 0.0 };
+                set_inst(&mut self.params, 0, darkness);
+                let n = self.render_voice(sr, midi_f(bass_m), bar_dur * 0.92, 0.88, seed.wrapping_add(bar as u32));
+                add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar, 0.28 + lvl * 0.14);
+            }
+
+            // Shadowed Death Plucks (darker octave, sparse & haunting — stays exposed during vacuum!)
             set_inst(&mut self.params, 1, darkness);
-            let pluck_steps = if lvl > 0.7 { 4 } else { 3 };
+            let pluck_steps = if is_vacuum { 2 } else if lvl > 0.7 { 4 } else { 3 };
             for k in 0..pluck_steps {
                 let deg = (motif[(k + bar) % 5] + if bar % 2 == 1 && k == 2 { 1 } else { 0 }) % scale.len();
                 let pm = chord_root + 12.0 + (scale[deg] as f32);
-                let tp = t_bar + (k as f32) * beat * (if pluck_steps == 4 { 0.95 } else { 1.25 });
-                let n = self.render_voice(sr, midi_f(pm), 1.9, if k == 0 { 0.82 } else { 0.62 }, seed.wrapping_add((bar * 17 + k) as u32));
-                add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, tp, 0.24 + lvl * 0.08);
+                let tp = t_bar + (k as f32) * beat * (if pluck_steps == 4 { 0.95 } else { 1.35 });
+                let n = self.render_voice(sr, midi_f(pm), 1.8, if k == 0 { 0.82 } else { 0.58 }, seed.wrapping_add((bar * 17 + k) as u32));
+                add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, tp, 0.24 + lvl * 0.07);
             }
 
-            // Act II+ (lvl > 0.32): Dark Tape Fog & Bowed Strings minor chord swell
-            if lvl > 0.32 {
+            // Act II+ (lvl > 0.30): Graveyard Tape Fog with TRITONE & MINOR-2ND death tension (zero happy chords!)
+            if !is_vacuum && lvl > 0.30 {
                 set_inst(&mut self.params, 2, darkness);
-                for (ci, &iv) in [0.0f32, 3.0, 7.0].iter().enumerate() {
-                    let n = self.render_voice(sr, midi_f(chord_root + iv), bar_dur * 1.02, 0.64, seed.wrapping_add((bar * 31 + ci) as u32));
-                    add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + ci as f32 * 0.14, 0.11 + lvl * 0.06);
+                let chord_ivs: [f32; 3] = if bar % 2 == 0 { [0.0, 3.0, 6.0] } else { [0.0, 1.0, 6.0] };
+                for (ci, &iv) in chord_ivs.iter().enumerate() {
+                    let n = self.render_voice(sr, midi_f(chord_root + 12.0 + iv), bar_dur * 1.02, 0.62, seed.wrapping_add((bar * 31 + ci) as u32));
+                    add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + ci as f32 * 0.16, 0.11 + lvl * 0.06);
                 }
             }
 
-            // Act III+ (lvl > 0.50): Orchestral Timpani Heartbeat + Distant Funeral Bell Toll
-            if lvl > 0.50 {
-                let n = self.render_drum(sr, 6, 0.82, 2.2, 0.8, seed.wrapping_add(bar as u32 + 500));
+            // Act III+ (lvl > 0.48): Timpani Heartbeat + Signature IRON SHIELD BLOCK Cathedral Slam + Funeral Bell!
+            if !is_vacuum && lvl > 0.48 {
+                let n = self.render_drum(sr, 6, 0.72, 2.2, 0.85, seed.wrapping_add(bar as u32 + 500));
                 add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar, 0.26 + danger * 0.16);
+                // Iron Shield Block heavy metallic cathedral slam on transition / dread accents!
+                if bar % 2 == 1 || bar == num_bars - 1 {
+                    let n_sh = self.render_sfx(sr, 3, 0.78 + rng.f32() * 0.06, 0.58, 0.80, 0.56, 0.66, seed.wrapping_add(bar as u32 + 650));
+                    add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n_sh, t_bar + beat * 2.0, 0.20 + danger * 0.10);
+                }
                 if bar % 2 == 0 {
-                    let n = self.render_sfx(sr, 3, 0.34 + (rng.f32() * 0.05), 3.6, 0.96, 0.04, 0.28, seed.wrapping_add(bar as u32 + 700));
-                    add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + 0.06, 0.16 + lvl * 0.08);
+                    let n = self.render_sfx(sr, 3, 0.31 + (rng.f32() * 0.04), 3.4, 0.96, 0.04, 0.24, seed.wrapping_add(bar as u32 + 700));
+                    add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + 0.06, 0.15 + lvl * 0.07);
                 }
             }
 
-            // Act IV+ (lvl > 0.68): Cathedral Pipe Organ + Abyssal Dark Choir
-            if lvl > 0.68 {
+            // Act IV+ (lvl > 0.66): Crypt Pipe Organ + Abyssal Ghost Choir (tritone harmony!)
+            if !is_vacuum && lvl > 0.66 {
                 set_inst(&mut self.params, 3, darkness);
-                let n = self.render_voice(sr, midi_f(chord_root - 12.0), bar_dur * 1.05, 0.76, seed.wrapping_add(bar as u32 + 900));
+                let n = self.render_voice(sr, midi_f(chord_root), bar_dur * 1.05, 0.76, seed.wrapping_add(bar as u32 + 900));
                 add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + 0.05, 0.18 + danger * 0.08);
 
                 set_inst(&mut self.params, 4, darkness);
-                let n = self.render_voice(sr, midi_f(chord_root + 7.0), bar_dur * 1.10, 0.72, seed.wrapping_add(bar as u32 + 1100));
-                add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + 0.20, 0.16 + lvl * 0.08);
+                let n = self.render_voice(sr, midi_f(chord_root + 6.0), bar_dur * 1.10, 0.70, seed.wrapping_add(bar as u32 + 1100));
+                add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + 0.22, 0.15 + lvl * 0.08);
             }
 
-            // Act V Apex (lvl > 0.84): Dangerous Dread Brass Horn!
-            if lvl > 0.84 && (bar % 2 == 0) {
+            // Act V Apex (lvl > 0.82): Deadly War Horn Brass!
+            if !is_vacuum && lvl > 0.82 && (bar % 2 == 0 || bar == num_bars - 1) {
                 set_inst(&mut self.params, 5, darkness);
-                let n = self.render_voice(sr, midi_f(chord_root), bar_dur * 0.92, 0.82, seed.wrapping_add(bar as u32 + 1300));
+                let n = self.render_voice(sr, midi_f(chord_root + 12.0), bar_dur * 0.92, 0.84, seed.wrapping_add(bar as u32 + 1300));
                 add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n, t_bar + 0.10, 0.22 + danger * 0.10);
             }
         }
 
-        // Final lone dying pluck before the huge dying reverb swell!
+        // Final lone Iron Shield Block + dying dark pluck right before the 100% wet dying reverb swell!
+        let n_sh_fin = self.render_sfx(sr, 3, 0.79, 0.62, 0.82, 0.56, 0.64, seed.wrapping_add(8888));
+        add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n_sh_fin, active_dur - 0.15, 0.24);
         set_inst(&mut self.params, 1, darkness);
-        let n_fin = self.render_voice(sr, midi_f(root_midi + 12.0), 2.5, 0.70, seed.wrapping_add(9999));
+        let n_fin = self.render_voice(sr, midi_f(root_midi + 12.0), 2.2, 0.70, seed.wrapping_add(9999));
         add_to_mix(&mut mix_l, &mut mix_r, &self.left, &self.right, n_fin, active_dur, 0.24);
 
-        // 3. Copy master mix into self.left/self.right and run DOUBLE-STACKED CRYSTAL-CLEAN 18s LONG HALL REVERB!
+        // 3. Preserve DRY master, then compute DOUBLE-STACKED 18s LONG HALL WET master,
+        //    and crossfade dynamically between DRY <-> WET using the seed's cinematic transition curve!
+        let dry_l = mix_l.clone();
+        let dry_r = mix_r.clone();
         self.ensure_len(total);
         self.left[..total].copy_from_slice(&mix_l);
         self.right[..total].copy_from_slice(&mix_r);
-        let damp_hz = 2800.0 - darkness * 1100.0;
-        self.process_long_hall_inplace(total, sr, 15.0, 0.95, damp_hz, 0.88);
-        self.process_long_hall_inplace(total, sr, 18.0, 0.93, damp_hz * 0.82, 0.72);
+        let damp_hz = 2100.0 - darkness * 950.0;
+        self.process_long_hall_inplace(total, sr, 15.0, 0.96, damp_hz, 0.86);
+        self.process_long_hall_inplace(total, sr, 18.0, 0.94, damp_hz * 0.78, 0.70);
 
-        // Smooth 2.5s fade-out at the very end of the dying reverb swell
+        // Dynamic Wet <-> Dry transition envelope + smooth 2.5s fade-out at end
+        let active_n = (active_dur * sr) as usize;
         let fade_n = ((2.5 * sr) as usize).min(total);
-        for i in 0..fade_n {
-            let f = 1.0 - (i as f32 / fade_n as f32);
-            let idx = total - fade_n + i;
-            self.left[idx] *= f * f;
-            self.right[idx] *= f * f;
+        let mut pk = 0.0f32;
+        for i in 0..total {
+            let p = (i as f32) / (active_n.max(1) as f32); // 0..1 during active music, >1 during dying swell
+            let wet_mix = if p >= 1.0 {
+                1.0 // Final dying reverb swell is 100% pure wet abyss!
+            } else {
+                match trans_mode {
+                    // 0: Starts 95% Wet Ghostly Void -> sucks Dry (26%) close-up -> explodes 96% Wet!
+                    0 => if p < 0.28 { 0.95 - (p / 0.28) * 0.69 } else if p < 0.52 { 0.26 + ((p - 0.28) / 0.24) * 0.70 } else if p > 0.76 && p < 0.86 { 0.22 } else { 0.94 },
+                    // 1: Starts Bone-Dry (22%) Stalker -> melts into 95% Wet Hall -> sudden Dry vacuum -> 98% Wet Climax!
+                    1 => if p < 0.35 { 0.22 + (p / 0.35) * 0.73 } else if p > 0.74 && p < 0.85 { 0.18 } else { 0.95 },
+                    // 2: Hypnotic Wet <-> Dry Breathing Pendulum (25% <-> 96%!)
+                    2 => 0.60 + 0.36 * (TAU * p * 3.0).cos(),
+                    // 3: Submerged Wet Tomb -> Dry Iron Shield Ambush (mid) -> Colossal Wet Collapse
+                    _ => if p < 0.42 { 0.92 } else if p < 0.62 { 0.20 } else { 0.96 },
+                }
+            };
+            let dry_mix = (1.0 - wet_mix) * 0.88;
+            let mut l = dry_l[i] * dry_mix + self.left[i] * wet_mix;
+            let mut r = dry_r[i] * dry_mix + self.right[i] * wet_mix;
+            if i >= total - fade_n {
+                let f = 1.0 - ((i - (total - fade_n)) as f32 / fade_n as f32);
+                l *= f * f;
+                r *= f * f;
+            }
+            self.left[i] = l;
+            self.right[i] = r;
+            pk = pk.max(l.abs()).max(r.abs());
+        }
+        if pk > 0.90 {
+            let s = 0.90 / pk;
+            for i in 0..total { self.left[i] *= s; self.right[i] *= s; }
         }
         total
     }
