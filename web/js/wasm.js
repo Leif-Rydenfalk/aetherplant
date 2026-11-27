@@ -76,6 +76,17 @@ export function renderWeather(sr, kind, dur = 4.5, intensity = 0.85, brightness 
   return copyStereo(X.synth_render_weather(sr, kind | 0, dur, intensity, brightness, seed >>> 0));
 }
 
+export function applyLongHallReverb(left, right, sr = 44100, rt60 = 9.5, wet = 0.82, dampHz = 4200, modDepth = 0.75) {
+  if (!hasWasm() || !X.synth_process_long_hall) return { left, right };
+  const n = left.length;
+  X.synth_alloc_stereo(n);
+  const pL = X.synth_in_left(), pR = X.synth_in_right();
+  new Float32Array(mem.buffer, pL, n).set(left);
+  new Float32Array(mem.buffer, pR, n).set(right);
+  X.synth_process_long_hall(n, sr, rt60, wet, dampHz, modDepth);
+  return copyStereo(n);
+}
+
 export function stereoToAudioBuffer(ctx, stereo, sr) {
   if (!ctx || !stereo || !stereo.left.length) return null;
   const buf = ctx.createBuffer(2, stereo.left.length, sr);

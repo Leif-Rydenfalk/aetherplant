@@ -8,15 +8,15 @@ export const WAVETABLE_NAMES = [
 ];
 
 export const REVERB_IR_NAMES = [
-  'Endless Cosmic Space (10s Silk + Shimmer)',
-  'Grand Cathedral (7.5s Stone + Choir Halo)',
-  'Symphony Concert Hall (4.8s Warm Wood)',
-  'Minecraft Felt Room (3.6s Nostalgic Warmth)',
-  'Deep Stone Cavern (6.2s Dark Vast)',
-  'Deep Forest Canopy (2.8s Airy Diffused)',
-  'Ember Realm Vault (4.2s Warm Vast)',
-  'Void Spire (8.5s Ethereal Floating)',
-  'Vintage Studio Plate (3.2s Silky Smooth)',
+  'Long Concert Hall (11s Liquid Velvet)',
+  'Endless Cosmic Space (13s Silk + Shimmer)',
+  'Grand Stone Cathedral (9.5s Lush)',
+  'Minecraft Warm Felt Hall (5.5s)',
+  'Deep Stone Cavern (7.5s Dark Vast)',
+  'Deep Northern Forest (48-Trunk Canopy)',
+  'Ember Realm Vault (5.5s Warm Vast)',
+  'Void Spire (10s Ethereal Floating)',
+  'Vintage Studio Plate (4.5s Silky)',
 ];
 
 export const DRUM_NAMES = [

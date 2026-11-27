@@ -26,7 +26,7 @@ const state = {
   fxMorph: 0.08, fxMorphFreq: 6200,
   chorusMix: 0.42, chorusRate: 0.45,
   delayMix: 0.36, delayFb: 0.58, delayTone: 2600, infDelay: false,
-  verbIR: 0, verbDur: 9.5, verbShimmer: 0.62, verbPre: 34, reverbMix: 0.76, endlessSpace: true,
+  verbIR: 0, verbDur: 11.0, verbShimmer: 0.55, verbPre: 42, reverbMix: 0.86, endlessSpace: true,
   loopFb: 0.24, loopTime: 640,
   hardBass: false,
 };
@@ -244,8 +244,9 @@ function updateAllFx() {
   delayFbR.gain.setTargetAtTime(dFb * 0.96, now, 0.04);
 
   verbPreN.delayTime.setTargetAtTime(state.verbPre / 1000, now, 0.03);
-  verbWetGain.gain.setTargetAtTime(state.reverbMix * 1.15, now, 0.03);
-  const spaceFb = state.endlessSpace ? 0.935 : 0.42;
+  verbDryGain.gain.setTargetAtTime(Math.max(0.35, 1.0 - state.reverbMix * 0.45), now, 0.03);
+  verbWetGain.gain.setTargetAtTime(state.reverbMix * 1.55, now, 0.03);
+  const spaceFb = state.endlessSpace ? 0.945 : 0.48;
   spaceFbGains.forEach(g => g.gain.setTargetAtTime(spaceFb, now, 0.06));
 
   fxLoopDelay.delayTime.setTargetAtTime(state.loopTime / 1000, now, 0.04);
@@ -443,14 +444,15 @@ function downloadWav(st, sr, name) {
 $('exportNoteWavBtn').addEventListener('click', () => {
   if (!wasm.hasWasm()) return;
   const sr = 44100, p64 = packParams64(effectiveVoiceParams()), notes = [50, 57, 62, 66, 69];
-  const outL = new Float32Array(sr * 6), outR = new Float32Array(sr * 6);
+  const outL = new Float32Array(sr * 10), outR = new Float32Array(sr * 10);
   notes.forEach((m, idx) => {
-    const off = Math.floor(idx * 0.14 * sr);
+    const off = Math.floor(idx * 0.16 * sr);
     const st = wasm.renderVoice(p64, sr, midiToFreq(m), 3.4, 0.72, idx + 1);
     if (!st) return;
-    for (let i = 0; i < st.left.length && i + off < outL.length; i++) { outL[i + off] += st.left[i] * 0.45; outR[i + off] += st.right[i] * 0.45; }
+    for (let i = 0; i < st.left.length && i + off < outL.length; i++) { outL[i + off] += st.left[i] * 0.42; outR[i + off] += st.right[i] * 0.42; }
   });
-  downloadWav({ left: outL, right: outR }, sr, 'aetherplant-chord.wav');
+  const wet = wasm.applyLongHallReverb(outL, outR, sr, state.verbDur, state.reverbMix, 4400, 0.8);
+  downloadWav(wet, sr, 'aetherplant-long-hall-chord.wav');
 });
 $('exportBirdWavBtn').addEventListener('click', () => {
   if (!wasm.hasWasm()) return;

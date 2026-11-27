@@ -561,98 +561,129 @@ impl Engine {
         n
     }
 
-    /// GRAND Cathedral & Endless Cosmic Space Convolution Reverb IR Generator (up to 12 seconds!).
-    /// Features dense multi-stage diffusion, golden-ratio early reflections, lush stereo width,
-    /// air absorption damping, and angelic shimmer halo.
-    /// preset:
-    ///   0 = Endless Cosmic Space (10s silk + shimmer)
-    ///   1 = Grand Cathedral (7.5s vast stone + choir halo)
-    ///   2 = Symphony Concert Hall (4.8s warm orchestral wood)
-    ///   3 = Minecraft Felt Room (3.6s intimate nostalgic warmth)
-    ///   4 = Deep Stone Cavern (6.2s dark vast underground)
-    ///   5 = Deep Forest Canopy (2.8s airy diffused)
-    ///   6 = Ember Realm Vault (4.2s warm vast)
-    ///   7 = Void Spire (8.5s ethereal floating)
-    ///   8 = Vintage Studio Plate (3.2s silky smooth)
+    /// STUDIO-GRADE VALHALLA / LEXICON-STYLE LONG HALL & ENDLESS SPACE CONVOLUTION IR (up to 14s!).
+    /// Uses 4-stage cascaded Schroeder Allpass Diffusion (mutually prime stereo delays),
+    /// Dual-Band RT60 decay (warm lows bloom longer than silk-damped highs),
+    /// lush golden-ratio early reflections, and subtle angelic shimmer halo.
     fn render_reverb_ir(&mut self, sr: f32, preset: u32, dur: f32, damp: f32, shimmer: f32) -> usize {
         let sr = clamp(sr, 4000.0, 96000.0);
-        let dur = clamp(dur, 0.5, 12.0);
+        let dur = clamp(dur, 0.6, 14.0);
         let n = (dur * sr) as usize;
         self.ensure_len(n);
 
-        let (decay_pow, base_damp, base_shim, swell_ms) = match preset {
-            0 => (1.55f32, 0.72f32, 0.022f32, 65.0f32), // Endless Cosmic Space
-            1 => (1.85, 0.76, 0.016, 42.0),             // Grand Cathedral
-            2 => (2.25, 0.78, 0.006, 26.0),             // Symphony Concert Hall
-            3 => (2.40, 0.82, 0.004, 18.0),             // Minecraft Felt Room
-            4 => (1.75, 0.86, 0.0,   35.0),             // Deep Stone Cavern
-            5 => (3.15, 0.84, 0.0,   28.0),             // Deep Northern Forest (warm woody trunk scatter + leaf absorption)
-            6 => (2.35, 0.80, 0.0,   24.0),             // Ember Vault
-            7 => (1.65, 0.70, 0.020, 55.0),             // Void Spire
-            _ => (2.55, 0.56, 0.006, 12.0),             // Vintage Plate
+        // (low_rt60_scale, high_rt60_scale, base_damp, base_shim, swell_ms)
+        let (low_dec, hi_dec, base_damp, base_shim, swell_ms) = match preset {
+            0 => (1.55f32, 3.10f32, 0.72f32, 0.018f32, 55.0f32), // Long Concert Hall (11s Liquid Velvet)
+            1 => (1.35,    2.70,    0.70,    0.024,    68.0),    // Endless Cosmic Space (13s Silk + Shimmer)
+            2 => (1.65,    3.30,    0.76,    0.014,    46.0),    // Grand Stone Cathedral (9.5s Lush)
+            3 => (2.15,    4.20,    0.80,    0.005,    24.0),    // Minecraft Warm Felt Hall (5.5s)
+            4 => (1.80,    4.60,    0.86,    0.0,      38.0),    // Deep Stone Cavern (7.5s Dark Vast)
+            5 => (2.60,    5.80,    0.84,    0.0,      26.0),    // Deep Northern Forest (48-trunk scatter)
+            6 => (2.10,    4.20,    0.78,    0.0,      28.0),    // Ember Realm Vault
+            7 => (1.45,    2.80,    0.68,    0.022,    58.0),    // Void Spire
+            _ => (2.00,    3.40,    0.58,    0.008,    14.0),    // Vintage Studio Plate
         };
 
         let damp_eff = clamp(base_damp * 0.55 + damp * 0.45, 0.20, 0.95);
-        let shim_eff = clamp(base_shim + shimmer * 0.024, 0.0, 0.055);
+        let shim_eff = clamp(base_shim + shimmer * 0.020, 0.0, 0.048);
         let inv_sr = 1.0 / sr;
 
         let mut rng_l = Rng::new(0x1A3C_7F11 ^ preset.wrapping_mul(7919));
         let mut rng_r = Rng::new(0x2F6B_9D43 ^ preset.wrapping_mul(104729));
-        // 2-pole cascaded warm lowpass per channel for silky, grain-free reverb tail
-        let (mut lp1_l, mut lp2_l, mut lp1_r, mut lp2_r) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+
+        // Dual-band split filters (warm low-body + airy high-silk)
+        let (mut lo_l, mut lo_r) = (0.0f32, 0.0f32);
+        let (mut hi_l, mut hi_r) = (0.0f32, 0.0f32);
+
+        // 4-stage Schroeder Allpass Diffusers per channel (turns noise into liquid velvet!)
+        let scale_sr = sr / 44100.0;
+        let ap_lens_l = [
+            ((113.0 * scale_sr) as usize).max(8),
+            ((211.0 * scale_sr) as usize).max(12),
+            ((337.0 * scale_sr) as usize).max(16),
+            ((499.0 * scale_sr) as usize).max(20),
+        ];
+        let ap_lens_r = [
+            ((127.0 * scale_sr) as usize).max(8),
+            ((229.0 * scale_sr) as usize).max(12),
+            ((359.0 * scale_sr) as usize).max(16),
+            ((521.0 * scale_sr) as usize).max(20),
+        ];
+        let mut ap_buf_l = [vec![0.0f32; ap_lens_l[0]], vec![0.0f32; ap_lens_l[1]], vec![0.0f32; ap_lens_l[2]], vec![0.0f32; ap_lens_l[3]]];
+        let mut ap_buf_r = [vec![0.0f32; ap_lens_r[0]], vec![0.0f32; ap_lens_r[1]], vec![0.0f32; ap_lens_r[2]], vec![0.0f32; ap_lens_r[3]]];
+        let mut ap_idx_l = [0usize; 4];
+        let mut ap_idx_r = [0usize; 4];
+        let ap_g = 0.66f32;
 
         let (f_l1, f_l2, f_r1, f_r2) = if preset == 7 {
             (587.33f32, 830.61f32, 783.99f32, 1174.66f32)
         } else {
-            (523.25f32, 783.99f32, 659.25f32, 1046.50f32) // Pure C5/E5/G5/C6 heavenly triad halo
+            (523.25f32, 783.99f32, 659.25f32, 1046.50f32)
         };
-
         let swell_n = (sr * (swell_ms / 1000.0)).max(1.0);
 
         for i in 0..n {
             let t = i as f32 / (n as f32);
             let sec = i as f32 * inv_sr;
-            // Smooth exponential + power hybrid envelope for grand, lingering decay
-            let env = (1.0 - t).powf(decay_pow) * (-2.6 * t).exp();
             let swell = clamp(i as f32 / swell_n, 0.0, 1.0);
-            let swell_smooth = swell * swell * (3.0 - 2.0 * swell);
+            let swell_s = swell * swell * (3.0 - 2.0 * swell);
 
-            // Progressive air absorption (tail gets warmer and silkier over time)
-            let d_t = clamp(damp_eff + t * 0.18, 0.2, 0.975);
-            let a = 1.0 - d_t;
-            lp1_l += a * (rng_l.signed() - lp1_l);
-            lp2_l += a * (lp1_l - lp2_l);
-            lp1_r += a * (rng_r.signed() - lp1_r);
-            lp2_r += a * (lp1_r - lp2_r);
+            // Dual-band decay envelopes: warm low-mids linger richly, highs melt into velvet
+            let env_lo = (-low_dec * 2.3 * t).exp() * (1.0 - t).powf(0.85);
+            let env_hi = (-hi_dec * 2.6 * t).exp() * (1.0 - t).powf(1.25);
 
-            // Gentle stereo cross-bleed for huge spaciousness
-            let tail_l = (lp2_l * 0.85 + lp2_r * 0.15) * env * 1.45;
-            let tail_r = (lp2_r * 0.85 + lp2_l * 0.15) * env * 1.45;
+            // Soft velvet excitation
+            let nl = rng_l.signed();
+            let nr = rng_r.signed();
+            // Low-warmth band (~900 Hz LP)
+            lo_l += 0.14 * (nl - lo_l);
+            lo_r += 0.14 * (nr - lo_r);
+            // High-air band (damped progressively over time)
+            let a_hi = 1.0 - clamp(damp_eff + t * 0.15, 0.25, 0.96);
+            hi_l += a_hi * ((nl - lo_l) - hi_l);
+            hi_r += a_hi * ((nr - lo_r) - hi_r);
 
+            let mut xl = lo_l * env_lo * 1.65 + hi_l * env_hi * 1.15;
+            let mut xr = lo_r * env_lo * 1.65 + hi_r * env_hi * 1.15;
+
+            // Pass through 4-stage Schroeder Allpass Diffusers
+            for s in 0..4 {
+                let dl = ap_buf_l[s][ap_idx_l[s]];
+                let vl = xl - ap_g * dl;
+                ap_buf_l[s][ap_idx_l[s]] = vl;
+                xl = dl + ap_g * vl;
+                ap_idx_l[s] = (ap_idx_l[s] + 1) % ap_lens_l[s];
+
+                let dr = ap_buf_r[s][ap_idx_r[s]];
+                let vr = xr - ap_g * dr;
+                ap_buf_r[s][ap_idx_r[s]] = vr;
+                xr = dr + ap_g * vr;
+                ap_idx_r[s] = (ap_idx_r[s] + 1) % ap_lens_r[s];
+            }
+
+            // Gentle stereo width bloom + subtle choir shimmer halo
             let (sh_l, sh_r) = if shim_eff > 0.0005 {
-                let se = (1.0 - t).powf(2.2) * shim_eff * (1.0 - (-sec * 1.8).exp());
+                let se = (1.0 - t).powf(2.0) * shim_eff * (1.0 - (-sec * 1.6).exp());
                 (
                     ((TAU * f_l1 * sec).sin() * 0.62 + (TAU * f_l2 * sec).sin() * 0.38) * se,
                     ((TAU * f_r1 * sec).sin() * 0.62 + (TAU * f_r2 * sec).sin() * 0.38) * se,
                 )
             } else { (0.0, 0.0) };
 
-            self.left[i] = (tail_l + sh_l) * swell_smooth * 0.92;
-            self.right[i] = (tail_r + sh_r) * swell_smooth * 0.92;
+            self.left[i] = ((xl * 0.84 + xr * 0.16) + sh_l) * swell_s * 0.96;
+            self.right[i] = ((xr * 0.84 + xl * 0.16) + sh_r) * swell_s * 0.96;
         }
 
         // Early reflections: 48 diffuse tree-trunk scatter taps for Deep Forest (preset 5),
-        // or 24 golden-ratio hall reflections for architectural spaces.
+        // or 32 lush golden-ratio concert hall early reflections for halls/cathedrals.
         if preset == 5 {
             let mut trng = Rng::new(0xF02E_5711);
             for k in 0..48usize {
-                // Trunks at distances 2m..28m -> round-trip 12ms..170ms, soft woody scatter
                 let ms_l = 12.0 + (k as f32) * 3.1 + trng.f32() * 4.5;
                 let ms_r = 13.0 + (k as f32) * 3.15 + trng.f32() * 4.5;
                 let il = (sr * ms_l / 1000.0) as usize;
                 let ir = (sr * ms_r / 1000.0) as usize;
                 let amp = 0.14 * (1.0 - (k as f32 / 54.0)).powf(1.4) * if k % 2 == 0 { 1.0 } else { -1.0 };
-                // Soften each trunk scatter across 3 samples (bark diffusion, zero harsh click)
                 for d in 0..3usize {
                     let w = if d == 1 { 0.5 } else { 0.25 };
                     if il + d < n { self.left[il + d] += amp * w; }
@@ -660,17 +691,109 @@ impl Engine {
                 }
             }
         } else {
-            for k in 0..24usize {
-                let ms_l = 11.0 + (k as f32).powf(1.32) * 3.8;
-                let ms_r = 13.5 + (k as f32).powf(1.32) * 3.95;
+            for k in 0..32usize {
+                let ms_l = 14.0 + (k as f32).powf(1.28) * 3.4;
+                let ms_r = 16.8 + (k as f32).powf(1.28) * 3.55;
                 let il = (sr * ms_l / 1000.0) as usize;
                 let ir = (sr * ms_r / 1000.0) as usize;
-                let amp = 0.24 * (1.0 - (k as f32 / 26.0)) * if k % 2 == 0 { 1.0 } else { -1.0 };
-                if il < n { self.left[il] += amp; }
-                if ir < n { self.right[ir] += amp * 0.95; }
+                let amp = 0.18 * (1.0 - (k as f32 / 36.0)).powf(1.2) * if k % 2 == 0 { 1.0 } else { -1.0 };
+                for d in 0..3usize {
+                    let w = if d == 1 { 0.5 } else { 0.25 };
+                    if il + d < n { self.left[il + d] += amp * w; }
+                    if ir + d < n { self.right[ir + d] += amp * w * 0.96; }
+                }
             }
         }
+        // Normalize IR cleanly to 0.88 peak so all 9 halls/forests are lush and never clip
+        let mut pk = 0.0f32;
+        for i in 0..n { pk = pk.max(self.left[i].abs()).max(self.right[i].abs()); }
+        if pk > 0.88 {
+            let s = 0.88 / pk;
+            for i in 0..n { self.left[i] *= s; self.right[i] *= s; }
+        }
         n
+    }
+
+    /// Real-time 8-Line Hadamard FDN + 4-Stage Allpass Diffused Long Hall Reverb Processor in Rust!
+    /// Processes `self.left[0..n]` / `self.right[0..n]` IN PLACE so WAV exports and previews get
+    /// studio-grade lush Long Hall wet reverb directly from Rust!
+    fn process_long_hall_inplace(&mut self, n: usize, sr: f32, rt60: f32, wet: f32, damp_hz: f32, mod_depth: f32) {
+        let n = n.min(self.left.len()).min(self.right.len());
+        if n == 0 { return; }
+        let sr = clamp(sr, 4000.0, 96000.0);
+        let rt60 = clamp(rt60, 0.5, 16.0);
+        let wet = clamp(wet, 0.0, 1.0);
+        let dry = (1.0 - wet * 0.45).max(0.25);
+
+        // 8 mutually prime long hall FDN delay times (31ms..97ms)
+        let base_ms: [f32; 8] = [31.3, 37.9, 43.7, 53.1, 61.7, 71.3, 83.9, 97.1];
+        let mut bufs: Vec<Vec<f32>> = base_ms.iter().map(|&ms| vec![0.0f32; ((ms * sr / 1000.0) as usize).max(32) + 32]).collect();
+        let mut wr_idx = [0usize; 8];
+        let mut lp_st = [0.0f32; 8];
+        let mut gains = [0.0f32; 8];
+        for k in 0..8 {
+            let dt = base_ms[k] / 1000.0;
+            // Exact RT60 feedback gain: g = 10^(-3 * dt / rt60)
+            gains[k] = 10.0f32.powf(-3.0 * dt / rt60).min(0.992);
+        }
+        let damp_a = clamp(1.0 - (-TAU * clamp(damp_hz, 600.0, 14000.0) / sr).exp(), 0.02, 0.98);
+        let inv_sr = 1.0 / sr;
+
+        // 2-stage input allpass diffuser for silky attack smear
+        let ap_len = [((6.8 * sr / 1000.0) as usize).max(16), ((11.4 * sr / 1000.0) as usize).max(24)];
+        let mut ap_l = [vec![0.0f32; ap_len[0]], vec![0.0f32; ap_len[1]]];
+        let mut ap_r = [vec![0.0f32; ap_len[0]], vec![0.0f32; ap_len[1]]];
+        let mut ap_i = [0usize; 2];
+
+        for i in 0..n {
+            let in_l = self.left[i];
+            let in_r = self.right[i];
+            let t = i as f32 * inv_sr;
+
+            // Input allpass diffusion
+            let (mut dl, mut dr) = (in_l, in_r);
+            for s in 0..2 {
+                let bl = ap_l[s][ap_i[s]]; let vl = dl - 0.65 * bl; ap_l[s][ap_i[s]] = vl; dl = bl + 0.65 * vl;
+                let br = ap_r[s][ap_i[s]]; let vr = dr - 0.65 * br; ap_r[s][ap_i[s]] = vr; dr = br + 0.65 * vr;
+                ap_i[s] = (ap_i[s] + 1) % ap_len[s];
+            }
+
+            // Read 8 modulated delay lines (chorused velvet tail!)
+            let mut x = [0.0f32; 8];
+            for k in 0..8 {
+                let len = bufs[k].len();
+                let lfo = (TAU * (0.28 + k as f32 * 0.09) * t + k as f32 * 1.1).sin() * mod_depth * 6.5;
+                let d_samp = (base_ms[k] * sr / 1000.0) + lfo;
+                let r_pos = (wr_idx[k] as f32 - d_samp).rem_euclid(len as f32);
+                let i0 = r_pos as usize % len;
+                let i1 = (i0 + 1) % len;
+                let frac = r_pos - (r_pos as usize as f32);
+                let raw = bufs[k][i0] * (1.0 - frac) + bufs[k][i1] * frac;
+                lp_st[k] += damp_a * (raw - lp_st[k]);
+                x[k] = lp_st[k] * gains[k];
+            }
+
+            // Orthogonal 8×8 Fast Walsh-Hadamard mixing matrix (1/sqrt(8) = 0.353553)
+            let a0 = x[0] + x[1]; let a1 = x[0] - x[1]; let a2 = x[2] + x[3]; let a3 = x[2] - x[3];
+            let a4 = x[4] + x[5]; let a5 = x[4] - x[5]; let a6 = x[6] + x[7]; let a7 = x[6] - x[7];
+            let b0 = a0 + a2; let b1 = a1 + a3; let b2 = a0 - a2; let b3 = a1 - a3;
+            let b4 = a4 + a6; let b5 = a5 + a7; let b6 = a4 - a6; let b7 = a5 - a7;
+            let m = [
+                (b0 + b4) * 0.353553, (b1 + b5) * 0.353553, (b2 + b6) * 0.353553, (b3 + b7) * 0.353553,
+                (b0 - b4) * 0.353553, (b1 - b5) * 0.353553, (b2 - b6) * 0.353553, (b3 - b7) * 0.353553,
+            ];
+
+            for k in 0..8 {
+                let inj = if k % 2 == 0 { dl } else { dr } * 0.38;
+                bufs[k][wr_idx[k]] = fast_tanh(m[k] + inj);
+                wr_idx[k] = (wr_idx[k] + 1) % bufs[k].len();
+            }
+
+            let wet_l = (x[0] + x[2] - x[4] + x[6]) * 0.58;
+            let wet_r = (x[1] - x[3] + x[5] + x[7]) * 0.58;
+            self.left[i] = fast_tanh(in_l * dry + wet_l * wet * 1.35);
+            self.right[i] = fast_tanh(in_r * dry + wet_r * wet * 1.35);
+        }
     }
 
     /// Universal Procedural Block Material & Footstep Physics Engine.
@@ -977,6 +1100,14 @@ fn eng() -> &'static mut Engine {
 #[no_mangle] pub extern "C" fn synth_params_ptr() -> *mut f32 { eng().params.as_mut_ptr() }
 #[no_mangle] pub extern "C" fn synth_out_left() -> *const f32 { eng().left.as_ptr() }
 #[no_mangle] pub extern "C" fn synth_out_right() -> *const f32 { eng().right.as_ptr() }
+#[no_mangle] pub extern "C" fn synth_alloc_stereo(n: u32) -> u32 { eng().ensure_len(n as usize); n }
+#[no_mangle] pub extern "C" fn synth_in_left() -> *mut f32 { eng().left.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn synth_in_right() -> *mut f32 { eng().right.as_mut_ptr() }
+#[no_mangle]
+pub extern "C" fn synth_process_long_hall(n: u32, sr: f32, rt60: f32, wet: f32, damp_hz: f32, mod_depth: f32) -> u32 {
+    eng().process_long_hall_inplace(n as usize, sr, rt60, wet, damp_hz, mod_depth);
+    n
+}
 
 #[no_mangle]
 pub extern "C" fn synth_render_voice(sr: f32, freq: f32, dur: f32, vel: f32, seed: u32) -> u32 {

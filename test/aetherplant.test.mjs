@@ -34,6 +34,17 @@ test('all 24 game SFX render cleanly', () => {
 test('all 9 Grand Cathedral & Endless Space Reverb IRs render cleanly', () => {
   for (let i = 0; i < REVERB_IR_NAMES.length; i++) assertStereo(wasm.renderReverbIR(22050, i, 2.0, 0.72, 0.65), REVERB_IR_NAMES[i]);
 });
+test('8-line Hadamard FDN Long Hall Reverb processes stereo synths cleanly with lush wet tail', () => {
+  const dry = wasm.renderVoice(packParams64(PRESETS.feltPiano), 22050, 293.66, 0.4, 0.85, 7);
+  const padL = new Float32Array(22050 * 4), padR = new Float32Array(22050 * 4);
+  padL.set(dry.left.subarray(0, padL.length)); padR.set(dry.right.subarray(0, padR.length));
+  const wet = wasm.applyLongHallReverb(padL, padR, 22050, 10.5, 0.86, 4200, 0.8);
+  assertStereo(wet, 'longHallFDN');
+  // Verify the long hall tail still rings audibly at t = 3.0s
+  let tailPeak = 0;
+  for (let i = 22050 * 3; i < 22050 * 3.5; i++) tailPeak = Math.max(tailPeak, Math.abs(wet.left[i]), Math.abs(wet.right[i]));
+  assert.ok(tailPeak > 0.005, `long hall tail audible at 3.0s (${tailPeak.toFixed(4)})`);
+});
 test('all 80 procedural block material & footstep sounds (16x5) render cleanly', () => {
   for (let m = 0; m < MATERIAL_NAMES.length; m++) {
     for (let a = 0; a < MATERIAL_ACTIONS.length; a++) {
