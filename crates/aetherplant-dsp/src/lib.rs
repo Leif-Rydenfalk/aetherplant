@@ -1200,73 +1200,86 @@ impl Engine {
             }
         };
 
-        // Render evolving bass, dark atmosphere, and DnB breakbeat bar by bar
+        // Render exact Act I Dread atmosphere (spacious Moog + haunting dark plucks + fog) + rolling DnB drums!
         for bar in 0..num_bars {
             let t_bar = 0.1 + bar as f32 * bar_dur;
             let frac = bar as f32 / num_bars.max(1) as f32;
-            let lvl = clamp(0.25 + frac * 0.80 * (0.75 + danger * 0.35), 0.20, 1.0);
-            let chord_root = root_midi + prog_roots[(bar / 2) % 4] as f32;
+            let lvl = clamp(0.28 + frac * 0.72 * (0.75 + danger * 0.30), 0.25, 1.0);
+            let chord_root = root_midi + prog_roots[(bar / 4) % 4] as f32;
 
-            // 1. MASSIVE EVOLVING REESE / MOOG BASS (re-triggered every 2 bars, swells louder & gnarlier!)
-            if bar % 2 == 0 {
+            // 1. EXACT ACT I SUBTERRANEAN MOOG BASS (long 4-bar hypnotic sustain, grows louder & richer over time!)
+            if bar % 4 == 0 {
                 for x in self.params.iter_mut() { *x = 0.0; }
-                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32); }
-                self.params[0]=0.92; self.params[1]=-0.55; self.params[2]=0.95; self.params[3]=1.0; self.params[4]=9.0; self.params[5]=0.35;
-                self.params[6]=1.0; self.params[7]=14.0; self.params[8]=28.0; self.params[9]=1.0; self.params[10]=0.30; self.params[11]=1.0;
-                self.params[15]=0.55; self.params[17]=140.0 + lvl * 420.0; self.params[18]=3.6; self.params[19]=480.0 * lvl;
-                self.params[20]=0.02; self.params[21]=0.8; self.params[22]=0.88; self.params[23]=0.65; self.params[29]=0.25; self.params[31]=-1.0;
-                let n = self.render_voice(sr, midi_f(chord_root), bar_dur * 1.98, 0.95, seed.wrapping_add(bar as u32));
-                add_bus(&mut bass_l, &mut bass_r, &self.left, &self.right, n, t_bar, 0.58 + lvl * 0.45);
+                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32).powf(1.25); }
+                self.params[0]=0.88; self.params[1]=-0.78; self.params[2]=0.94; self.params[3]=1.0; self.params[4]=9.0; self.params[5]=0.26;
+                self.params[6]=1.0; self.params[7]=8.0; self.params[8]=18.0; self.params[9]=1.0; self.params[10]=0.22; self.params[11]=1.0;
+                self.params[15]=0.44; self.params[17]=130.0 + lvl * 240.0; self.params[18]=3.2; self.params[19]=260.0 * lvl;
+                self.params[20]=0.04; self.params[21]=0.9; self.params[22]=0.86; self.params[23]=0.85; self.params[29]=0.35; self.params[31]=-1.0;
+                let n = self.render_voice(sr, midi_f(chord_root), bar_dur * 3.92, 0.92, seed.wrapping_add(bar as u32));
+                add_bus(&mut bass_l, &mut bass_r, &self.left, &self.right, n, t_bar, 0.56 + lvl * 0.42);
             }
 
-            // 2. Dark Mysterious Plucks & Abyssal Pad on atmosphere bus (gets drenched in 16s Cathedral Hall!)
+            // 2. EXACT ACT I SPARSE MYSTERIOUS DARK PLUCKS + GHOSTLY TAPE FOG (every 2 bars, drenched in 16s hall!)
             if bar % 2 == 0 {
                 for x in self.params.iter_mut() { *x = 0.0; }
-                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32).powf(1.3); }
-                self.params[0]=0.74; self.params[1]=-0.70; self.params[2]=0.55; self.params[3]=2.0; self.params[4]=8.0; self.params[5]=0.35;
+                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32).powf(1.35); }
+                self.params[0]=0.74; self.params[1]=-0.72; self.params[2]=0.55; self.params[3]=2.0; self.params[4]=8.0; self.params[5]=0.34;
                 self.params[6]=1.0; self.params[11]=0.30; self.params[13]=0.35;
-                self.params[17]=380.0 * (1.0 - darkness * 0.4) + 120.0; self.params[18]=2.6; self.params[19]=480.0;
-                self.params[20]=0.008; self.params[21]=0.85; self.params[22]=0.05; self.params[23]=0.85; self.params[29]=0.90;
+                self.params[17]=390.0 * (1.0 - darkness * 0.45) + 120.0; self.params[18]=2.7; self.params[19]=480.0;
+                self.params[20]=0.008; self.params[21]=0.90; self.params[22]=0.04; self.params[23]=0.85; self.params[29]=0.88;
+                // Sparse haunting 3-note Act I pluck phrase
                 for k in 0..3 {
-                    let deg = (bar + k * 2) % scale.len();
-                    let n = self.render_voice(sr, midi_f(chord_root + 12.0 + scale[deg] as f32), 1.6, 0.78, seed.wrapping_add((bar * 19 + k) as u32));
-                    add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n, t_bar + k as f32 * beat * 1.5, 0.24 + lvl * 0.10);
+                    let deg = (bar / 2 + k * 2) % scale.len();
+                    let n = self.render_voice(sr, midi_f(chord_root + 12.0 + scale[deg] as f32), 1.9, if k == 0 { 0.84 } else { 0.60 }, seed.wrapping_add((bar * 19 + k) as u32));
+                    add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n, t_bar + k as f32 * beat * 2.5, 0.28 + lvl * 0.08);
                 }
             }
-            // Iron Shield Cathedral impact every 4 bars!
-            if bar % 4 == 0 && bar > 0 {
-                let n_sh = self.render_sfx(sr, 3, 0.80, 0.60, 0.82, 0.58, 0.66, seed.wrapping_add(bar as u32 + 900));
-                add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n_sh, t_bar, 0.34);
+            // Subtle dark tape fog pad bed every 4 bars
+            if bar % 4 == 0 {
+                for x in self.params.iter_mut() { *x = 0.0; }
+                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32).powf(1.4); }
+                self.params[0]=0.48; self.params[1]=-0.72; self.params[2]=0.92; self.params[3]=6.0; self.params[4]=2.0; self.params[5]=0.36;
+                self.params[6]=1.0; self.params[11]=0.45; self.params[17]=540.0 * (1.0 - darkness * 0.45) + 120.0; self.params[18]=1.8;
+                self.params[20]=0.95; self.params[21]=1.4; self.params[22]=0.82; self.params[23]=1.2; self.params[29]=0.96;
+                for &iv in &[0.0f32, 3.0, 6.0] {
+                    let n = self.render_voice(sr, midi_f(chord_root + 12.0 + iv), bar_dur * 3.8, 0.56, seed.wrapping_add((bar * 7 + iv as usize) as u32));
+                    add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n, t_bar + 0.15, 0.11 + lvl * 0.05);
+                }
+            }
+            // Distant Iron Shield Cathedral accent every 8 bars!
+            if bar % 8 == 0 && bar > 0 {
+                let n_sh = self.render_sfx(sr, 3, 0.80, 0.60, 0.82, 0.56, 0.64, seed.wrapping_add(bar as u32 + 900));
+                add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n_sh, t_bar, 0.28);
             }
 
-            // 3. DRUM & BASS BREAKBEAT (enters at bar 2, escalates from halftime -> full DnB!)
+            // 3. ATMOSPHERIC DARK DRUM & BASS BREAKBEAT (clean 2-bar Act I intro, then rolling DnB pocket!)
             if bar >= 2 {
-                let full_dnb = frac > 0.32;
-                // Sub-Kick hits: beat 0, and syncopated beat 2.5 (classic DnB two-step!)
-                let kicks: &[f32] = if full_dnb { &[0.0, 2.5] } else { &[0.0] };
-                for &kb in kicks {
+                // Classic liquid/dark DnB two-step kick (beat 0 & syncopated beat 2.5)
+                for &kb in &[0.0f32, 2.5] {
                     let tk = t_bar + kb * beat;
-                    let n = self.render_drum(sr, 1, 0.86, 0.36, 0.95, seed.wrapping_add(bar as u32 + 10));
-                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, tk, 0.86);
+                    let n = self.render_drum(sr, 1, 0.88, 0.34, 0.92, seed.wrapping_add(bar as u32 + 10));
+                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, tk, 0.82);
                     let idx = (tk * sr) as usize;
                     if idx < total { sc_trig[idx] = 1.0; }
                 }
-                // Crisp DnB Snare on beats 1 and 3 (or beat 2 in halftime intro)
-                let snares: &[f32] = if full_dnb { &[1.0, 3.0] } else { &[2.0] };
-                for &sb in snares {
+                // Tight crisp DnB snare on beats 1 and 3 (+ ghost snare on 3.75 every 2nd bar!)
+                for &sb in &[1.0f32, 3.0] {
                     let ts = t_bar + sb * beat;
-                    let n = self.render_drum(sr, 2, 1.08, 0.28, 0.92, seed.wrapping_add(bar as u32 + 20));
-                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, ts, 0.78);
+                    let n = self.render_drum(sr, 2, 1.12, 0.24, 0.88, seed.wrapping_add(bar as u32 + 20));
+                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, ts, 0.72);
                     let idx = (ts * sr) as usize;
-                    if idx < total { sc_trig[idx] = sc_trig[idx].max(0.75); }
+                    if idx < total { sc_trig[idx] = sc_trig[idx].max(0.72); }
                 }
-                // Rolling 8th-note dark hats once full DnB kicks in
-                if full_dnb {
-                    for h in 0..8 {
-                        let th = t_bar + h as f32 * beat * 0.5;
-                        let n = self.render_drum(sr, 4, 1.15, 0.10, 0.65, seed.wrapping_add((bar * 13 + h) as u32));
-                        add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, th, if h % 2 == 0 { 0.26 } else { 0.16 });
-                    }
+                if bar % 2 == 1 {
+                    let tg = t_bar + 3.75 * beat;
+                    let n = self.render_drum(sr, 2, 1.25, 0.14, 0.65, seed.wrapping_add(bar as u32 + 30));
+                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, tg, 0.34);
+                }
+                // Soft rolling 8th-note shuffle hats
+                for h in 0..8 {
+                    let th = t_bar + h as f32 * beat * 0.5;
+                    let n = self.render_drum(sr, 4, 1.18, 0.08, 0.60, seed.wrapping_add((bar * 13 + h) as u32));
+                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, th, if h % 2 == 0 { 0.22 } else { 0.13 });
                 }
             }
         }
