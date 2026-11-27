@@ -762,21 +762,21 @@ impl Engine {
             let in_r = self.right[i];
             let t = i as f32 * inv_sr;
 
-            // 1. Ping-pong tape delay tap
+            // 1. Ping-pong tape delay tap (clean headroom, zero harsh clipping)
             let tap_l = del_l[di_l];
             let tap_r = del_r[di_r];
-            dlp_l += 0.28 * (tap_l - dlp_l);
-            dlp_r += 0.28 * (tap_r - dlp_r);
-            del_l[di_l] = fast_tanh(in_l + dlp_r * 0.56);
-            del_r[di_r] = fast_tanh(in_r + dlp_l * 0.56);
+            dlp_l += 0.24 * (tap_l - dlp_l);
+            dlp_r += 0.24 * (tap_r - dlp_r);
+            del_l[di_l] = clamp(in_l * 0.55 + dlp_r * 0.52, -2.0, 2.0);
+            del_r[di_r] = clamp(in_r * 0.55 + dlp_l * 0.52, -2.0, 2.0);
             di_l = (di_l + 1) % d_len_l;
             di_r = (di_r + 1) % d_len_r;
 
             // Feed both direct + stereo delay taps into the diffuser + Long Hall!
-            let (mut dl, mut dr) = (in_l + dlp_l * 0.62, in_r + dlp_r * 0.62);
+            let (mut dl, mut dr) = (in_l * 0.55 + dlp_l * 0.48, in_r * 0.55 + dlp_r * 0.48);
             for s in 0..3 {
-                let bl = ap_l[s][ap_i[s]]; let vl = dl - 0.68 * bl; ap_l[s][ap_i[s]] = vl; dl = bl + 0.68 * vl;
-                let br = ap_r[s][ap_i[s]]; let vr = dr - 0.68 * br; ap_r[s][ap_i[s]] = vr; dr = br + 0.68 * vr;
+                let bl = ap_l[s][ap_i[s]]; let vl = dl - 0.65 * bl; ap_l[s][ap_i[s]] = vl; dl = bl + 0.65 * vl;
+                let br = ap_r[s][ap_i[s]]; let vr = dr - 0.65 * br; ap_r[s][ap_i[s]] = vr; dr = br + 0.65 * vr;
                 ap_i[s] = (ap_i[s] + 1) % ap_len[s];
             }
 
@@ -784,7 +784,7 @@ impl Engine {
             let mut x = [0.0f32; 8];
             for k in 0..8 {
                 let len = bufs[k].len();
-                let lfo = (TAU * (0.24 + k as f32 * 0.085) * t + k as f32 * 1.1).sin() * mod_depth * 11.0;
+                let lfo = (TAU * (0.20 + k as f32 * 0.075) * t + k as f32 * 1.1).sin() * mod_depth * 9.0;
                 let d_samp = (base_ms[k] * sr / 1000.0) + lfo;
                 let r_pos = (wr_idx[k] as f32 - d_samp).rem_euclid(len as f32);
                 let i0 = r_pos as usize % len;
@@ -795,7 +795,7 @@ impl Engine {
                 x[k] = lp_st[k] * gains[k];
             }
 
-            // 3. Orthogonal 8×8 Fast Walsh-Hadamard mixing matrix
+            // 3. Orthogonal 8×8 Fast Walsh-Hadamard mixing matrix (100% linear — zero internal distortion!)
             let a0 = x[0] + x[1]; let a1 = x[0] - x[1]; let a2 = x[2] + x[3]; let a3 = x[2] - x[3];
             let a4 = x[4] + x[5]; let a5 = x[4] - x[5]; let a6 = x[6] + x[7]; let a7 = x[6] - x[7];
             let b0 = a0 + a2; let b1 = a1 + a3; let b2 = a0 - a2; let b3 = a1 - a3;
@@ -806,17 +806,24 @@ impl Engine {
             ];
 
             for k in 0..8 {
-                let inj = if k % 2 == 0 { dl } else { dr } * 0.56;
-                bufs[k][wr_idx[k]] = fast_tanh(m[k] + inj);
+                let inj = if k % 2 == 0 { dl } else { dr } * 0.28;
+                bufs[k][wr_idx[k]] = clamp(m[k] + inj, -3.0, 3.0);
                 wr_idx[k] = (wr_idx[k] + 1) % bufs[k].len();
             }
 
-            let hall_l = (x[0] + x[2] - x[4] + x[6]) * 0.85;
-            let hall_r = (x[1] - x[3] + x[5] + x[7]) * 0.85;
-            let fx_l = hall_l * 1.45 + dlp_l * 0.32;
-            let fx_r = hall_r * 1.45 + dlp_r * 0.32;
-            self.left[i] = fast_tanh(in_l * dry + fx_l * wet * 1.45);
-            self.right[i] = fast_tanh(in_r * dry + fx_r * wet * 1.45);
+            let hall_l = (x[0] + x[2] - x[4] + x[6]) * 0.55;
+            let hall_r = (x[1] - x[3] + x[5] + x[7]) * 0.55;
+            let fx_l = hall_l * 1.15 + dlp_l * 0.24;
+            let fx_r = hall_r * 1.15 + dlp_r * 0.24;
+            self.left[i] = in_l * dry + fx_l * wet * 1.15;
+            self.right[i] = in_r * dry + fx_r * wet * 1.15;
+        }
+        // Clean peak normalization (zero distortion, maximum crystal-clear dynamic range!)
+        let mut pk = 0.0f32;
+        for i in 0..n { pk = pk.max(self.left[i].abs()).max(self.right[i].abs()); }
+        if pk > 0.90 {
+            let s = 0.90 / pk;
+            for i in 0..n { self.left[i] *= s; self.right[i] *= s; }
         }
     }
 

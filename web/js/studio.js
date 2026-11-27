@@ -270,12 +270,18 @@ function getCachedVoiceBuffer(presetOrObj, freq, dur, vel, seed) {
   if (!ctx || !wasm.hasWasm()) return null;
   const preset = typeof presetOrObj === 'string' ? PRESETS[presetOrObj] : presetOrObj;
   if (!preset) return null;
-  const key = typeof presetOrObj === 'string' ? `${presetOrObj}:${Math.round(freq * 4)}:${Math.round(dur * 10)}` : null;
-  if (key && voiceCache.has(key)) return voiceCache.get(key);
-  const st = wasm.renderVoice(packParams64(preset), ctx.sampleRate, freq, dur, vel, seed);
-  const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
-  if (key && buf) {
-    if (voiceCache.size > 80) voiceCache.delete(voiceCache.keys().next().value);
+  // Cache BOTH named presets AND live tweaked synth patches so playback never stutters or distorts!
+  const p64 = packParams64(preset);
+  let h = 2166136261;
+  for (let i = 0; i < 32; i++) h = Math.imul(h ^ Math.round(p64[i] * 100), 16777619);
+  const key = `${typeof presetOrObj === 'string' ? presetOrObj : h}:${Math.round(freq * 4)}:${Math.round(dur * 10)}`;
+  if (voiceCache.has(key)) return voiceCache.get(key);
+  // Render at 22050 Hz when live-playing for 2x faster zero-glitch real-time synthesis!
+  const renderSr = isPlaying ? 22050 : ctx.sampleRate;
+  const st = wasm.renderVoice(p64, renderSr, freq, dur, vel, seed);
+  const buf = wasm.stereoToAudioBuffer(ctx, st, renderSr);
+  if (buf) {
+    if (voiceCache.size > 160) voiceCache.delete(voiceCache.keys().next().value);
     voiceCache.set(key, buf);
   }
   return buf;
@@ -1110,7 +1116,7 @@ function buildAtlasAndRooms() {
 }
 
 buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); syncBirdUI(); syncSfxUI();
-loadSong('mollAbyss'); renderFxChainBar(); renderVisualizer();
+loadSong('elegyOfDeath'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
   b.textContent = '🦀 Rust/WASM 54KB DSP Active';

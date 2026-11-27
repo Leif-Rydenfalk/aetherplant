@@ -2,6 +2,41 @@
 // Compositions, Emberwild Biome Soundtracks, and Original Aetherplant Tracks.
 
 export const SONGS = {
+  elegyOfDeath: {
+    name: 'Elegy of the Dead King (Deadly Sad Moll, Subterranean Moog & Endless Hall)',
+    category: 'Alpha Dark',
+    bpm: 48,
+    preset: 'alphaPluck',
+    padPreset: 'darkTapePad',
+    bassPreset: 'moogBass',
+    reverbIR: 0,
+    reverbMix: 0.96,
+    reverbDur: 14.0,
+    hardBass: false,
+    pianoArp: [0, 3, 7, 8], // haunting minor + Phrygian b6 death ache
+    rows: [
+      { name: 'G#5', midi: 80 }, { name: 'F#5', midi: 78 }, { name: 'E5', midi: 76 },
+      { name: 'D5', midi: 74 }, { name: 'C#5', midi: 73 }, { name: 'B4', midi: 71 },
+      { name: 'A4', midi: 69 }, { name: 'G#4', midi: 68 }, { name: 'E4', midi: 64 }, { name: 'C#4', midi: 61 },
+    ],
+    // Slow, deadly, weeping minor-Phrygian plucks
+    lead: [
+      [[9],[],[],[7],[4],[],[],[],[3],[],[],[4],[7],[],[],[]],
+      [[6],[],[],[4],[2],[],[],[],[3],[],[],[4],[5],[],[],[]],
+      [[8],[],[],[7],[5],[],[],[],[3],[],[],[4],[7],[],[],[]],
+      [[7],[],[],[6],[7],[],[],[],[9],[],[],[],[],[],[],[]],
+    ],
+    chords: [
+      [49, 52, 56, 59, 61], // C#m7 (funeral dark moll)
+      [50, 52, 57, 61, 64], // Dmaj7/C# (Phrygian bII deadly ache)
+      [47, 50, 53, 57, 61], // Bm7b5 (half-diminished death chord!)
+      [44, 48, 51, 54, 57], // G#7b9 (haunting dark cadence)
+    ],
+    bassRoots: [37, 38, 35, 32], // C#2, D2, B1, G#1
+    bassPattern: [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    drums: [[],[],[],[], [],[],[],[], [],[],[],[], [],[],[],[]],
+  },
+
   mollAbyss: {
     name: 'Dark Moll Hall (Sad Minor Chords, Dark Moog & Drenched Pluck)',
     category: 'Alpha Dark',
