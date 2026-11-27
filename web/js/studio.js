@@ -45,7 +45,8 @@ const voiceCache = new Map();
 // 2. WEB AUDIO MASTER & 7-MODULE GRAND ENDLESS SPACE FX RACK
 // =========================================================================
 let ctx = null;
-let masterIn, chainIn, chainOut, eqLowN, eqMidN, eqHighN, compressor, masterGain, analyser;
+let masterIn, chainIn, chainOut, sidechainGain, eqLowN, eqMidN, eqHighN, compressor, masterGain, analyser;
+const drumCache = new Map();
 let fxModules = {}, fxOrder = ['dist', 'morph', 'chorus', 'delay', 'hybridVerb'];
 let distShaper, distWet, distDry;
 let morphLP, morphBP, morphHP, morphGLP, morphGBP, morphGHP;
@@ -203,8 +204,9 @@ function ensureAudio() {
     safetyClip.curve = curve;
   }
   masterGain = ctx.createGain(); masterGain.gain.value = state.masterVol;
+  sidechainGain = ctx.createGain(); sidechainGain.gain.value = 1.0;
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.84;
-  chainOut.connect(dcBlock).connect(compressor).connect(safetyClip).connect(masterGain).connect(analyser).connect(ctx.destination);
+  chainOut.connect(dcBlock).connect(sidechainGain).connect(compressor).connect(safetyClip).connect(masterGain).connect(analyser).connect(ctx.destination);
   fxLoopGain.connect(dcBlock);
 
   rebuildFxChain();
@@ -1172,6 +1174,32 @@ const dreadConductor = new DreadConductor({
     ensureAudio();
     playDrum(kind, ctx.currentTime + offsetSec, gain);
   },
+  playDnbDrum: (kind, offsetSec, gain) => {
+    ensureAudio();
+    if (!wasm.hasWasm()) return;
+    let buf = drumCache.get(kind);
+    if (!buf) {
+      const pitch = kind === 1 ? 0.88 : kind === 2 ? 1.12 : 1.18;
+      const dur = kind === 1 ? 0.34 : kind === 2 ? 0.24 : 0.08;
+      const st = wasm.renderDrum(ctx.sampleRate, kind, pitch, dur, 0.92, 42 + kind);
+      buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+      if (buf) drumCache.set(kind, buf);
+    }
+    if (!buf) return;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = gain;
+    // Punch directly into compressor AFTER sidechainGain so drums cut cleanly through the pumping Dread mix!
+    src.connect(g).connect(compressor);
+    src.start(ctx.currentTime + offsetSec);
+  },
+  triggerSidechain: (offsetSec, depth = 0.72) => {
+    if (!ctx || !sidechainGain) return;
+    const t = ctx.currentTime + offsetSec;
+    const floor = Math.max(0.18, 1.0 - depth);
+    sidechainGain.gain.setValueAtTime(1.0, t);
+    sidechainGain.gain.linearRampToValueAtTime(floor, t + 0.008);
+    sidechainGain.gain.exponentialRampToValueAtTime(1.0, t + 0.165);
+  },
   playBell: (offsetSec, gain) => {
     ensureAudio();
     const st = wasm.renderSfx(ctx.sampleRate, 3, 0.36, 3.8, 0.96, 0.05, 0.32, (Math.random() * 1e9) | 0);
@@ -1217,6 +1245,16 @@ function buildDreadUI() {
       $('dreadPlayBtn').classList.add('active');
     });
     ab.appendChild(b);
+  });
+  $('dreadDnbToggleBtn').addEventListener('click', () => {
+    dreadConductor.dnbSidechain = !dreadConductor.dnbSidechain;
+    const b = $('dreadDnbToggleBtn');
+    b.textContent = dreadConductor.dnbSidechain ? '🥁 DnB + Sidechain: ON' : '🥁 DnB + Sidechain: OFF';
+    b.classList.toggle('active-toggle', dreadConductor.dnbSidechain);
+    if (!dreadConductor.dnbSidechain && ctx && sidechainGain) {
+      sidechainGain.gain.cancelScheduledValues(ctx.currentTime);
+      sidechainGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.04);
+    }
   });
   $('dreadPlayBtn').addEventListener('click', async () => {
     ensureAudio();

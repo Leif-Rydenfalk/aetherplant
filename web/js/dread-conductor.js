@@ -109,6 +109,7 @@ export class DreadConductor {
     this.lastTickMs = 0;
     this.nextBarIn = 0;
     this.swellFinalPlayed = false;
+    this.dnbSidechain = true;
   }
 
   start(trackKey = this.trackKey, startActIdx = 0) {
@@ -191,10 +192,35 @@ export class DreadConductor {
 
     h.setSwell?.(false, 0.90 + intensity * 0.07);
 
-    // 1. Subterranean Dark Moog Bass (drops an octave deeper in Act III+)
+    // 1. Subterranean Dark Moog Bass (drops an octave deeper in Act III+, gets louder when DnB Sidechain is ON!)
     if (has('moog')) {
       const octDrop = intensity > 0.55 ? -12 : 0;
-      h.playVoice('moogBass', bassMidi + octDrop, 0.75 + intensity * 0.2, barDur * 0.95, 0.0, 0.34 + intensity * 0.16);
+      const bassBoost = this.dnbSidechain ? 1.38 : 1.0;
+      h.playVoice('moogBass', bassMidi + octDrop, 0.78 + intensity * 0.2, barDur * 0.95, 0.0, (0.34 + intensity * 0.18) * bassBoost);
+    }
+
+    // 1b. Rolling DnB Breakbeat + Sidechain Pump locked to exact 4× Dread tempo (168–184 BPM)!
+    if (this.dnbSidechain) {
+      const dnbBeat = beat / 4; // 1 Dread beat = 1 full 4-beat DnB bar!
+      for (let sub = 0; sub < 4; sub++) {
+        const t0 = sub * beat;
+        // Classic two-step DnB sub-kick (beats 0 & 2.5) + strong sidechain duck
+        h.playDnbDrum?.(1, t0, 0.88);
+        h.triggerSidechain?.(t0, 0.76);
+        h.playDnbDrum?.(1, t0 + dnbBeat * 2.5, 0.84);
+        h.triggerSidechain?.(t0 + dnbBeat * 2.5, 0.72);
+        // Tight crisp DnB snare (beats 1 & 3) + sidechain duck
+        h.playDnbDrum?.(2, t0 + dnbBeat * 1.0, 0.74);
+        h.triggerSidechain?.(t0 + dnbBeat * 1.0, 0.58);
+        h.playDnbDrum?.(2, t0 + dnbBeat * 3.0, 0.74);
+        h.triggerSidechain?.(t0 + dnbBeat * 3.0, 0.58);
+        // Subtle ghost snare on 3.75 every other sub-bar
+        if (sub % 2 === 1) h.playDnbDrum?.(2, t0 + dnbBeat * 3.75, 0.30);
+        // Soft rolling 8th-note shuffle hi-hats
+        for (let hi = 0; hi < 8; hi++) {
+          h.playDnbDrum?.(4, t0 + hi * dnbBeat * 0.5, hi % 2 === 0 ? 0.24 : 0.14);
+        }
+      }
     }
 
     // 2. Shadowed Mysterious Dark Plucks (evolving density with intensity)
