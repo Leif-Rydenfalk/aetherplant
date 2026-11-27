@@ -1274,7 +1274,7 @@ function stopRustTrack() {
   $('rustPlayTrackBtn').classList.remove('active');
 }
 
-async function generateAndPlayRustTrack(seedOverride = null) {
+async function generateAndPlayRustTrack(seedOverride = null, dnbMode = false) {
   ensureAudio();
   if (ctx && ctx.state === 'suspended') await ctx.resume();
   await wasm.ready();
@@ -1288,7 +1288,7 @@ async function generateAndPlayRustTrack(seedOverride = null) {
   const darkness = parseFloat($('rustDarkness').value) || 0.88;
   const danger = parseFloat($('rustDanger').value) || 0.92;
   const sr = 22050;
-  const title = rustTrackTitle(seed);
+  const title = (dnbMode ? '⚡ DnB Sidechain Dread: ' : '') + rustTrackTitle(seed);
 
   $('rustTrackStatus').textContent = `🦀 Mixing ${title} (${durSec}s) in Rust/WASM (~3s)…`;
   document.querySelectorAll('#rustSeedGallery button').forEach(b => b.classList.toggle('active-toggle', Number(b.dataset.seed) === seed));
@@ -1301,7 +1301,7 @@ async function generateAndPlayRustTrack(seedOverride = null) {
 
   await new Promise(r => setTimeout(r, 30));
   const t0 = performance.now();
-  const st = wasm.renderDreadTrack(sr, seed, durSec, darkness, danger);
+  const st = dnbMode ? wasm.renderDnbDread(sr, seed, durSec, darkness, danger) : wasm.renderDreadTrack(sr, seed, durSec, darkness, danger);
   const ms = Math.round(performance.now() - t0);
   if (!st) { $('rustTrackStatus').textContent = 'Rust/WASM render failed'; return; }
   lastRustStereo = st; lastRustSr = sr; lastRustSeed = seed;
@@ -1342,8 +1342,12 @@ function buildRustInfiniteUI() {
     generateAndPlayRustTrack(nextSeed);
   });
   $('rustPlayTrackBtn').addEventListener('click', () => {
-    if (rustTrackSrc) stopRustTrack();
-    else generateAndPlayRustTrack(null);
+    const aEl = $('rustAudioEl');
+    if (rustTrackSrc || (aEl && !aEl.paused)) stopRustTrack();
+    else generateAndPlayRustTrack(null, false);
+  });
+  $('rustDnbTrackBtn').addEventListener('click', () => {
+    generateAndPlayRustTrack(null, true);
   });
   $('rustExportTrackBtn').addEventListener('click', () => {
     if (!wasm.hasWasm()) return;

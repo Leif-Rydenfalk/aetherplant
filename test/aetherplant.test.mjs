@@ -122,3 +122,7 @@ test('Rust/WASM infinite procedural dark-dread track mixer generates unique trac
   assert.ok(diffAB > 25, `seeds 666 vs 1337 must be unique (diff=${diffAB.toFixed(1)})`);
   assert.ok(diffAC > 25, `seeds 666 vs 9001 must be unique (diff=${diffAC.toFixed(1)})`);
 });
+test('Rust/WASM experimental DnB Dread engine (distorted bass, drums, sidechain) renders cleanly', () => {
+  const dnb = wasm.renderDnbDread(11025, 666, 16, 0.90, 0.95);
+  assertStereo(dnb, 'rustDnbDread:666');
+});

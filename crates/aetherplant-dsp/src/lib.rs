@@ -1152,6 +1152,173 @@ impl Engine {
         total
     }
 
+    /// EXPERIMENTAL DARK DRUM & BASS EVOLVING DREAD ENGINE (100% Rust/WASM):
+    /// - Huge evolving Subterranean Moog Bass that gets LOUDER, MORE DISTORTED, and FILTER-SWEPT over time!
+    /// - Dark Drum & Bass breakbeat (punchy sub-kick, crisp snare, ghost hats, Iron Shield Cathedral accents).
+    /// - Real Sidechain Pumping Compressor driven by the Kick & Snare envelope so the mix hits HARD and LOUD!
+    /// - Ends in a massive 100% wet dying cathedral reverb swell.
+    fn render_dnb_dread(&mut self, sr: f32, seed: u32, dur_sec: f32, darkness: f32, danger: f32) -> usize {
+        let sr = clamp(sr, 11025.0, 48000.0);
+        let dur_sec = clamp(dur_sec, 12.0, 120.0);
+        let darkness = clamp(darkness, 0.0, 1.0);
+        let danger = clamp(danger, 0.0, 1.0);
+        let total = (dur_sec * sr) as usize;
+
+        // Separate stems so we can distort/filter the bass, reverb the dread atmosphere, and SIDECHAIN-PUMP them against the drums!
+        let mut bass_l = vec![0.0f32; total];
+        let mut bass_r = vec![0.0f32; total];
+        let mut atmo_l = vec![0.0f32; total];
+        let mut atmo_r = vec![0.0f32; total];
+        let mut drum_l = vec![0.0f32; total];
+        let mut drum_r = vec![0.0f32; total];
+        let mut sc_trig = vec![0.0f32; total]; // Sidechain trigger impulse bus (kick + snare!)
+
+        let mut rng = Rng::new(seed.wrapping_mul(0x85EB_CA6B) ^ 0xCAFE_BABE);
+        let midi_f = |m: f32| -> f32 { 440.0 * 2.0f32.powf((m - 69.0) / 12.0) };
+
+        let root_midi = 36.0 + ((rng.next_u32() % 7) as f32); // C2..F#2
+        let scale: [i32; 8] = match rng.next_u32() % 3 {
+            0 => [0, 1, 3, 4, 6, 8, 10, 11],
+            1 => [0, 1, 3, 6, 7, 8, 11, 12],
+            _ => [0, 1, 3, 5, 6, 8, 9, 11],
+        };
+        let prog_roots: [i32; 4] = [0, 1, 6, -1];
+        let bpm = 162.0 + rng.f32() * 10.0; // Dark Neuro/Ambient DnB tempo (162..172 BPM)!
+        let beat = 60.0 / bpm;
+        let bar_dur = beat * 4.0;
+        let active_dur = dur_sec * 0.76;
+        let num_bars = ((active_dur / bar_dur) as usize).max(8);
+
+        let add_bus = |bl: &mut [f32], br: &mut [f32], sl: &[f32], sr_b: &[f32], len: usize, t0: f32, g: f32| {
+            let off = (t0 * sr) as usize;
+            let lim = len.min(total.saturating_sub(off));
+            for i in 0..lim {
+                bl[off + i] += sl[i] * g;
+                br[off + i] += sr_b[i] * g;
+            }
+        };
+
+        // Render evolving bass, dark atmosphere, and DnB breakbeat bar by bar
+        for bar in 0..num_bars {
+            let t_bar = 0.1 + bar as f32 * bar_dur;
+            let frac = bar as f32 / num_bars.max(1) as f32;
+            let lvl = clamp(0.25 + frac * 0.80 * (0.75 + danger * 0.35), 0.20, 1.0);
+            let chord_root = root_midi + prog_roots[(bar / 2) % 4] as f32;
+
+            // 1. MASSIVE EVOLVING REESE / MOOG BASS (re-triggered every 2 bars, swells louder & gnarlier!)
+            if bar % 2 == 0 {
+                for x in self.params.iter_mut() { *x = 0.0; }
+                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32); }
+                self.params[0]=0.92; self.params[1]=-0.55; self.params[2]=0.95; self.params[3]=1.0; self.params[4]=9.0; self.params[5]=0.35;
+                self.params[6]=1.0; self.params[7]=14.0; self.params[8]=28.0; self.params[9]=1.0; self.params[10]=0.30; self.params[11]=1.0;
+                self.params[15]=0.55; self.params[17]=140.0 + lvl * 420.0; self.params[18]=3.6; self.params[19]=480.0 * lvl;
+                self.params[20]=0.02; self.params[21]=0.8; self.params[22]=0.88; self.params[23]=0.65; self.params[29]=0.25; self.params[31]=-1.0;
+                let n = self.render_voice(sr, midi_f(chord_root), bar_dur * 1.98, 0.95, seed.wrapping_add(bar as u32));
+                add_bus(&mut bass_l, &mut bass_r, &self.left, &self.right, n, t_bar, 0.58 + lvl * 0.45);
+            }
+
+            // 2. Dark Mysterious Plucks & Abyssal Pad on atmosphere bus (gets drenched in 16s Cathedral Hall!)
+            if bar % 2 == 0 {
+                for x in self.params.iter_mut() { *x = 0.0; }
+                for k in 0..4 { self.params[32 + k] = 1.0 / ((k + 1) as f32).powf(1.3); }
+                self.params[0]=0.74; self.params[1]=-0.70; self.params[2]=0.55; self.params[3]=2.0; self.params[4]=8.0; self.params[5]=0.35;
+                self.params[6]=1.0; self.params[11]=0.30; self.params[13]=0.35;
+                self.params[17]=380.0 * (1.0 - darkness * 0.4) + 120.0; self.params[18]=2.6; self.params[19]=480.0;
+                self.params[20]=0.008; self.params[21]=0.85; self.params[22]=0.05; self.params[23]=0.85; self.params[29]=0.90;
+                for k in 0..3 {
+                    let deg = (bar + k * 2) % scale.len();
+                    let n = self.render_voice(sr, midi_f(chord_root + 12.0 + scale[deg] as f32), 1.6, 0.78, seed.wrapping_add((bar * 19 + k) as u32));
+                    add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n, t_bar + k as f32 * beat * 1.5, 0.24 + lvl * 0.10);
+                }
+            }
+            // Iron Shield Cathedral impact every 4 bars!
+            if bar % 4 == 0 && bar > 0 {
+                let n_sh = self.render_sfx(sr, 3, 0.80, 0.60, 0.82, 0.58, 0.66, seed.wrapping_add(bar as u32 + 900));
+                add_bus(&mut atmo_l, &mut atmo_r, &self.left, &self.right, n_sh, t_bar, 0.34);
+            }
+
+            // 3. DRUM & BASS BREAKBEAT (enters at bar 2, escalates from halftime -> full DnB!)
+            if bar >= 2 {
+                let full_dnb = frac > 0.32;
+                // Sub-Kick hits: beat 0, and syncopated beat 2.5 (classic DnB two-step!)
+                let kicks: &[f32] = if full_dnb { &[0.0, 2.5] } else { &[0.0] };
+                for &kb in kicks {
+                    let tk = t_bar + kb * beat;
+                    let n = self.render_drum(sr, 1, 0.86, 0.36, 0.95, seed.wrapping_add(bar as u32 + 10));
+                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, tk, 0.86);
+                    let idx = (tk * sr) as usize;
+                    if idx < total { sc_trig[idx] = 1.0; }
+                }
+                // Crisp DnB Snare on beats 1 and 3 (or beat 2 in halftime intro)
+                let snares: &[f32] = if full_dnb { &[1.0, 3.0] } else { &[2.0] };
+                for &sb in snares {
+                    let ts = t_bar + sb * beat;
+                    let n = self.render_drum(sr, 2, 1.08, 0.28, 0.92, seed.wrapping_add(bar as u32 + 20));
+                    add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, ts, 0.78);
+                    let idx = (ts * sr) as usize;
+                    if idx < total { sc_trig[idx] = sc_trig[idx].max(0.75); }
+                }
+                // Rolling 8th-note dark hats once full DnB kicks in
+                if full_dnb {
+                    for h in 0..8 {
+                        let th = t_bar + h as f32 * beat * 0.5;
+                        let n = self.render_drum(sr, 4, 1.15, 0.10, 0.65, seed.wrapping_add((bar * 13 + h) as u32));
+                        add_bus(&mut drum_l, &mut drum_r, &self.left, &self.right, n, th, if h % 2 == 0 { 0.26 } else { 0.16 });
+                    }
+                }
+            }
+        }
+
+        // 4. Drench atmosphere bus in HUGE 16s Cathedral Long Hall Reverb
+        self.ensure_len(total);
+        self.left[..total].copy_from_slice(&atmo_l);
+        self.right[..total].copy_from_slice(&atmo_r);
+        self.process_long_hall_inplace(total, sr, 16.0, 0.94, 2200.0 - darkness * 800.0, 0.84);
+        atmo_l.copy_from_slice(&self.left[..total]);
+        atmo_r.copy_from_slice(&self.right[..total]);
+
+        // 5. EVOLVING DISTORTION + DYNAMIC FILTER SWEEP ON BASS + REAL SIDECHAIN PUMPING + LOUD MASTER!
+        let (mut svf_bl, mut svf_br) = (Svf::default(), Svf::default());
+        let mut sc_env = 0.0f32;
+        let sc_rel = (-1.0 / (0.145 * sr)).exp(); // snappy 145ms DnB sidechain release
+        let active_n = (active_dur * sr) as usize;
+        let fade_n = ((2.5 * sr) as usize).min(total);
+        let inv_sr = 1.0 / sr;
+
+        for i in 0..total {
+            let p = clamp(i as f32 / active_n.max(1) as f32, 0.0, 1.0);
+            let t = i as f32 * inv_sr;
+            // Sidechain envelope follower (instant attack on kick/snare, smooth 145ms pump release)
+            if sc_trig[i] > sc_env { sc_env = sc_trig[i]; } else { sc_env *= sc_rel; }
+            let duck_bass = 1.0 - sc_env * 0.72; // strong pumping duck on bass!
+            let duck_atmo = 1.0 - sc_env * 0.65; // hall reverb breathes with the kick & snare!
+
+            // Bass distortion & resonant filter swell over time (pulsing louder in climax moments!)
+            let swell = 0.5 + 0.5 * (TAU * t * 0.22).sin(); // slow dramatic filter openings!
+            let bass_drv = 1.6 + p * 5.2 + swell * 2.2 * p; // gets MUCH more distorted over time!
+            let bass_cut = clamp(160.0 + p * 820.0 + swell * 950.0 * (0.35 + p * 0.65), 110.0, sr * 0.35);
+            let bl_d = fast_tanh((bass_l[i] + 0.18 * p * bass_l[i] * bass_l[i]) * bass_drv);
+            let br_d = fast_tanh((bass_r[i] + 0.18 * p * bass_r[i] * bass_r[i]) * bass_drv);
+            let bl_f = svf_bl.process(bl_d, bass_cut, 1.8 + swell * 1.4, sr, 0) * (0.95 + p * 0.55 + swell * 0.35) * duck_bass;
+            let br_f = svf_br.process(br_d, bass_cut * 1.03, 1.8 + swell * 1.4, sr, 0) * (0.95 + p * 0.55 + swell * 0.35) * duck_bass;
+
+            // Combine sidechained Bass + sidechained Huge Hall Atmosphere + Punchy Drums -> LOUD Master Limiter!
+            let mut l = (bl_f * 0.85 + atmo_l[i] * 0.72 * duck_atmo + drum_l[i] * 0.92) * 1.45;
+            let mut r = (br_f * 0.85 + atmo_r[i] * 0.72 * duck_atmo + drum_r[i] * 0.92) * 1.45;
+            // Clean punchy mastering soft-limiter (LOUD, zero harsh digital clipping!)
+            l = fast_tanh(l) * 0.94;
+            r = fast_tanh(r) * 0.94;
+            if i >= total - fade_n {
+                let f = 1.0 - ((i - (total - fade_n)) as f32 / fade_n as f32);
+                l *= f * f;
+                r *= f * f;
+            }
+            self.left[i] = l;
+            self.right[i] = r;
+        }
+        total
+    }
+
     /// Universal Procedural Block Material & Footstep Physics Engine.
     /// material (0..15):
     ///   0=Stone, 1=Duskstone, 2=Wood, 3=Planks, 4=Grass, 5=Dirt/Mud, 6=Gravel, 7=Sand,
@@ -1284,6 +1451,76 @@ impl Engine {
             let fade = clamp((base_dur - t) / 0.03, 0.0, 1.0);
             self.left[i] = fast_tanh((l + nl) * fade);
             self.right[i] = fast_tanh((r + nr) * fade);
+        }
+
+        // 4-STAGE CHAINED SELF-CONVOLUTION + NONLINEAR DISTORTION BREAKUP
+        // Turns synthetic impacts into realistic cascading fractures, tumbling rubble & scattering shards!
+        if action == 2 || action == 4 || action == 1 {
+            let stages: usize = if action == 2 { 3 } else { 2 };
+            let mut cur_l = self.left[..n].to_vec();
+            let mut cur_r = self.right[..n].to_vec();
+            let mut nxt_l = vec![0.0f32; n];
+            let mut nxt_r = vec![0.0f32; n];
+
+            // Material-dependent scatter span (ms) and nonlinear fracture grit
+            let (span_ms, base_drv, is_brittle) = match material {
+                9 | 10 | 12 => (68.0f32, 2.4f32, true),  // Glass, Ice, Crystal: bright cascading shards
+                0 | 1 | 6   => (52.0,    3.1,    false), // Stone, Duskstone, Gravel: heavy crumbling rubble
+                2 | 3       => (44.0,    2.8,    false), // Wood, Planks: snapping splinters
+                11          => (58.0,    2.6,    true),  // Metal: clangorous fractured echoes
+                _           => (38.0,    2.2,    false), // Earth, Sand, Snow, Leaves, Wool, Slime
+            };
+
+            for stg in 0..stages {
+                let taps = if action == 2 { 10usize } else { 6usize };
+                let mut tap_d = [0usize; 10];
+                let mut tap_gl = [0.0f32; 10];
+                let mut tap_gr = [0.0f32; 10];
+                let stg_span = span_ms * (0.45 + stg as f32 * 0.65);
+                for k in 0..taps {
+                    let frac = (k as f32 + 0.35 + rng.f32() * 0.55) / (taps as f32);
+                    let ms = (0.7 + frac * frac * stg_span).max(0.5);
+                    tap_d[k] = ((ms * sr) / 1000.0) as usize;
+                    let dec = (-frac * (if is_brittle { 1.35 } else { 1.85 })).exp();
+                    let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
+                    let pan = rng.signed() * 0.72;
+                    let g = (0.36 / (1.0 + stg as f32 * 0.35)) * dec;
+                    tap_gl[k] = g * sign * (0.65 - pan * 0.35);
+                    tap_gr[k] = g * -sign * (0.65 + pan * 0.35);
+                }
+
+                // Stage A: Convolve current buffer with sparse fracture/debris IR (chaining into itself!)
+                let drv = base_drv * (1.0 + stg as f32 * 0.45) * (if action == 2 { 1.25 } else { 0.85 });
+                let mut pk = 0.0f32;
+                for i in 0..n {
+                    let mut sl = cur_l[i] * 0.72;
+                    let mut sr_v = cur_r[i] * 0.72;
+                    for k in 0..taps {
+                        let d = tap_d[k];
+                        if i >= d {
+                            sl += cur_l[i - d] * tap_gl[k];
+                            sr_v += cur_r[i - d] * tap_gr[k];
+                        }
+                    }
+                    // Stage B: Nonlinear asymmetric fracture distortion (breaks smooth waves into jagged debris)
+                    let dl = fast_tanh((sl + 0.16 * sl * sl.abs()) * drv);
+                    let dr = fast_tanh((sr_v - 0.14 * sr_v * sr_v.abs()) * drv);
+                    // Preserve natural envelope decay
+                    let t = i as f32 * inv_sr;
+                    let env = clamp((base_dur - t) / 0.045, 0.0, 1.0);
+                    nxt_l[i] = dl * env;
+                    nxt_r[i] = dr * env;
+                    pk = pk.max(nxt_l[i].abs()).max(nxt_r[i].abs());
+                }
+                if pk > 0.92 {
+                    let sc = 0.92 / pk;
+                    for i in 0..n { nxt_l[i] *= sc; nxt_r[i] *= sc; }
+                }
+                cur_l.copy_from_slice(&nxt_l);
+                cur_r.copy_from_slice(&nxt_r);
+            }
+            self.left[..n].copy_from_slice(&cur_l);
+            self.right[..n].copy_from_slice(&cur_r);
         }
         n
     }
@@ -1467,6 +1704,10 @@ pub extern "C" fn synth_process_long_hall(n: u32, sr: f32, rt60: f32, wet: f32, 
 #[no_mangle]
 pub extern "C" fn synth_render_dread_track(sr: f32, seed: u32, dur_sec: f32, darkness: f32, danger: f32) -> u32 {
     eng().render_dread_track(sr, seed, dur_sec, darkness, danger) as u32
+}
+#[no_mangle]
+pub extern "C" fn synth_render_dnb_dread(sr: f32, seed: u32, dur_sec: f32, darkness: f32, danger: f32) -> u32 {
+    eng().render_dnb_dread(sr, seed, dur_sec, darkness, danger) as u32
 }
 
 #[no_mangle]

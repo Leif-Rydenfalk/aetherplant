@@ -93,6 +93,12 @@ export function renderDreadTrack(sr = 22050, seed = 42, durSec = 60, darkness = 
   return copyStereo(n);
 }
 
+export function renderDnbDread(sr = 22050, seed = 42, durSec = 50, darkness = 0.88, danger = 0.94) {
+  if (!hasWasm() || !X.synth_render_dnb_dread) return null;
+  const n = X.synth_render_dnb_dread(sr, seed >>> 0, durSec, darkness, danger);
+  return copyStereo(n);
+}
+
 export function stereoToAudioBuffer(ctx, stereo, sr) {
   if (!ctx || !stereo || !stereo.left.length) return null;
   const buf = ctx.createBuffer(2, stereo.left.length, sr);
