@@ -2,6 +2,41 @@
 // Compositions, Emberwild Biome Soundtracks, and Original Aetherplant Tracks.
 
 export const SONGS = {
+  mollAbyss: {
+    name: 'Dark Moll Hall (Sad Minor Chords, Dark Moog & Drenched Pluck)',
+    category: 'Alpha Dark',
+    bpm: 54,
+    preset: 'alphaPluck',
+    padPreset: 'darkTapePad',
+    bassPreset: 'moogBass',
+    reverbIR: 0,
+    reverbMix: 0.96,
+    reverbDur: 14.0,
+    hardBass: false,
+    pianoArp: [0, 3, 7, 10], // pure melancholic minor7 roll
+    rows: [
+      { name: 'G5', midi: 79 }, { name: 'F5', midi: 77 }, { name: 'Eb5', midi: 75 },
+      { name: 'D5', midi: 74 }, { name: 'C5', midi: 72 }, { name: 'Bb4', midi: 70 },
+      { name: 'Ab4', midi: 68 }, { name: 'G4', midi: 67 }, { name: 'F4', midi: 65 }, { name: 'Eb4', midi: 63 },
+    ],
+    // Sparse, aching, sad minor (moll) plucks swimming in 96%-wet 14s dark hall
+    lead: [
+      [[9],[],[],[7],[4],[],[],[],[2],[],[],[3],[4],[],[],[]],
+      [[8],[],[],[6],[4],[],[],[],[1],[],[],[2],[4],[],[],[]],
+      [[6],[],[],[7],[2],[],[],[],[3],[],[],[4],[7],[],[],[]],
+      [[7],[],[],[6],[7],[],[],[],[4],[],[],[],[],[],[],[]],
+    ],
+    chords: [
+      [48, 51, 55, 58, 62], // Cm9 (deep sad moll home)
+      [41, 44, 48, 51, 55], // Fm9 (heartbreaking minor subdominant)
+      [44, 48, 51, 55, 58], // Abmaj9 (dark nostalgic ache)
+      [43, 46, 50, 53, 56], // Gm7(b9) -> dark unresolved moll
+    ],
+    bassRoots: [36, 29, 32, 31], // C2, F1, Ab1, G1 (deep subterranean dark Moog!)
+    bassPattern: [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+    drums: [[],[],[],[], [],[],[],[], [],[],[],[], [],[],[],[]],
+  },
+
   moogCityAlpha: {
     name: 'Ancient Moog City (Mysterious Dark Magical Pluck & Moog Bass)',
     category: 'Alpha Dark',

@@ -244,9 +244,9 @@ function updateAllFx() {
   delayFbR.gain.setTargetAtTime(dFb * 0.96, now, 0.04);
 
   verbPreN.delayTime.setTargetAtTime(state.verbPre / 1000, now, 0.03);
-  verbDryGain.gain.setTargetAtTime(Math.max(0.16, 1.0 - state.reverbMix * 0.82), now, 0.03);
-  verbWetGain.gain.setTargetAtTime(state.reverbMix * 2.45, now, 0.03);
-  const spaceFb = state.endlessSpace ? 0.955 : 0.55;
+  verbDryGain.gain.setTargetAtTime(Math.max(0.06, 1.0 - state.reverbMix * 0.94), now, 0.03);
+  verbWetGain.gain.setTargetAtTime(state.reverbMix * 3.1, now, 0.03);
+  const spaceFb = state.endlessSpace ? 0.965 : 0.62;
   spaceFbGains.forEach(g => g.gain.setTargetAtTime(spaceFb, now, 0.06));
 
   fxLoopDelay.delayTime.setTargetAtTime(state.loopTime / 1000, now, 0.04);
@@ -1110,7 +1110,7 @@ function buildAtlasAndRooms() {
 }
 
 buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); syncBirdUI(); syncSfxUI();
-loadSong('moogCityAlpha'); renderFxChainBar(); renderVisualizer();
+loadSong('mollAbyss'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
   b.textContent = '🦀 Rust/WASM 54KB DSP Active';
