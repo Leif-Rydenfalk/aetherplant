@@ -1011,7 +1011,28 @@ function toggleForestImmersion() {
   btn.textContent = '🌲 Forest Immersion: ON';
   btn.classList.add('active-toggle');
 }
-$('forestImmersionBtn').addEventListener('click', toggleForestImmersion);
+  $('forestImmersionBtn').addEventListener('click', toggleForestImmersion);
+
+let dryBypassMode = false;
+$('dryModeBtn').addEventListener('click', () => {
+  ensureAudio();
+  dryBypassMode = !dryBypassMode;
+  if (fxModules.hybridVerb) fxModules.hybridVerb.enabled = !dryBypassMode;
+  if (fxModules.delay) fxModules.delay.enabled = !dryBypassMode;
+  if (fxModules.chorus) fxModules.chorus.enabled = !dryBypassMode;
+  rebuildFxChain();
+  renderFxChainBar();
+  const btn = $('dryModeBtn');
+  if (dryBypassMode) {
+    btn.textContent = '🔇 DRY MODE (Reverb OFF)';
+    btn.classList.remove('space-on');
+    btn.classList.add('hard-on');
+  } else {
+    btn.textContent = '🏛 Reverb: HUGE HALL';
+    btn.classList.remove('hard-on');
+    btn.classList.add('space-on');
+  }
+});
 
 function applyRaytracedRoom(roomKey) {
   ensureAudio();
@@ -1113,6 +1134,15 @@ function buildAtlasAndRooms() {
     playCatalogItem(byId('bow_twang'), t + 0.42);
     playCatalogItem(byId('arrow_whoosh'), t + 0.48);
     playCatalogItem(byId('arrow_wood'), t + 0.78);
+  });
+  $('crossbowComboBtn').addEventListener('click', () => {
+    ensureAudio();
+    const t = ctx.currentTime;
+    const byId = (id) => CATALOG_100.find(x => x.id === id);
+    playCatalogItem(byId('crossbow_crank'), t);
+    playCatalogItem(byId('crossbow_heavy'), t + 0.96);
+    playCatalogItem(byId('arrow_whoosh'), t + 1.02);
+    playCatalogItem(byId('arrow_wood'), t + 1.28);
   });
   $('playShowcaseBtn').addEventListener('click', () => {
     ensureAudio();

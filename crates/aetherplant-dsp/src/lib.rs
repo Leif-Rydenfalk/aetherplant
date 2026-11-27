@@ -549,6 +549,66 @@ impl Engine {
                         }
                     }
                 }
+                // 12: Physical Crossbow Mechanics (Trigger Sear + Steel Prod Whip + String Snap + Bolt Whoosh + Distortion)
+                12 => {
+                    // 1. Trigger sear & rolling nut steel click (t = 0..16ms)
+                    let sear_env = (-t * 210.0).exp();
+                    let sear = ((TAU * (2850.0 * pitch) * t).sin() * 0.45 + rng.signed() * 0.65) * sear_env;
+                    // 2. Heavy oak stock impact & steel prod recoil (t >= 6ms)
+                    let t_rel = (t - 0.006).max(0.0);
+                    let gate = if t >= 0.006 { 1.0 } else { 0.0 };
+                    let str_f = (210.0 * pitch) * (0.34 + 0.66 * (-t_rel * 19.0).exp());
+                    let str_env = (-t_rel * (9.5 - res * 3.5)).exp() * gate;
+                    let string_snap = ((TAU * str_f * t_rel).sin()
+                        + 0.48 * (TAU * str_f * 2.04 * t_rel).sin()
+                        + 0.24 * (TAU * str_f * 3.11 * t_rel).sin()) * str_env * 0.72;
+                    // Steel prod inharmonic metallic twang
+                    let prod_env = (-t_rel * (14.0 - res * 5.0)).exp() * gate;
+                    let prod = ((TAU * (340.0 * pitch) * t_rel).sin() * 0.40
+                        + (TAU * (810.0 * pitch) * t_rel).sin() * 0.26
+                        + (TAU * (1420.0 * pitch) * t_rel).sin() * 0.16) * prod_env;
+                    // Oak stock low-end punch
+                    let stock = (TAU * (108.0 * pitch) * (1.0 + 0.45 * (-t_rel * 38.0).exp()) * t_rel).sin()
+                        * (-t_rel * 24.0).exp() * gate * 0.58;
+                    // 3. Bolt rail friction & supersonic feather whoosh
+                    let t_air = (t - 0.014).max(0.0);
+                    let air_env = (1.0 - (-t_air * 90.0).exp()) * (-t_air * 11.5).exp() * (if t >= 0.014 { 1.0 } else { 0.0 });
+                    let air_cut = clamp((900.0 + bright * 3400.0) * (1.0 - 0.55 * u), 300.0, sr * 0.44);
+                    let air_l = svf_l.process(rng.signed(), air_cut, 1.8, sr, 1) * air_env * 0.65;
+                    let air_r = svf_r.process(rng.signed(), air_cut * 1.12, 1.8, sr, 1) * air_env * 0.65;
+                    // 4. Visceral mechanical distortion (asymmetric overdrive controlled by grit)
+                    let drv = 1.0 + grit * 5.8;
+                    let raw_l = sear * 0.65 + string_snap + prod * 0.78 + stock + air_l;
+                    let raw_r = sear * 0.65 + string_snap * 0.96 + prod * 0.84 + stock + air_r;
+                    l = fast_tanh((raw_l + 0.12 * grit * raw_l * raw_l) * drv) * 0.95;
+                    r = fast_tanh((raw_r + 0.12 * grit * raw_r * raw_r) * drv) * 0.95;
+                }
+                // 13: Crossbow Ratchet Windlass Crank & Steel Lock
+                13 => {
+                    let teeth = 6usize;
+                    let mut acc_l = 0.0f32;
+                    let mut acc_r = 0.0f32;
+                    for k in 0..teeth {
+                        let tk = (k as f32 / teeth as f32) * dur * 0.82;
+                        let dt = t - tk;
+                        if dt >= 0.0 && dt < 0.075 {
+                            let is_lock = k == teeth - 1;
+                            let f_click = (if is_lock { 620.0 } else { 1150.0 + k as f32 * 95.0 }) * pitch;
+                            let ce = (-dt * (if is_lock { 42.0 } else { 110.0 })).exp();
+                            let metal = ((TAU * f_click * dt).sin() * 0.55
+                                + (TAU * f_click * 2.41 * dt).sin() * 0.30
+                                + rng.signed() * 0.35) * ce * (if is_lock { 1.15 } else { 0.72 });
+                            acc_l += metal;
+                            acc_r += metal * (if k % 2 == 0 { 0.88 } else { 1.08 });
+                        }
+                    }
+                    // Rising tension wood/cable creak under the ratchet
+                    let creak_f = (140.0 + 180.0 * u) * pitch;
+                    let creak = svf_l.process((TAU * creak_f * t).sin() + rng.signed() * 0.35, 650.0 + bright * 900.0, 2.6, sr, 1) * (0.18 + 0.25 * u);
+                    let drv = 1.0 + grit * 2.8;
+                    l = fast_tanh((acc_l + creak) * drv);
+                    r = fast_tanh((acc_r + creak * 0.92) * drv);
+                }
                 _ => {
                     let pop = (TAU * base_f * (1.0 + 0.55 * u) * t).sin() * (-t * 38.0).exp() * 0.55;
                     let clk = svf_l.process(rng.signed(), 2200.0 + bright * 3000.0, 2.0, sr, 1) * (-t * 95.0).exp() * 0.45;
@@ -557,6 +617,34 @@ impl Engine {
             }
             self.left[i] = fast_tanh(l * 0.88);
             self.right[i] = fast_tanh(r * 0.88);
+        }
+        // Hybrid Crossbow Wood-Stock & Steel-Prod Convolution Body Profile (for kinds 12 & 13)
+        if kind == 12 || kind == 13 {
+            let taps_ms: [(f32, f32, f32); 6] = [
+                (1.2, 0.42, 0.36), (2.7, -0.34, 0.38), (4.9, 0.28, -0.30),
+                (8.3, -0.22, 0.24), (13.7, 0.16, -0.18), (21.4, -0.12, 0.14),
+            ];
+            let src_l = self.left[..n].to_vec();
+            let src_r = self.right[..n].to_vec();
+            let mut pk = 0.0f32;
+            for i in 0..n {
+                let mut cl = src_l[i];
+                let mut cr = src_r[i];
+                for &(ms, gl, gr) in &taps_ms {
+                    let d = ((ms * sr) / 1000.0) as usize;
+                    if i >= d {
+                        cl += src_l[i - d] * gl * (0.45 + res * 0.45);
+                        cr += src_r[i - d] * gr * (0.45 + res * 0.45);
+                    }
+                }
+                self.left[i] = cl;
+                self.right[i] = cr;
+                pk = pk.max(cl.abs()).max(cr.abs());
+            }
+            if pk > 0.92 {
+                let sc = 0.92 / pk;
+                for i in 0..n { self.left[i] *= sc; self.right[i] *= sc; }
+            }
         }
         n
     }
