@@ -8,6 +8,8 @@
 
 use core::f32::consts::PI;
 
+mod foley;
+
 const TAU: f32 = 2.0 * PI;
 
 #[derive(Clone, Copy)]
@@ -1325,6 +1327,13 @@ impl Engine {
     ///   8=Snow, 9=Ice, 10=Glass, 11=Metal, 12=Crystal, 13=Leaves, 14=Wool, 15=Slime/Water
     /// action (0..4): 0=Footstep, 1=Dig/Hit, 2=Break/Shatter, 3=Place, 4=Heavy Land
     fn render_material(&mut self, sr: f32, material: u32, action: u32, intensity: f32, pitch: f32, seed: u32) -> usize {
+        let max_n = ((0.85 * clamp(sr, 4000.0, 96000.0)) as usize).max(1024);
+        self.ensure_len(max_n);
+        return foley::render_physical_material(&mut self.left[..max_n], &mut self.right[..max_n], sr, material, action, intensity, pitch, seed);
+    }
+
+    #[allow(dead_code)]
+    fn _legacy_render_material(&mut self, sr: f32, material: u32, action: u32, intensity: f32, pitch: f32, seed: u32) -> usize {
         let sr = clamp(sr, 4000.0, 96000.0);
         let intensity = clamp(intensity, 0.2, 1.5);
         let pitch = clamp(pitch, 0.4, 2.5);
