@@ -73,6 +73,8 @@ test('Emberwild 24-ray procedural acoustics compatibility (open, wood, wool, cav
     assertStereo(ir, `roomIR:${k}`);
   }
   assert.ok(m.openMeadow.reverb.wet < 0.05 && m.openMeadow.probe.open > 0.9, 'open meadow is dry');
+  assert.ok(m.deepForest.probe.enclosure > 0.4 && m.deepForest.probe.absorb > 0.5, 'deep forest has woody trunks + absorbing foliage');
+  assert.ok(m.deepForest.reverb.damp < m.stoneCavern.reverb.damp, 'forest foliage damps highs more than stone cavern');
   assert.ok(m.stoneCavern.reverb.decay > m.woodCabin.reverb.decay * 3, 'stone cavern rings much longer than wood cabin');
   assert.ok(m.woolSanctuary.reverb.wet < m.woodCabin.reverb.wet && m.woolSanctuary.reverb.damp < m.woodCabin.reverb.damp, 'wool absorbs highs');
   assert.ok(m.deepVault.reverb.decay > m.stoneCavern.reverb.decay, 'deep vault is longer than stone cavern');

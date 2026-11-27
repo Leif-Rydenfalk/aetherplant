@@ -922,18 +922,87 @@ function buildWorldLab() {
 // 7. 123-SOUND ATLAS & EMBERWILD 24-RAY RAYTRACED ACOUSTICS SIMULATOR
 // =========================================================================
 let currentAtlasCat = 'All';
-let currentRoomKey = 'grandCathedral';
+let currentRoomKey = 'deepForest';
+let forestActive = false;
+let forestNodes = [];
+let forestBirdTimer = null;
+
+function toggleForestImmersion() {
+  ensureAudio();
+  const btn = $('forestImmersionBtn');
+  if (forestActive) {
+    forestActive = false;
+    clearInterval(forestBirdTimer); forestBirdTimer = null;
+    forestNodes.forEach(({ src, gain }) => {
+      try { gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35); setTimeout(() => { try { src.stop(); } catch {} }, 800); } catch {}
+    });
+    forestNodes = [];
+    btn.textContent = '🌲 Forest Immersion: OFF';
+    btn.classList.remove('active-toggle');
+    return;
+  }
+  forestActive = true;
+  applyRaytracedRoom('deepForest');
+  // Layer 1: Deep Northern Forest Canopy Breeze & Leaves (preset 1)
+  const breezeSt = wasm.renderWeather(ctx.sampleRate, 1, 7.0, 0.78, 0.52, 501);
+  const breezeBuf = wasm.stereoToAudioBuffer(ctx, breezeSt, ctx.sampleRate);
+  if (breezeBuf) {
+    const src = ctx.createBufferSource(); src.buffer = breezeBuf; src.loop = true;
+    const gain = ctx.createGain(); gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.48, ctx.currentTime + 1.2);
+    src.connect(gain).connect(masterIn); src.start();
+    forestNodes.push({ src, gain });
+  }
+  // Layer 2: Distant Woodland Brook (preset 4, gently panned right & air-damped)
+  const brookSt = wasm.renderWeather(ctx.sampleRate, 4, 6.0, 0.55, 0.38, 502);
+  const brookBuf = wasm.stereoToAudioBuffer(ctx, brookSt, ctx.sampleRate);
+  if (brookBuf) {
+    const src = ctx.createBufferSource(); src.buffer = brookBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    const pan = ctx.createStereoPanner(); pan.pan.value = 0.42;
+    const gain = ctx.createGain(); gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 1.6);
+    src.connect(lp).connect(pan).connect(gain).connect(masterIn); src.start();
+    forestNodes.push({ src, gain });
+  }
+  // Layer 3: Spatialized Multi-Distance Woodland Birdsong (near, mid, far air-absorbed)
+  const forestSpecies = ['robin', 'thrush', 'warbler', 'dove', 'finch', 'woodpecker', 'nightingale'];
+  const spawnForestBird = () => {
+    if (!forestActive || !ctx) return;
+    const key = forestSpecies[(Math.random() * forestSpecies.length) | 0];
+    const sp = BIRD_SPECIES[key];
+    const dist = 0.25 + Math.random() * 0.75; // 0.25 = near, 1.0 = distant canopy
+    const st = wasm.renderBird(ctx.sampleRate, sp.baseFreq * (0.94 + Math.random() * 0.12), sp.sweep, sp.contour, sp.trillRate, sp.trillDepth, sp.syllables, sp.spacing, sp.sylDur, sp.brightness, sp.breath, (Math.random() * 1e9) | 0);
+    const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+    if (!buf) return;
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const airLp = ctx.createBiquadFilter(); airLp.type = 'lowpass';
+    airLp.frequency.value = 2200 + (1 - dist) * 6800; // real distance air absorption!
+    const pan = ctx.createStereoPanner(); pan.pan.value = (Math.random() * 2 - 1) * 0.85;
+    const gain = ctx.createGain(); gain.gain.value = (1.15 - dist * 0.72) * 0.42;
+    src.connect(airLp).connect(pan).connect(gain).connect(masterIn);
+    src.start();
+  };
+  setTimeout(spawnForestBird, 400);
+  forestBirdTimer = setInterval(() => { if (Math.random() < 0.72) spawnForestBird(); }, 2600);
+  btn.textContent = '🌲 Forest Immersion: ON';
+  btn.classList.add('active-toggle');
+}
+$('forestImmersionBtn').addEventListener('click', toggleForestImmersion);
 
 function applyRaytracedRoom(roomKey) {
   ensureAudio();
   currentRoomKey = roomKey;
   const m = measureRoom(roomKey);
   state.verbIR = m.irPreset;
-  state.verbDur = Math.max(1.2, Math.min(12.0, m.reverb.decay * 1.35));
-  state.reverbMix = Math.max(0.06, Math.min(0.95, m.reverb.wet * 1.15));
+  state.verbDur = Math.max(1.2, Math.min(12.0, m.reverb.decay * (roomKey === 'deepForest' ? 1.8 : 1.35)));
+  state.reverbMix = Math.max(0.06, Math.min(0.95, roomKey === 'deepForest' ? 0.56 : m.reverb.wet * 1.15));
   state.verbPre = Math.round(m.reverb.predelay * 1000);
   state.verbShimmer = m.shimmer;
   state.endlessSpace = roomKey === 'deepVault' || roomKey === 'grandCathedral';
+  state.infDelay = roomKey === 'deepVault';
+  state.delayMix = roomKey === 'deepForest' ? 0.14 : state.delayMix;
+  state.loopFb = roomKey === 'deepForest' ? 0.0 : state.loopFb;
   syncUI();
   rebuildReverbIR();
   $('rayMetrics').textContent =

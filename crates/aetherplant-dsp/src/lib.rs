@@ -586,7 +586,7 @@ impl Engine {
             2 => (2.25, 0.78, 0.006, 26.0),             // Symphony Concert Hall
             3 => (2.40, 0.82, 0.004, 18.0),             // Minecraft Felt Room
             4 => (1.75, 0.86, 0.0,   35.0),             // Deep Stone Cavern
-            5 => (2.90, 0.68, 0.003, 14.0),             // Deep Forest
+            5 => (3.15, 0.84, 0.0,   28.0),             // Deep Northern Forest (warm woody trunk scatter + leaf absorption)
             6 => (2.35, 0.80, 0.0,   24.0),             // Ember Vault
             7 => (1.65, 0.70, 0.020, 55.0),             // Void Spire
             _ => (2.55, 0.56, 0.006, 12.0),             // Vintage Plate
@@ -641,15 +641,34 @@ impl Engine {
             self.right[i] = (tail_r + sh_r) * swell_smooth * 0.92;
         }
 
-        // 24 Golden-Ratio Early Reflections per channel (grand hall spatial depth!)
-        for k in 0..24usize {
-            let ms_l = 11.0 + (k as f32).powf(1.32) * 3.8;
-            let ms_r = 13.5 + (k as f32).powf(1.32) * 3.95;
-            let il = (sr * ms_l / 1000.0) as usize;
-            let ir = (sr * ms_r / 1000.0) as usize;
-            let amp = 0.24 * (1.0 - (k as f32 / 26.0)) * if k % 2 == 0 { 1.0 } else { -1.0 };
-            if il < n { self.left[il] += amp; }
-            if ir < n { self.right[ir] += amp * 0.95; }
+        // Early reflections: 48 diffuse tree-trunk scatter taps for Deep Forest (preset 5),
+        // or 24 golden-ratio hall reflections for architectural spaces.
+        if preset == 5 {
+            let mut trng = Rng::new(0xF02E_5711);
+            for k in 0..48usize {
+                // Trunks at distances 2m..28m -> round-trip 12ms..170ms, soft woody scatter
+                let ms_l = 12.0 + (k as f32) * 3.1 + trng.f32() * 4.5;
+                let ms_r = 13.0 + (k as f32) * 3.15 + trng.f32() * 4.5;
+                let il = (sr * ms_l / 1000.0) as usize;
+                let ir = (sr * ms_r / 1000.0) as usize;
+                let amp = 0.14 * (1.0 - (k as f32 / 54.0)).powf(1.4) * if k % 2 == 0 { 1.0 } else { -1.0 };
+                // Soften each trunk scatter across 3 samples (bark diffusion, zero harsh click)
+                for d in 0..3usize {
+                    let w = if d == 1 { 0.5 } else { 0.25 };
+                    if il + d < n { self.left[il + d] += amp * w; }
+                    if ir + d < n { self.right[ir + d] += amp * w * 0.96; }
+                }
+            }
+        } else {
+            for k in 0..24usize {
+                let ms_l = 11.0 + (k as f32).powf(1.32) * 3.8;
+                let ms_r = 13.5 + (k as f32).powf(1.32) * 3.95;
+                let il = (sr * ms_l / 1000.0) as usize;
+                let ir = (sr * ms_r / 1000.0) as usize;
+                let amp = 0.24 * (1.0 - (k as f32 / 26.0)) * if k % 2 == 0 { 1.0 } else { -1.0 };
+                if il < n { self.left[il] += amp; }
+                if ir < n { self.right[ir] += amp * 0.95; }
+            }
         }
         n
     }
@@ -851,13 +870,18 @@ impl Engine {
                     l = svf_l.process(wl, cut, 2.4 + bright * 2.0, sr, 1) * gust * 0.72 + b1_l * 2.2 * gust;
                     r = svf_r.process(wr, cut * 1.12, 2.4 + bright * 2.0, sr, 1) * gust * 0.72 + b1_r * 2.2 * gust;
                 }
-                // 1: Forest Breeze & Rustling Leaves
+                // 1: Deep Northern Forest Breeze & Sunlit Canopy Rustle (stereo-swaying trees + warm air)
                 1 => {
-                    let sway = 0.55 + 0.45 * (cyc + 0.4).sin();
-                    let l_hi = svf_l.process(wl, 2200.0 + bright * 2400.0, 0.9, sr, 2) * sway * 0.24;
-                    let r_hi = svf_r.process(wr, 2400.0 + bright * 2400.0, 0.9, sr, 2) * (1.0 - sway * 0.35) * 0.24;
-                    l = l_hi + b0_l * 0.75 * sway;
-                    r = r_hi + b0_r * 0.75 * sway;
+                    let sway_l = 0.45 + 0.55 * (0.5 + 0.5 * (cyc + 0.2).sin()) * (0.75 + 0.25 * (cyc * 2.0).cos());
+                    let sway_r = 0.45 + 0.55 * (0.5 + 0.5 * (cyc + 1.9).sin()) * (0.75 + 0.25 * (cyc * 2.0 + 1.1).cos());
+                    // Warm pine/birch canopy airflow (380-1100 Hz)
+                    let air_l = svf_l.process(wl, 360.0 + sway_l * (420.0 + bright * 380.0), 1.4, sr, 1) * sway_l * 0.42;
+                    let air_r = svf_r.process(wr, 390.0 + sway_r * (420.0 + bright * 380.0), 1.4, sr, 1) * sway_r * 0.42;
+                    // Delicate leaf rustle shimmer (2400-4600 Hz bandpass, never harsh hiss)
+                    let leaf_l = svf2_l.process(wl, 2600.0 + sway_l * (1400.0 * bright), 1.6, sr, 1) * sway_l * sway_l * 0.22;
+                    let leaf_r = svf2_r.process(wr, 2850.0 + sway_r * (1400.0 * bright), 1.6, sr, 1) * sway_r * sway_r * 0.22;
+                    l = air_l + leaf_l + b1_l * 1.4 * sway_l;
+                    r = air_r + leaf_r + b1_r * 1.4 * sway_r;
                 }
                 // 2: Soft Rain
                 2 => {

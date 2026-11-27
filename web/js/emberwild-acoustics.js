@@ -66,7 +66,32 @@ function boxWorld(mat, w, h, d, sky = false) {
   };
 }
 
+// Procedural 3D Voxel Forest geometry: mossy grass floor, scattered oak trunks every ~5 blocks,
+// leafy canopy overhead (y = 68..71) with dappled sky openings.
+function forestWorld() {
+  return {
+    get(x, y, z) {
+      const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+      if (iy <= 60) return (ix + iz) % 3 === 0 ? 'moss' : 'grass';
+      // Scattered wooden tree trunks (spacing ~5 blocks, never right on listener at 0,0)
+      const tx = ((ix % 5) + 5) % 5, tz = ((iz % 5) + 5) % 5;
+      const isTrunk = tx === 2 && tz === 2 && (Math.abs(ix) > 1 || Math.abs(iz) > 1);
+      if (isTrunk && iy > 60 && iy <= 70) return 'wood';
+      // Dense leafy canopy overhead with small sky gaps
+      if (iy >= 68 && iy <= 71 && ((ix * 7 + iz * 13) & 7) !== 0) return 'leaves';
+      return null;
+    },
+    skyExposed: () => false, // dappled canopy overhead
+  };
+}
+
 export const ACOUSTIC_ROOMS = {
+  deepForest: {
+    name: 'Deep Northern Forest (Trunks & Canopy)',
+    desc: 'Moss floor, oak trunks every 5m, leafy canopy overhead — warm woody scatter & leaf damping',
+    irPreset: 5, deep: 0, shimmer: 0.0,
+    world: forestWorld(),
+  },
   openMeadow: {
     name: 'Open Meadow (Outdoors)',
     desc: 'Open sky, soft grass floor — crisp & natural dry field',
