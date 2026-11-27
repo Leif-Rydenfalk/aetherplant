@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as wasm from '../web/js/wasm.js';
-import { PRESETS, BIRD_SPECIES, SFX_PRESETS, DRUM_NAMES, REVERB_IR_NAMES, packParams64 } from '../web/js/presets.js';
+import { PRESETS, BIRD_SPECIES, SFX_PRESETS, DRUM_NAMES, REVERB_IR_NAMES, MATERIAL_NAMES, MATERIAL_ACTIONS, WEATHER_NAMES, packParams64 } from '../web/js/presets.js';
 import { SONGS } from '../web/js/songs.js';
 
 await wasm.ready();
@@ -31,6 +31,18 @@ test('all 24 game SFX render cleanly', () => {
 });
 test('all 9 Grand Cathedral & Endless Space Reverb IRs render cleanly', () => {
   for (let i = 0; i < REVERB_IR_NAMES.length; i++) assertStereo(wasm.renderReverbIR(22050, i, 2.0, 0.72, 0.65), REVERB_IR_NAMES[i]);
+});
+test('all 80 procedural block material & footstep sounds (16x5) render cleanly', () => {
+  for (let m = 0; m < MATERIAL_NAMES.length; m++) {
+    for (let a = 0; a < MATERIAL_ACTIONS.length; a++) {
+      assertStereo(wasm.renderMaterial(22050, m, a, 1.0, 1.0, m * 100 + a + 1), `${MATERIAL_NAMES[m]}:${MATERIAL_ACTIONS[a]}`);
+    }
+  }
+});
+test('all 10 procedural weather & nature ambience loops render cleanly', () => {
+  for (let w = 0; w < WEATHER_NAMES.length; w++) {
+    assertStereo(wasm.renderWeather(22050, w, 2.0, 0.85, 0.55, w + 7), WEATHER_NAMES[w]);
+  }
 });
 test('all songs reference valid presets', () => {
   for (const [k, s] of Object.entries(SONGS)) {

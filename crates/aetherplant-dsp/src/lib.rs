@@ -653,6 +653,292 @@ impl Engine {
         }
         n
     }
+
+    /// Universal Procedural Block Material & Footstep Physics Engine.
+    /// material (0..15):
+    ///   0=Stone, 1=Duskstone, 2=Wood, 3=Planks, 4=Grass, 5=Dirt/Mud, 6=Gravel, 7=Sand,
+    ///   8=Snow, 9=Ice, 10=Glass, 11=Metal, 12=Crystal, 13=Leaves, 14=Wool, 15=Slime/Water
+    /// action (0..4): 0=Footstep, 1=Dig/Hit, 2=Break/Shatter, 3=Place, 4=Heavy Land
+    fn render_material(&mut self, sr: f32, material: u32, action: u32, intensity: f32, pitch: f32, seed: u32) -> usize {
+        let sr = clamp(sr, 4000.0, 96000.0);
+        let intensity = clamp(intensity, 0.2, 1.5);
+        let pitch = clamp(pitch, 0.4, 2.5);
+        let base_dur = match action {
+            0 => 0.22f32, // footstep
+            1 => 0.26,    // dig hit
+            2 => if material == 10 || material == 12 || material == 9 { 0.82 } else { 0.52 }, // break / shatter
+            3 => 0.24,    // place
+            _ => 0.42,    // heavy land
+        };
+        let n = (base_dur * sr) as usize;
+        self.ensure_len(n);
+
+        let mut rng = Rng::new(seed);
+        let inv_sr = 1.0 / sr;
+        let (mut svf_l, mut svf_r) = (Svf::default(), Svf::default());
+
+        // Material physical properties: (base_freq, modal_decay, noise_cut, noise_q, grains, woody/glassy/granular mode)
+        let (f0, m_dec, n_cut, n_q, grains) = match material {
+            0  => (165.0f32, 18.0f32, 1850.0f32, 1.4f32, 3usize), // Stone
+            1  => (115.0,    14.0,    1250.0,    1.6,    3),      // Duskstone
+            2  => (220.0,    16.0,    1400.0,    2.2,    2),      // Wood
+            3  => (290.0,    20.0,    1900.0,    2.0,    2),      // Planks
+            4  => (125.0,    26.0,    2600.0,    0.9,    4),      // Grass
+            5  => (105.0,    22.0,    950.0,     1.1,    5),      // Dirt/Mud
+            6  => (190.0,    28.0,    2400.0,    1.5,    9),      // Gravel
+            7  => (320.0,    34.0,    4200.0,    0.8,    12),     // Sand
+            8  => (420.0,    24.0,    3400.0,    1.8,    8),      // Snow
+            9  => (920.0,    8.5,     4800.0,    2.4,    6),      // Ice
+            10 => (1580.0,   6.0,     6400.0,    2.6,    10),     // Glass
+            11 => (480.0,    5.5,     3200.0,    2.0,    2),      // Metal
+            12 => (1240.0,   3.2,     5200.0,    1.8,    4),      // Crystal
+            13 => (360.0,    30.0,    3800.0,    0.9,    10),     // Leaves
+            14 => (88.0,     26.0,    580.0,     0.7,    2),      // Wool
+            _  => (210.0,    12.0,    1100.0,    2.8,    4),      // Slime / Water
+        };
+
+        let grain_count = match action {
+            2 => (grains * 2).min(18),
+            4 => (grains + 3).min(14),
+            _ => grains,
+        };
+        let mut grain_times = [0.0f32; 18];
+        let mut grain_pitches = [1.0f32; 18];
+        let mut grain_pans = [0.0f32; 18];
+        for g in 0..grain_count {
+            grain_times[g] = if g == 0 { 0.0 } else { (g as f32 / grain_count as f32) * base_dur * 0.52 + rng.f32() * 0.025 };
+            grain_pitches[g] = pitch * (0.78 + rng.f32() * 0.52);
+            grain_pans[g] = rng.signed() * 0.65;
+        }
+
+        let ratios: [f32; 5] = match material {
+            10 | 9 => [1.0, 1.73, 2.61, 3.89, 5.42],   // brittle glass / ice
+            12     => [1.0, 1.5,  2.0,  2.5,  3.0],    // harmonic crystal
+            11     => [1.0, 1.19, 1.50, 2.01, 2.76],   // metallic clang
+            2 | 3  => [1.0, 1.58, 2.42, 3.12, 4.10],   // woody knock
+            _      => [1.0, 1.47, 2.09, 2.86, 3.74],   // earthy / stone
+        };
+
+        let body_scale = match action { 0 => 0.42, 1 => 0.68, 2 => 0.95, 3 => 0.78, _ => 1.0 } * intensity;
+        let act_pitch = match action { 0 => 0.92, 1 => 1.08, 2 => 0.95, 3 => 0.85, _ => 0.74 } * pitch;
+
+        for i in 0..n {
+            let t = i as f32 * inv_sr;
+            let mut l = 0.0f32;
+            let mut r = 0.0f32;
+
+            // 1. Primary physical body / thud (low-frequency impact)
+            if action == 0 || action == 3 || action == 4 || material <= 5 || material == 14 {
+                let thud_f = f0 * 0.65 * act_pitch * (1.0 + 0.6 * (-t * 28.0).exp());
+                let thud_env = (-t * (if action == 4 { 11.0 } else { 22.0 })).exp();
+                let thud = (TAU * thud_f * t).sin() * thud_env * 0.42 * body_scale;
+                l += thud; r += thud;
+            }
+
+            // 2. Modal resonance / shards (stone, wood, ice, glass, metal, crystal, slime)
+            if material == 0 || material == 1 || material == 2 || material == 3 || material == 9 || material == 10 || material == 11 || material == 12 || material == 15 {
+                let mut m_l = 0.0f32;
+                let mut m_r = 0.0f32;
+                for (k, &rat) in ratios.iter().enumerate() {
+                    let kf = k as f32;
+                    let f = if material == 15 {
+                        // Slime / water pitch-bending squelch
+                        f0 * act_pitch * rat * (0.7 + 0.8 * (1.0 - (-t * 18.0).exp()))
+                    } else {
+                        f0 * act_pitch * rat
+                    };
+                    let env = (-t * (m_dec + kf * (if material == 12 || material == 11 { 1.4 } else { 4.2 }))).exp();
+                    let amp = (0.34 / (1.0 + kf * 0.55)) * env;
+                    m_l += (TAU * f * t).sin() * amp;
+                    m_r += (TAU * f * 1.004 * t + kf * 0.5).sin() * amp;
+                }
+                let m_gain = if material >= 9 && material <= 12 { 0.85 } else { 0.45 } * body_scale;
+                l += m_l * m_gain;
+                r += m_r * m_gain;
+            }
+
+            // 3. Multi-grain debris / crunch / footsteps / shatter bursts
+            let mut grain_env_l = 0.0f32;
+            let mut grain_env_r = 0.0f32;
+            for g in 0..grain_count {
+                let dt = t - grain_times[g];
+                if dt >= 0.0 && dt < 0.14 {
+                    let ge = (1.0 - (-dt * 180.0).exp()) * (-dt * (if material == 10 { 26.0 } else { 42.0 })).exp();
+                    let pl = 0.5 * (1.0 - grain_pans[g]);
+                    let pr = 0.5 * (1.0 + grain_pans[g]);
+                    grain_env_l += ge * pl;
+                    grain_env_r += ge * pr;
+                    // Extra glass/ice/crystal shard tinkles on break
+                    if action == 2 && (material == 10 || material == 9 || material == 12) && g > 0 {
+                        let sf = f0 * grain_pitches[g] * (1.4 + (g as f32) * 0.22);
+                        let shard = (TAU * sf * dt).sin() * (-dt * (if material == 12 { 6.0 } else { 14.0 })).exp() * 0.14;
+                        l += shard * pl;
+                        r += shard * pr;
+                    }
+                }
+            }
+            let cut = clamp(n_cut * act_pitch * (0.75 + 0.45 * (-t * 14.0).exp()), 220.0, sr * 0.42);
+            let mode = if material == 14 || material == 5 { 0 } else if material == 7 || material == 13 || material == 8 { 2 } else { 1 };
+            let nl = svf_l.process(rng.signed(), cut, n_q, sr, mode) * grain_env_l * 0.85 * body_scale;
+            let nr = svf_r.process(rng.signed(), cut * 1.05, n_q, sr, mode) * grain_env_r * 0.85 * body_scale;
+
+            // Smooth fade-out at end
+            let fade = clamp((base_dur - t) / 0.03, 0.0, 1.0);
+            self.left[i] = fast_tanh((l + nl) * fade);
+            self.right[i] = fast_tanh((r + nr) * fade);
+        }
+        n
+    }
+
+    /// Seamless Loopable Procedural Weather, Nature & World Ambience Engine.
+    /// kind (0..9):
+    ///   0=Mountain Wind, 1=Forest Breeze & Leaves, 2=Soft Rain, 3=Heavy Storm & Thunder,
+    ///   4=Flowing River/Brook, 5=Ocean Waves, 6=Campfire Crackle, 7=Bubbling Lava,
+    ///   8=Cave Drips & Air, 9=Night Crickets & Cicadas
+    fn render_weather(&mut self, sr: f32, kind: u32, dur: f32, intensity: f32, brightness: f32, seed: u32) -> usize {
+        let sr = clamp(sr, 4000.0, 48000.0);
+        let dur = clamp(dur, 1.5, 10.0);
+        let n = (dur * sr) as usize;
+        self.ensure_len(n);
+
+        let intensity = clamp(intensity, 0.1, 1.5);
+        let bright = clamp(brightness, 0.0, 1.0);
+        let mut rng_l = Rng::new(seed ^ 0x51A3_1121);
+        let mut rng_r = Rng::new(seed ^ 0x9C2B_7743);
+        let (mut svf_l, mut svf_r) = (Svf::default(), Svf::default());
+        let (mut svf2_l, mut svf2_r) = (Svf::default(), Svf::default());
+        let inv_sr = 1.0 / sr;
+
+        // Pre-generate sparse random event timestamps (raindrops, fire crackles, lava pops, cave drips)
+        let mut ev_t = [0.0f32; 48];
+        let mut ev_f = [1000.0f32; 48];
+        let mut ev_p = [0.0f32; 48];
+        let ev_n = match kind { 2 | 3 => 48, 6 => 36, 4 | 7 => 22, 8 => 8, _ => 0 };
+        for k in 0..ev_n {
+            ev_t[k] = rng_l.f32() * (dur - 0.18);
+            ev_f[k] = match kind {
+                2 | 3 => 1400.0 + rng_l.f32() * 3800.0,
+                4     => 600.0 + rng_l.f32() * 1400.0,
+                6     => 2200.0 + rng_l.f32() * 3600.0,
+                7     => 95.0 + rng_l.f32() * 110.0,
+                _     => 1300.0 + rng_l.f32() * 1600.0, // cave drip
+            };
+            ev_p[k] = rng_r.signed() * 0.75;
+        }
+
+        let (mut b0_l, mut b1_l, mut b0_r, mut b1_r) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+
+        for i in 0..n {
+            let t = i as f32 * inv_sr;
+            let u = t / dur;
+            // Periodic phase so gusts/waves loop cleanly!
+            let cyc = u * TAU;
+            let wl = rng_l.signed();
+            let wr = rng_r.signed();
+            // Pink/brown filtered noise helpers
+            b0_l = b0_l * 0.96 + wl * 0.04;
+            b1_l = b1_l * 0.992 + wl * 0.008;
+            b0_r = b0_r * 0.96 + wr * 0.04;
+            b1_r = b1_r * 0.992 + wr * 0.008;
+
+            let (mut l, mut r) = (0.0f32, 0.0f32);
+
+            match kind {
+                // 0: Mountain Wind (howling gusts + stereo sweep)
+                0 => {
+                    let gust = 0.55 + 0.45 * (cyc).sin() * (0.7 + 0.3 * (cyc * 2.0 + 0.8).cos());
+                    let cut = 260.0 + gust * (620.0 + bright * 900.0);
+                    l = svf_l.process(wl, cut, 2.4 + bright * 2.0, sr, 1) * gust * 0.72 + b1_l * 2.2 * gust;
+                    r = svf_r.process(wr, cut * 1.12, 2.4 + bright * 2.0, sr, 1) * gust * 0.72 + b1_r * 2.2 * gust;
+                }
+                // 1: Forest Breeze & Rustling Leaves
+                1 => {
+                    let sway = 0.55 + 0.45 * (cyc + 0.4).sin();
+                    let l_hi = svf_l.process(wl, 2200.0 + bright * 2400.0, 0.9, sr, 2) * sway * 0.24;
+                    let r_hi = svf_r.process(wr, 2400.0 + bright * 2400.0, 0.9, sr, 2) * (1.0 - sway * 0.35) * 0.24;
+                    l = l_hi + b0_l * 0.75 * sway;
+                    r = r_hi + b0_r * 0.75 * sway;
+                }
+                // 2: Soft Rain
+                2 => {
+                    let rain_l = svf_l.process(wl, 1800.0 + bright * 3400.0, 0.65, sr, 0) * 0.42;
+                    let rain_r = svf_r.process(wr, 1900.0 + bright * 3400.0, 0.65, sr, 0) * 0.42;
+                    l = rain_l + b0_l * 0.6;
+                    r = rain_r + b0_r * 0.6;
+                }
+                // 3: Heavy Thunderstorm Rain + Distant Rolling Thunder
+                3 => {
+                    let rain_l = svf_l.process(wl, 2600.0 + bright * 4200.0, 0.6, sr, 0) * 0.58;
+                    let rain_r = svf_r.process(wr, 2800.0 + bright * 4200.0, 0.6, sr, 0) * 0.58;
+                    let thunder_env = (0.5 - 0.5 * (cyc).cos()).powf(3.0);
+                    let th_l = svf2_l.process(wl, 110.0 + thunder_env * 140.0, 0.8, sr, 0) * thunder_env * 1.45;
+                    let th_r = svf2_r.process(wr, 118.0 + thunder_env * 140.0, 0.8, sr, 0) * thunder_env * 1.45;
+                    l = rain_l + th_l;
+                    r = rain_r + th_r;
+                }
+                // 4: Flowing River / Brook
+                4 => {
+                    let mod1 = 0.5 + 0.5 * (cyc * 3.0).sin();
+                    let mod2 = 0.5 + 0.5 * (cyc * 5.0 + 1.1).cos();
+                    l = svf_l.process(wl, 750.0 + mod1 * 900.0, 1.3, sr, 1) * 0.48 + b0_l * 0.9;
+                    r = svf_r.process(wr, 820.0 + mod2 * 900.0, 1.3, sr, 1) * 0.48 + b0_r * 0.9;
+                }
+                // 5: Ocean Waves (slow rhythmic surf)
+                5 => {
+                    let surf = (0.5 - 0.5 * (cyc).cos()).powf(1.6);
+                    let cut = 220.0 + surf * (1800.0 + bright * 2200.0);
+                    l = svf_l.process(wl, cut, 0.7, sr, 0) * (0.25 + surf * 0.75) * 0.75;
+                    r = svf_r.process(wr, cut * 1.06, 0.7, sr, 0) * (0.25 + surf * 0.75) * 0.75;
+                }
+                // 6: Crackling Campfire / Hearth
+                6 => {
+                    let flame = 0.7 + 0.3 * (cyc * 4.0).sin();
+                    l = b1_l * 3.4 * flame + svf_l.process(wl, 280.0, 0.9, sr, 0) * 0.25;
+                    r = b1_r * 3.4 * flame + svf_r.process(wr, 300.0, 0.9, sr, 0) * 0.25;
+                }
+                // 7: Bubbling Lava / Ember Realm
+                7 => {
+                    l = b1_l * 4.2 + svf_l.process(wl, 140.0 + 40.0 * (cyc * 2.0).sin(), 1.1, sr, 0) * 0.42;
+                    r = b1_r * 4.2 + svf_r.process(wr, 150.0 + 40.0 * (cyc * 2.0 + 0.7).cos(), 1.1, sr, 0) * 0.42;
+                }
+                // 8: Cave Drips & Dark Underground Air
+                8 => {
+                    l = b1_l * 2.2 + svf_l.process(wl, 180.0, 1.2, sr, 0) * 0.16;
+                    r = b1_r * 2.2 + svf_r.process(wr, 195.0, 1.2, sr, 0) * 0.16;
+                }
+                // 9: Night Crickets & Meadow Cicadas
+                _ => {
+                    let pulse_l = ((t * 3.2) % 1.0 < 0.22) as u32 as f32 * (0.5 + 0.5 * (TAU * 38.0 * t).sin());
+                    let pulse_r = (((t + 0.16) * 2.9) % 1.0 < 0.22) as u32 as f32 * (0.5 + 0.5 * (TAU * 41.0 * t).sin());
+                    l = (TAU * 4350.0 * t).sin() * pulse_l * 0.16 + b0_l * 0.35;
+                    r = (TAU * 4620.0 * t).sin() * pulse_r * 0.16 + b0_r * 0.35;
+                }
+            }
+
+            // Add discrete procedural micro-events (raindrops, fire crackles, lava pops, cave drips)
+            for k in 0..ev_n {
+                let dt = t - ev_t[k];
+                if dt >= 0.0 && dt < 0.12 {
+                    let pl = 0.5 * (1.0 - ev_p[k]);
+                    let pr = 0.5 * (1.0 + ev_p[k]);
+                    let ev_s = match kind {
+                        6 => rng_l.signed() * (-dt * 120.0).exp() * 0.65, // sharp fire crackle
+                        7 => (TAU * ev_f[k] * (0.8 + 1.2 * (1.0 - (-dt * 24.0).exp())) * dt).sin() * (-dt * 18.0).exp() * 0.45, // lava bloop
+                        8 => (TAU * ev_f[k] * (1.0 - 0.35 * (dt / 0.12)) * dt).sin() * (-dt * 24.0).exp() * 0.48, // cave drip
+                        _ => (TAU * ev_f[k] * (1.0 + 0.4 * (dt / 0.06)) * dt).sin() * (-dt * 65.0).exp() * 0.22, // raindrop / brook bubble
+                    };
+                    l += ev_s * pl;
+                    r += ev_s * pr;
+                }
+            }
+
+            // Smooth crossfade-friendly loop edges (35ms)
+            let edge = clamp(t / 0.035, 0.0, 1.0) * clamp((dur - t) / 0.035, 0.0, 1.0);
+            self.left[i] = fast_tanh(l * intensity * edge);
+            self.right[i] = fast_tanh(r * intensity * edge);
+        }
+        n
+    }
 }
 
 static mut ENGINE: *mut Engine = core::ptr::null_mut();
@@ -693,4 +979,12 @@ pub extern "C" fn synth_render_sfx(
 #[no_mangle]
 pub extern "C" fn synth_render_reverb_ir(sr: f32, preset: u32, dur: f32, damp: f32, shimmer: f32) -> u32 {
     eng().render_reverb_ir(sr, preset, dur, damp, shimmer) as u32
+}
+#[no_mangle]
+pub extern "C" fn synth_render_material(sr: f32, material: u32, action: u32, intensity: f32, pitch: f32, seed: u32) -> u32 {
+    eng().render_material(sr, material, action, intensity, pitch, seed) as u32
+}
+#[no_mangle]
+pub extern "C" fn synth_render_weather(sr: f32, kind: u32, dur: f32, intensity: f32, brightness: f32, seed: u32) -> u32 {
+    eng().render_weather(sr, kind, dur, intensity, brightness, seed) as u32
 }

@@ -165,6 +165,7 @@
     <button class="tab-btn active" data-tab="synth">🎛 Parametric Synth &amp; Endless Space FX</button>
     <button class="tab-btn" data-tab="sequencer">🎼 Minecraft Piano &amp; Symphonies (12)</button>
     <button class="tab-btn" data-tab="birds">🐦 Bio-Acoustic Bird Lab (14)</button>
+    <button class="tab-btn" data-tab="world">🧱 Blocks, Footsteps &amp; Weather (90)</button>
     <button class="tab-btn" data-tab="sfx">⚔ Procedural SFX &amp; Drums (32)</button>
   </div>
   <div style="display:flex;gap:6px;align-items:center;">
@@ -416,6 +417,41 @@
         <div class="ctrl"><div class="ctrl-top"><span>Syl Dur</span><span class="ctrl-val" id="val_b_sylDur">0.11s</span></div><input id="b_sylDur" type="range" min="0.02" max="0.65" step="0.01" value="0.11" /></div>
         <div class="ctrl"><div class="ctrl-top"><span>Brightness</span><span class="ctrl-val" id="val_b_brightness">32%</span></div><input id="b_brightness" type="range" min="0" max="1" step="0.02" value="0.32" /></div>
         <div class="ctrl"><div class="ctrl-top"><span>Breath Air</span><span class="ctrl-val" id="val_b_breath">6%</span></div><input id="b_breath" type="range" min="0" max="0.6" step="0.01" value="0.06" /></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 3B: BLOCK BREAKING, FOOTSTEPS & PROCEDURAL WEATHER / NATURE -->
+  <div class="tab-panel" data-panel="world">
+    <section class="mod cyan">
+      <div class="mod-head">
+        <div class="mod-title"><span class="mod-dot"></span>Universal Voxel Material Physics (16 Materials × 5 Actions = 80 Procedural Sounds)</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          <button id="walkLoopBtn" class="btn">👣 Walk Footsteps: OFF</button>
+          <button id="breakBlockBtn" class="btn play">⛏ Break Block</button>
+          <button id="exportMatWavBtn" class="btn">⬇ Export Material WAV</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;" id="matActionBar"></div>
+      <div id="materialPadGrid" class="pad-grid" style="margin-bottom:12px;"></div>
+      <div class="ctrl-grid">
+        <div class="ctrl"><div class="ctrl-top"><span>Intensity</span><span class="ctrl-val" id="val_m_intensity">100%</span></div><input id="m_intensity" type="range" min="0.3" max="1.4" step="0.05" value="1.0" /></div>
+        <div class="ctrl"><div class="ctrl-top"><span>Pitch Scale</span><span class="ctrl-val" id="val_m_pitch">1.00x</span></div><input id="m_pitch" type="range" min="0.5" max="1.8" step="0.02" value="1.0" /></div>
+      </div>
+    </section>
+
+    <section class="mod emerald">
+      <div class="mod-head">
+        <div class="mod-title"><span class="mod-dot"></span>Procedural Weather &amp; Nature Ambience Mixer (10 Seamless Rust/WASM Loops)</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button id="stopWeatherBtn" class="btn sm">■ Silence All Weather</button>
+          <button id="exportWeatherWavBtn" class="btn sm">⬇ Export Selected Loop WAV</button>
+        </div>
+      </div>
+      <div id="weatherPadGrid" class="pad-grid" style="margin-bottom:12px;"></div>
+      <div class="ctrl-grid">
+        <div class="ctrl"><div class="ctrl-top"><span>Weather Intensity</span><span class="ctrl-val" id="val_w_intensity">85%</span></div><input id="w_intensity" type="range" min="0.2" max="1.4" step="0.05" value="0.85" /></div>
+        <div class="ctrl"><div class="ctrl-top"><span>Brightness / Air</span><span class="ctrl-val" id="val_w_brightness">55%</span></div><input id="w_brightness" type="range" min="0" max="1" step="0.02" value="0.55" /></div>
       </div>
     </section>
   </div>

@@ -24,6 +24,21 @@ export const DRUM_NAMES = [
   'Closed Hi-Hat', 'Open Shimmer Hat', 'Orchestral Timpani', 'Cathedral Anvil Strike',
 ];
 
+export const MATERIAL_NAMES = [
+  'Stone / Cobble', 'Duskstone / Slate', 'Wood / Oak Log', 'Planks / Bamboo',
+  'Grass / Turf', 'Dirt / Mud', 'Gravel', 'Sand',
+  'Snow', 'Ice', 'Glass', 'Metal / Iron',
+  'Crystal / Amethyst', 'Leaves / Foliage', 'Wool / Cloth', 'Slime / Water',
+];
+
+export const MATERIAL_ACTIONS = ['Footstep', 'Dig / Mine', 'Break / Shatter', 'Place', 'Heavy Land'];
+
+export const WEATHER_NAMES = [
+  'Mountain Wind', 'Forest Breeze & Leaves', 'Soft Rain', 'Thunderstorm & Downpour',
+  'Flowing River / Brook', 'Ocean Waves', 'Campfire Crackle', 'Bubbling Lava',
+  'Cave Drips & Air', 'Night Crickets & Meadow',
+];
+
 export const PRESETS = {
   feltPiano: {
     name: 'Nostalgic Felt Piano (C418 / Minecraft Style)',

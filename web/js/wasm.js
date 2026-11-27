@@ -66,6 +66,16 @@ export function renderReverbIR(sr, preset, dur, damp, shimmer) {
   return copyStereo(X.synth_render_reverb_ir(sr, preset | 0, dur, damp, shimmer));
 }
 
+export function renderMaterial(sr, material, action, intensity = 1.0, pitch = 1.0, seed = 1) {
+  if (!hasWasm()) return null;
+  return copyStereo(X.synth_render_material(sr, material | 0, action | 0, intensity, pitch, seed >>> 0));
+}
+
+export function renderWeather(sr, kind, dur = 4.5, intensity = 0.85, brightness = 0.5, seed = 1) {
+  if (!hasWasm()) return null;
+  return copyStereo(X.synth_render_weather(sr, kind | 0, dur, intensity, brightness, seed >>> 0));
+}
+
 export function stereoToAudioBuffer(ctx, stereo, sr) {
   if (!ctx || !stereo || !stereo.left.length) return null;
   const buf = ctx.createBuffer(2, stereo.left.length, sr);

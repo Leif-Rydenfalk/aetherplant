@@ -4,6 +4,7 @@
 import * as wasm from './wasm.js';
 import {
   PRESETS, WAVETABLE_NAMES, REVERB_IR_NAMES, DRUM_NAMES,
+  MATERIAL_NAMES, MATERIAL_ACTIONS, WEATHER_NAMES,
   BIRD_SPECIES, BIRD_CONTOURS, SFX_PRESETS, packParams64,
 } from './presets.js';
 import { SONGS } from './songs.js';
@@ -807,7 +808,115 @@ function renderVisualizer() {
 }
 
 // Bootstrap
-buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); syncBirdUI(); syncSfxUI();
+const matState = { material: 0, action: 2, intensity: 1.0, pitch: 1.0 };
+const weatherState = { selected: 2, intensity: 0.85, brightness: 0.55 };
+const activeWeatherLoops = new Map();
+let walkTimer = null;
+
+function playMaterial(mat = matState.material, act = matState.action) {
+  ensureAudio();
+  if (!wasm.hasWasm()) return;
+  const st = wasm.renderMaterial(ctx.sampleRate, mat, act, matState.intensity, matState.pitch * (0.94 + Math.random() * 0.12), (Math.random() * 1e9) | 0);
+  const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+  if (!buf) return;
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = 0.92;
+  src.connect(g).connect(masterIn);
+  src.start();
+}
+
+function toggleWeatherLoop(kind, btnEl) {
+  ensureAudio();
+  weatherState.selected = kind;
+  if (activeWeatherLoops.has(kind)) {
+    const { src, gain } = activeWeatherLoops.get(kind);
+    gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25);
+    setTimeout(() => { try { src.stop(); } catch {} }, 600);
+    activeWeatherLoops.delete(kind);
+    btnEl.classList.remove('selected');
+    return;
+  }
+  if (!wasm.hasWasm()) return;
+  const st = wasm.renderWeather(ctx.sampleRate, kind, 5.0, weatherState.intensity, weatherState.brightness, (Math.random() * 1e9) | 0);
+  const buf = wasm.stereoToAudioBuffer(ctx, st, ctx.sampleRate);
+  if (!buf) return;
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const gain = ctx.createGain(); gain.gain.setValueAtTime(0.001, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 0.6);
+  src.connect(gain).connect(masterIn);
+  src.start();
+  activeWeatherLoops.set(kind, { src, gain, btn: btnEl });
+  btnEl.classList.add('selected');
+}
+
+function buildWorldLab() {
+  const abar = $('matActionBar'); abar.innerHTML = '';
+  MATERIAL_ACTIONS.forEach((actName, aIdx) => {
+    const b = document.createElement('button');
+    b.className = 'btn sm' + (matState.action === aIdx ? ' active-toggle' : '');
+    b.textContent = actName;
+    b.addEventListener('click', () => {
+      matState.action = aIdx;
+      abar.querySelectorAll('button').forEach((el, i) => el.classList.toggle('active-toggle', i === aIdx));
+      playMaterial(matState.material, matState.action);
+    });
+    abar.appendChild(b);
+  });
+
+  const mg = $('materialPadGrid'); mg.innerHTML = '';
+  MATERIAL_NAMES.forEach((name, mIdx) => {
+    const btn = document.createElement('button');
+    btn.className = 'pad-btn' + (matState.material === mIdx ? ' selected' : '');
+    btn.innerHTML = `<span class="pad-name">🧱 ${name}</span><span class="pad-meta">Step • Dig • Break • Place • Land</span>`;
+    btn.addEventListener('click', () => {
+      matState.material = mIdx;
+      mg.querySelectorAll('.pad-btn').forEach(e => e.classList.remove('selected'));
+      btn.classList.add('selected');
+      playMaterial(mIdx, matState.action);
+    });
+    mg.appendChild(btn);
+  });
+
+  const wg = $('weatherPadGrid'); wg.innerHTML = '';
+  WEATHER_NAMES.forEach((name, wIdx) => {
+    const btn = document.createElement('button');
+    btn.className = 'pad-btn';
+    btn.innerHTML = `<span class="pad-name">🌦 ${name}</span><span class="pad-meta">Click to Layer Seamless Loop</span>`;
+    btn.addEventListener('click', () => toggleWeatherLoop(wIdx, btn));
+    wg.appendChild(btn);
+  });
+
+  $('m_intensity').addEventListener('input', e => { matState.intensity = parseFloat(e.target.value); $('val_m_intensity').textContent = `${Math.round(matState.intensity * 100)}%`; });
+  $('m_pitch').addEventListener('input', e => { matState.pitch = parseFloat(e.target.value); $('val_m_pitch').textContent = `${matState.pitch.toFixed(2)}x`; });
+  $('w_intensity').addEventListener('input', e => { weatherState.intensity = parseFloat(e.target.value); $('val_w_intensity').textContent = `${Math.round(weatherState.intensity * 100)}%`; });
+  $('w_brightness').addEventListener('input', e => { weatherState.brightness = parseFloat(e.target.value); $('val_w_brightness').textContent = `${Math.round(weatherState.brightness * 100)}%`; });
+  $('breakBlockBtn').addEventListener('click', () => playMaterial(matState.material, 2));
+  $('walkLoopBtn').addEventListener('click', () => {
+    ensureAudio(); const btn = $('walkLoopBtn');
+    if (walkTimer) { clearInterval(walkTimer); walkTimer = null; btn.textContent = '👣 Walk Footsteps: OFF'; btn.classList.remove('active-toggle'); }
+    else { playMaterial(matState.material, 0); walkTimer = setInterval(() => playMaterial(matState.material, 0), 460); btn.textContent = '👣 Walk Footsteps: ON'; btn.classList.add('active-toggle'); }
+  });
+  $('stopWeatherBtn').addEventListener('click', () => {
+    for (const [k, obj] of activeWeatherLoops.entries()) {
+      obj.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
+      setTimeout(() => { try { obj.src.stop(); } catch {} }, 500);
+      obj.btn.classList.remove('selected');
+    }
+    activeWeatherLoops.clear();
+  });
+  $('exportMatWavBtn').addEventListener('click', () => {
+    if (!wasm.hasWasm()) return;
+    const st = wasm.renderMaterial(44100, matState.material, matState.action, matState.intensity, matState.pitch, (Math.random() * 1e9) | 0);
+    downloadWav(st, 44100, `aetherplant-mat-${matState.material}-act-${matState.action}.wav`);
+  });
+  $('exportWeatherWavBtn').addEventListener('click', () => {
+    if (!wasm.hasWasm()) return;
+    const st = wasm.renderWeather(44100, weatherState.selected, 6.0, weatherState.intensity, weatherState.brightness, (Math.random() * 1e9) | 0);
+    downloadWav(st, 44100, `aetherplant-weather-${weatherState.selected}.wav`);
+  });
+}
+
+buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); syncBirdUI(); syncSfxUI();
 loadSong('swedenDream'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
