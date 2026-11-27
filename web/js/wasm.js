@@ -1,0 +1,96 @@
+// Zero-dependency Rust/WASM loader for aetherplant_bg.wasm (works in Browser and Node.js).
+let X = null;
+let mem = null;
+let loading = null;
+
+async function loadBytes() {
+  const url = new URL('../pkg/aetherplant_bg.wasm', import.meta.url);
+  if (url.protocol === 'file:') {
+    const fsName = 'node:fs/promises';
+    const fs = await import(/* @vite-ignore */ fsName);
+    return fs.readFile(url);
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('aetherplant_bg.wasm ' + r.status);
+  return r.arrayBuffer();
+}
+
+export function ready() {
+  if (!loading) {
+    loading = (async () => {
+      const { instance } = await WebAssembly.instantiate(await loadBytes(), {});
+      X = instance.exports;
+      mem = X.memory;
+      return true;
+    })();
+  }
+  return loading;
+}
+
+export const hasWasm = () => !!(X && X.synth_render_voice);
+
+function copyStereo(n) {
+  if (!n || !X) return null;
+  const b = mem.buffer;
+  return {
+    left: new Float32Array(b, X.synth_out_left(), n).slice(),
+    right: new Float32Array(b, X.synth_out_right(), n).slice(),
+  };
+}
+
+export function renderVoice(params64, sr, freq, dur, vel = 0.85, seed = 1) {
+  if (!hasWasm()) return null;
+  const ptr = X.synth_params_ptr();
+  new Float32Array(mem.buffer, ptr, 64).set(params64.subarray(0, 64));
+  const n = X.synth_render_voice(sr, freq, dur, vel, seed >>> 0);
+  return copyStereo(n);
+}
+
+export function renderDrum(sr, kind, pitch = 1.0, dur = 0.5, punch = 0.6, seed = 1) {
+  if (!hasWasm()) return null;
+  return copyStereo(X.synth_render_drum(sr, kind | 0, pitch, dur, punch, seed >>> 0));
+}
+
+export function renderBird(sr, baseFreq, sweep, contour, trillRate, trillDepth, syllables, spacing, sylDur, brightness, breath, seed = 1) {
+  if (!hasWasm()) return null;
+  return copyStereo(X.synth_render_bird(sr, baseFreq, sweep, contour | 0, trillRate, trillDepth, syllables | 0, spacing, sylDur, brightness, breath, seed >>> 0));
+}
+
+export function renderSfx(sr, kind, pitch, dur, resonance, grit, brightness, seed = 1) {
+  if (!hasWasm()) return null;
+  return copyStereo(X.synth_render_sfx(sr, kind | 0, pitch, dur, resonance, grit, brightness, seed >>> 0));
+}
+
+export function renderReverbIR(sr, preset, dur, damp, shimmer) {
+  if (!hasWasm()) return null;
+  return copyStereo(X.synth_render_reverb_ir(sr, preset | 0, dur, damp, shimmer));
+}
+
+export function stereoToAudioBuffer(ctx, stereo, sr) {
+  if (!ctx || !stereo || !stereo.left.length) return null;
+  const buf = ctx.createBuffer(2, stereo.left.length, sr);
+  buf.getChannelData(0).set(stereo.left);
+  buf.getChannelData(1).set(stereo.right);
+  return buf;
+}
+
+export function encodeWav(left, right, sampleRate = 44100) {
+  const n = left.length, ch = right ? 2 : 1, dataSize = n * ch * 2;
+  const buf = new ArrayBuffer(44 + dataSize), v = new DataView(buf);
+  const s = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  s(0, 'RIFF'); v.setUint32(4, 36 + dataSize, true); s(8, 'WAVE');
+  s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, ch, true); v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true);
+  v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, dataSize, true);
+  let off = 44;
+  for (let i = 0; i < n; i++) {
+    const l = Math.max(-1, Math.min(1, left[i]));
+    v.setInt16(off, l < 0 ? l * 0x8000 : l * 0x7fff, true); off += 2;
+    if (right) {
+      const r = Math.max(-1, Math.min(1, right[i]));
+      v.setInt16(off, r < 0 ? r * 0x8000 : r * 0x7fff, true); off += 2;
+    }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
