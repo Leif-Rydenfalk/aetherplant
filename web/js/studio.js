@@ -424,8 +424,11 @@ function scheduler() {
   }
 }
 
-function togglePlay() {
+async function togglePlay() {
   ensureAudio();
+  if (ctx && ctx.state === 'suspended') await ctx.resume();
+  await wasm.ready();
+  if (!convNode.buffer) rebuildReverbIR();
   const btn = $('playSongBtn');
   if (isPlaying) {
     isPlaying = false; clearInterval(schedTimer);
@@ -1174,8 +1177,11 @@ function buildDreadUI() {
     });
     ab.appendChild(b);
   });
-  $('dreadPlayBtn').addEventListener('click', () => {
+  $('dreadPlayBtn').addEventListener('click', async () => {
     ensureAudio();
+    if (ctx && ctx.state === 'suspended') await ctx.resume();
+    await wasm.ready();
+    if (!convNode.buffer) rebuildReverbIR();
     const btn = $('dreadPlayBtn');
     if (dreadConductor.running) {
       dreadConductor.stop();
@@ -1225,51 +1231,59 @@ function stopRustTrack() {
   $('rustPlayTrackBtn').classList.remove('active');
 }
 
-function generateAndPlayRustTrack(seedOverride = null) {
+async function generateAndPlayRustTrack(seedOverride = null) {
   ensureAudio();
+  if (ctx && ctx.state === 'suspended') await ctx.resume();
+  await wasm.ready();
   if (!wasm.hasWasm()) return;
   stopRustTrack();
   if (dreadConductor.running) { dreadConductor.stop(); $('dreadPlayBtn').textContent = '🌑 Start 11m Evolving Dread'; $('dreadPlayBtn').classList.remove('active'); }
 
   const seed = seedOverride !== null ? seedOverride : (parseInt($('rustSeedInput').value, 10) || 666);
   $('rustSeedInput').value = seed;
-  const durSec = parseFloat($('rustDurSelect').value) || 75;
+  const durSec = parseFloat($('rustDurSelect').value) || 50;
   const darkness = parseFloat($('rustDarkness').value) || 0.88;
   const danger = parseFloat($('rustDanger').value) || 0.92;
   const sr = 22050;
   const title = rustTrackTitle(seed);
 
-  $('rustTrackStatus').textContent = `🦀 Rendering ${title} (${durSec}s) in Rust/WASM…`;
+  $('rustTrackStatus').textContent = `🦀 Mixing ${title} (${durSec}s) in Rust/WASM (~3s)…`;
   document.querySelectorAll('#rustSeedGallery button').forEach(b => b.classList.toggle('active-toggle', Number(b.dataset.seed) === seed));
+  // Instant subtle dark bell cue so audio starts within 50ms while Rust renders the full track!
+  try {
+    const cue = wasm.renderSfx(ctx.sampleRate, 3, 0.35, 2.2, 0.94, 0.04, 0.28, seed);
+    const cbuf = wasm.stereoToAudioBuffer(ctx, cue, ctx.sampleRate);
+    if (cbuf) { const cs = ctx.createBufferSource(); cs.buffer = cbuf; const cg = ctx.createGain(); cg.gain.value = 0.28; cs.connect(cg).connect(compressor); cs.start(); }
+  } catch {}
 
-  setTimeout(() => {
-    const t0 = performance.now();
-    const st = wasm.renderDreadTrack(sr, seed, durSec, darkness, danger);
-    const ms = Math.round(performance.now() - t0);
-    if (!st) { $('rustTrackStatus').textContent = 'Rust/WASM render failed'; return; }
-    lastRustStereo = st; lastRustSr = sr; lastRustSeed = seed;
-    const buf = wasm.stereoToAudioBuffer(ctx, st, sr);
-    if (!buf) return;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const g = ctx.createGain(); g.gain.value = 0.96;
-    // Direct to compressor/master so the Rust double-stacked 18s hall reverb stays crystal clean!
-    src.connect(g).connect(compressor);
-    src.onended = () => { if (rustTrackSrc === src) stopRustTrack(); };
-    src.start();
-    rustTrackSrc = src;
-    rustTrackStart = ctx.currentTime;
-    rustTrackDur = buf.duration;
-    $('rustPlayTrackBtn').textContent = '■ Stop Rust Track';
-    $('rustPlayTrackBtn').classList.add('active');
-    $('rustTrackStatus').textContent = `▶ Playing: ${title} • Mixed in Rust in ${ms}ms (${durSec}s stereo + 18s double-hall swell)`;
-    rustTrackTimer = setInterval(() => {
-      if (!ctx || !rustTrackSrc) return;
-      const el = Math.min(rustTrackDur, Math.max(0, ctx.currentTime - rustTrackStart));
-      const pct = (el / Math.max(1, rustTrackDur)) * 100;
-      $('rustTrackProgress').style.width = `${pct.toFixed(1)}%`;
-    }, 150);
-  }, 15);
+  await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now();
+  const st = wasm.renderDreadTrack(sr, seed, durSec, darkness, danger);
+  const ms = Math.round(performance.now() - t0);
+  if (!st) { $('rustTrackStatus').textContent = 'Rust/WASM render failed'; return; }
+  lastRustStereo = st; lastRustSr = sr; lastRustSeed = seed;
+  const buf = wasm.stereoToAudioBuffer(ctx, st, sr);
+  if (!buf) return;
+  if (ctx.state === 'suspended') await ctx.resume();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = 0.96;
+  // Direct to compressor/master so the Rust double-stacked 18s hall reverb stays crystal clean!
+  src.connect(g).connect(compressor);
+  src.onended = () => { if (rustTrackSrc === src) stopRustTrack(); };
+  src.start();
+  rustTrackSrc = src;
+  rustTrackStart = ctx.currentTime;
+  rustTrackDur = buf.duration;
+  $('rustPlayTrackBtn').textContent = '■ Stop Rust Track';
+  $('rustPlayTrackBtn').classList.add('active');
+  $('rustTrackStatus').textContent = `▶ Playing: ${title} • Mixed in Rust in ${ms}ms (${durSec}s stereo + 18s double-hall swell)`;
+  rustTrackTimer = setInterval(() => {
+    if (!ctx || !rustTrackSrc) return;
+    const el = Math.min(rustTrackDur, Math.max(0, ctx.currentTime - rustTrackStart));
+    const pct = (el / Math.max(1, rustTrackDur)) * 100;
+    $('rustTrackProgress').style.width = `${pct.toFixed(1)}%`;
+  }, 150);
 }
 
 function buildRustInfiniteUI() {
