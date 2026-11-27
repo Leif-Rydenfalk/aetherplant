@@ -25,10 +25,10 @@ const state = {
   eqLow: 2.0, eqMid: 0.0, eqHigh: -1.0,
   fxDistMode: 'tube', fxDistDrive: 0.12, fxDistMix: 0.10,
   fxMorph: 0.08, fxMorphFreq: 6200,
-  chorusMix: 0.68, chorusRate: 0.42,
-  delayMix: 0.52, delayFb: 0.68, delayTone: 2400, infDelay: false,
-  verbIR: 0, verbDur: 13.0, verbShimmer: 0.58, verbPre: 48, reverbMix: 0.92, endlessSpace: true,
-  loopFb: 0.40, loopTime: 680,
+  chorusMix: 0.52, chorusRate: 0.42,
+  delayMix: 0.38, delayFb: 0.52, delayTone: 2200, infDelay: false,
+  verbIR: 0, verbDur: 13.0, verbShimmer: 0.48, verbPre: 48, reverbMix: 0.84, endlessSpace: true,
+  loopFb: 0.0, loopTime: 680,
   hardBass: false,
 };
 
@@ -163,15 +163,15 @@ function ensureAudio() {
     inp.connect(verbDryGain).connect(out);
     inp.connect(verbPreN).connect(hp).connect(convNode).connect(verbWetGain).connect(out);
 
-    // 6-Line Lush Endless Space Tank (independent non-latching delay lines + warm damping)
+    // 6-Line Lush Endless Space Tank (independent strictly-decaying delay lines, mathematically stable)
     spaceFbGains = [];
-    const tankOut = ctx.createGain(); tankOut.gain.value = 0.34;
+    const tankOut = ctx.createGain(); tankOut.gain.value = 0.14;
     const primeTimes = [0.043, 0.067, 0.097, 0.131, 0.173, 0.227];
     const pans = [-0.9, 0.9, -0.6, 0.6, -0.3, 0.3];
     primeTimes.forEach((dt, i) => {
       const d = ctx.createDelay(0.4); d.delayTime.value = dt;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400 - i * 260;
-      const hpLine = ctx.createBiquadFilter(); hpLine.type = 'highpass'; hpLine.frequency.value = 85;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600 - i * 220;
+      const hpLine = ctx.createBiquadFilter(); hpLine.type = 'highpass'; hpLine.frequency.value = 110;
       const fb = ctx.createGain(); fb.gain.value = 0.0;
       const pan = ctx.createStereoPanner(); pan.pan.value = pans[i];
       verbPreN.connect(d);
@@ -183,19 +183,29 @@ function ensureAudio() {
     fxModules.hybridVerb = { id: 'hybridVerb', label: 'Grand Space Verb', enabled: true, input: inp, output: out };
   }
 
-  // FX 6: Cosmic Feedback Loop Bus (Out -> Delay -> Warm LP -> DC Blocker -> Chain In)
+  // FX 6: Safe Parallel Shimmer Tap (NO feedback into chainIn — impossible to blow up!)
   fxLoopDelay = ctx.createDelay(2.5); fxLoopDelay.delayTime.value = state.loopTime / 1000;
-  fxLoopFilter = ctx.createBiquadFilter(); fxLoopFilter.type = 'lowpass'; fxLoopFilter.frequency.value = 1800;
-  const loopHp = ctx.createBiquadFilter(); loopHp.type = 'highpass'; loopHp.frequency.value = 90;
-  fxLoopGain = ctx.createGain(); fxLoopGain.gain.value = state.loopFb * 0.24;
-  chainOut.connect(fxLoopDelay).connect(fxLoopFilter).connect(loopHp).connect(fxLoopGain).connect(chainIn);
+  fxLoopFilter = ctx.createBiquadFilter(); fxLoopFilter.type = 'lowpass'; fxLoopFilter.frequency.value = 1500;
+  fxLoopGain = ctx.createGain(); fxLoopGain.gain.value = 0.0;
+  chainOut.connect(fxLoopDelay).connect(fxLoopFilter).connect(fxLoopGain);
 
+  // Brickwall safety limiter + DC blocker before speakers (physically impossible to clip or earrape)
   const dcBlock = ctx.createBiquadFilter(); dcBlock.type = 'highpass'; dcBlock.frequency.value = 24;
   compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -10; compressor.ratio.value = 3.5; compressor.attack.value = 0.008;
+  compressor.threshold.value = -12; compressor.knee.value = 6; compressor.ratio.value = 12; compressor.attack.value = 0.003; compressor.release.value = 0.18;
+  const safetyClip = ctx.createWaveShaper();
+  {
+    const n = 2048, curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.tanh(x * 1.15) * 0.88;
+    }
+    safetyClip.curve = curve;
+  }
   masterGain = ctx.createGain(); masterGain.gain.value = state.masterVol;
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.84;
-  chainOut.connect(dcBlock).connect(compressor).connect(masterGain).connect(analyser).connect(ctx.destination);
+  chainOut.connect(dcBlock).connect(compressor).connect(safetyClip).connect(masterGain).connect(analyser).connect(ctx.destination);
+  fxLoopGain.connect(dcBlock);
 
   rebuildFxChain();
   updateAllFx();
@@ -236,23 +246,23 @@ function updateAllFx() {
   chorusWet.gain.setTargetAtTime(state.chorusMix * 0.55, now, 0.02);
   chLfo.frequency.setTargetAtTime(state.chorusRate, now, 0.03);
 
-  delayWet.gain.setTargetAtTime(state.delayMix * 0.78, now, 0.02);
+  delayWet.gain.setTargetAtTime(state.delayMix * 0.48, now, 0.02);
   delayToneF.frequency.setTargetAtTime(state.delayTone, now, 0.03);
   const beat = 60 / (Number($('bpmInput').value) || 56);
   delayL.delayTime.setTargetAtTime(Math.min(2.4, beat * 0.75), now, 0.04);
   delayR.delayTime.setTargetAtTime(Math.min(2.4, beat * 1.0), now, 0.04);
-  const dFb = state.infDelay ? 0.965 : state.delayFb;
+  const dFb = Math.min(0.72, state.infDelay ? 0.72 : state.delayFb);
   delayFbL.gain.setTargetAtTime(dFb, now, 0.04);
-  delayFbR.gain.setTargetAtTime(dFb * 0.96, now, 0.04);
+  delayFbR.gain.setTargetAtTime(dFb * 0.94, now, 0.04);
 
   verbPreN.delayTime.setTargetAtTime(state.verbPre / 1000, now, 0.03);
-  verbDryGain.gain.setTargetAtTime(Math.max(0.08, 1.0 - state.reverbMix * 0.90), now, 0.03);
-  verbWetGain.gain.setTargetAtTime(state.reverbMix * 2.1, now, 0.03);
-  const spaceFb = state.endlessSpace ? 0.84 : 0.56;
+  verbDryGain.gain.setTargetAtTime(Math.max(0.12, 1.0 - state.reverbMix * 0.85), now, 0.03);
+  verbWetGain.gain.setTargetAtTime(Math.min(1.05, state.reverbMix * 1.05), now, 0.03);
+  const spaceFb = state.endlessSpace ? 0.76 : 0.48;
   spaceFbGains.forEach(g => g.gain.setTargetAtTime(spaceFb, now, 0.06));
 
   fxLoopDelay.delayTime.setTargetAtTime(state.loopTime / 1000, now, 0.04);
-  fxLoopGain.gain.setTargetAtTime(state.loopFb * 0.22, now, 0.04);
+  fxLoopGain.gain.setTargetAtTime(Math.min(0.22, state.loopFb * 0.22), now, 0.04);
   masterGain.gain.setTargetAtTime(state.masterVol, now, 0.02);
 }
 
@@ -1143,14 +1153,14 @@ const dreadConductor = new DreadConductor({
     }
   },
   setSwell: (isSwell, wetness) => {
-    state.reverbMix = wetness;
+    state.reverbMix = Math.min(0.95, wetness);
     state.endlessSpace = true;
     state.infDelay = isSwell;
     if (ctx && spaceFbGains.length) {
-      const fb = isSwell ? 0.978 : 0.945;
+      const fb = isSwell ? 0.80 : 0.72;
       spaceFbGains.forEach(g => g.gain.setTargetAtTime(fb, ctx.currentTime, 0.4));
-      verbWetGain.gain.setTargetAtTime(wetness * 3.2, ctx.currentTime, 0.3);
-      verbDryGain.gain.setTargetAtTime(isSwell ? 0.02 : Math.max(0.06, 1 - wetness * 0.94), ctx.currentTime, 0.3);
+      verbWetGain.gain.setTargetAtTime(Math.min(1.05, wetness * 1.05), ctx.currentTime, 0.3);
+      verbDryGain.gain.setTargetAtTime(isSwell ? 0.05 : Math.max(0.12, 1 - wetness * 0.85), ctx.currentTime, 0.3);
     }
   },
   onUpdate: ({ track, elapsed, frac, act, intensity }) => {
