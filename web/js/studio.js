@@ -24,10 +24,10 @@ const state = {
   eqLow: 2.0, eqMid: 0.0, eqHigh: -1.0,
   fxDistMode: 'tube', fxDistDrive: 0.12, fxDistMix: 0.10,
   fxMorph: 0.08, fxMorphFreq: 6200,
-  chorusMix: 0.42, chorusRate: 0.45,
-  delayMix: 0.36, delayFb: 0.58, delayTone: 2600, infDelay: false,
-  verbIR: 0, verbDur: 11.0, verbShimmer: 0.55, verbPre: 42, reverbMix: 0.86, endlessSpace: true,
-  loopFb: 0.24, loopTime: 640,
+  chorusMix: 0.68, chorusRate: 0.42,
+  delayMix: 0.52, delayFb: 0.68, delayTone: 2400, infDelay: false,
+  verbIR: 0, verbDur: 13.0, verbShimmer: 0.58, verbPre: 48, reverbMix: 0.92, endlessSpace: true,
+  loopFb: 0.40, loopTime: 680,
   hardBass: false,
 };
 
@@ -244,9 +244,9 @@ function updateAllFx() {
   delayFbR.gain.setTargetAtTime(dFb * 0.96, now, 0.04);
 
   verbPreN.delayTime.setTargetAtTime(state.verbPre / 1000, now, 0.03);
-  verbDryGain.gain.setTargetAtTime(Math.max(0.35, 1.0 - state.reverbMix * 0.45), now, 0.03);
-  verbWetGain.gain.setTargetAtTime(state.reverbMix * 1.55, now, 0.03);
-  const spaceFb = state.endlessSpace ? 0.945 : 0.48;
+  verbDryGain.gain.setTargetAtTime(Math.max(0.16, 1.0 - state.reverbMix * 0.82), now, 0.03);
+  verbWetGain.gain.setTargetAtTime(state.reverbMix * 2.45, now, 0.03);
+  const spaceFb = state.endlessSpace ? 0.955 : 0.55;
   spaceFbGains.forEach(g => g.gain.setTargetAtTime(spaceFb, now, 0.06));
 
   fxLoopDelay.delayTime.setTargetAtTime(state.loopTime / 1000, now, 0.04);

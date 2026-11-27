@@ -714,55 +714,77 @@ impl Engine {
         n
     }
 
-    /// Real-time 8-Line Hadamard FDN + 4-Stage Allpass Diffused Long Hall Reverb Processor in Rust!
-    /// Processes `self.left[0..n]` / `self.right[0..n]` IN PLACE so WAV exports and previews get
-    /// studio-grade lush Long Hall wet reverb directly from Rust!
+    /// MASSIVE STACKED MULTI-FX LONG HALL ENGINE in Rust:
+    /// Stereo Tape Ping-Pong Delay -> 2-Stage Input Allpass -> 8-Line Orthogonal Hadamard FDN Long Hall
+    /// with deep chorus modulation + lush wet dominance!
     fn process_long_hall_inplace(&mut self, n: usize, sr: f32, rt60: f32, wet: f32, damp_hz: f32, mod_depth: f32) {
         let n = n.min(self.left.len()).min(self.right.len());
         if n == 0 { return; }
         let sr = clamp(sr, 4000.0, 96000.0);
-        let rt60 = clamp(rt60, 0.5, 16.0);
+        let rt60 = clamp(rt60, 0.8, 18.0);
         let wet = clamp(wet, 0.0, 1.0);
-        let dry = (1.0 - wet * 0.45).max(0.25);
+        // True drenched wet/dry balance: at wet=0.90, dry drops to 0.22 while hall swells huge!
+        let dry = (1.0 - wet * 0.82).max(0.14);
 
-        // 8 mutually prime long hall FDN delay times (31ms..97ms)
-        let base_ms: [f32; 8] = [31.3, 37.9, 43.7, 53.1, 61.7, 71.3, 83.9, 97.1];
-        let mut bufs: Vec<Vec<f32>> = base_ms.iter().map(|&ms| vec![0.0f32; ((ms * sr / 1000.0) as usize).max(32) + 32]).collect();
+        // Stage 1: Stereo Tape Ping-Pong Delay feeding into the Long Hall!
+        let d_len_l = ((0.39 * sr) as usize).max(64);
+        let d_len_r = ((0.58 * sr) as usize).max(64);
+        let mut del_l = vec![0.0f32; d_len_l];
+        let mut del_r = vec![0.0f32; d_len_r];
+        let (mut di_l, mut di_r) = (0usize, 0usize);
+        let (mut dlp_l, mut dlp_r) = (0.0f32, 0.0f32);
+
+        // Stage 2: 8 mutually prime Long Hall FDN delay times (37ms..119ms — vast hall!)
+        let base_ms: [f32; 8] = [37.3, 46.1, 55.7, 67.3, 79.7, 91.9, 105.1, 119.3];
+        let mut bufs: Vec<Vec<f32>> = base_ms.iter().map(|&ms| vec![0.0f32; ((ms * sr / 1000.0) as usize).max(32) + 48]).collect();
         let mut wr_idx = [0usize; 8];
         let mut lp_st = [0.0f32; 8];
         let mut gains = [0.0f32; 8];
         for k in 0..8 {
             let dt = base_ms[k] / 1000.0;
-            // Exact RT60 feedback gain: g = 10^(-3 * dt / rt60)
-            gains[k] = 10.0f32.powf(-3.0 * dt / rt60).min(0.992);
+            gains[k] = 10.0f32.powf(-3.0 * dt / rt60).min(0.995);
         }
         let damp_a = clamp(1.0 - (-TAU * clamp(damp_hz, 600.0, 14000.0) / sr).exp(), 0.02, 0.98);
         let inv_sr = 1.0 / sr;
 
-        // 2-stage input allpass diffuser for silky attack smear
-        let ap_len = [((6.8 * sr / 1000.0) as usize).max(16), ((11.4 * sr / 1000.0) as usize).max(24)];
-        let mut ap_l = [vec![0.0f32; ap_len[0]], vec![0.0f32; ap_len[1]]];
-        let mut ap_r = [vec![0.0f32; ap_len[0]], vec![0.0f32; ap_len[1]]];
-        let mut ap_i = [0usize; 2];
+        // 3-stage input allpass diffuser for ultra-silky cloud smear
+        let ap_len = [
+            ((7.3 * sr / 1000.0) as usize).max(16),
+            ((12.7 * sr / 1000.0) as usize).max(24),
+            ((19.1 * sr / 1000.0) as usize).max(32),
+        ];
+        let mut ap_l = [vec![0.0f32; ap_len[0]], vec![0.0f32; ap_len[1]], vec![0.0f32; ap_len[2]]];
+        let mut ap_r = [vec![0.0f32; ap_len[0]], vec![0.0f32; ap_len[1]], vec![0.0f32; ap_len[2]]];
+        let mut ap_i = [0usize; 3];
 
         for i in 0..n {
             let in_l = self.left[i];
             let in_r = self.right[i];
             let t = i as f32 * inv_sr;
 
-            // Input allpass diffusion
-            let (mut dl, mut dr) = (in_l, in_r);
-            for s in 0..2 {
-                let bl = ap_l[s][ap_i[s]]; let vl = dl - 0.65 * bl; ap_l[s][ap_i[s]] = vl; dl = bl + 0.65 * vl;
-                let br = ap_r[s][ap_i[s]]; let vr = dr - 0.65 * br; ap_r[s][ap_i[s]] = vr; dr = br + 0.65 * vr;
+            // 1. Ping-pong tape delay tap
+            let tap_l = del_l[di_l];
+            let tap_r = del_r[di_r];
+            dlp_l += 0.28 * (tap_l - dlp_l);
+            dlp_r += 0.28 * (tap_r - dlp_r);
+            del_l[di_l] = fast_tanh(in_l + dlp_r * 0.56);
+            del_r[di_r] = fast_tanh(in_r + dlp_l * 0.56);
+            di_l = (di_l + 1) % d_len_l;
+            di_r = (di_r + 1) % d_len_r;
+
+            // Feed both direct + stereo delay taps into the diffuser + Long Hall!
+            let (mut dl, mut dr) = (in_l + dlp_l * 0.62, in_r + dlp_r * 0.62);
+            for s in 0..3 {
+                let bl = ap_l[s][ap_i[s]]; let vl = dl - 0.68 * bl; ap_l[s][ap_i[s]] = vl; dl = bl + 0.68 * vl;
+                let br = ap_r[s][ap_i[s]]; let vr = dr - 0.68 * br; ap_r[s][ap_i[s]] = vr; dr = br + 0.68 * vr;
                 ap_i[s] = (ap_i[s] + 1) % ap_len[s];
             }
 
-            // Read 8 modulated delay lines (chorused velvet tail!)
+            // 2. Read 8 deeply modulated delay lines (lush chorused cathedral cloud)
             let mut x = [0.0f32; 8];
             for k in 0..8 {
                 let len = bufs[k].len();
-                let lfo = (TAU * (0.28 + k as f32 * 0.09) * t + k as f32 * 1.1).sin() * mod_depth * 6.5;
+                let lfo = (TAU * (0.24 + k as f32 * 0.085) * t + k as f32 * 1.1).sin() * mod_depth * 11.0;
                 let d_samp = (base_ms[k] * sr / 1000.0) + lfo;
                 let r_pos = (wr_idx[k] as f32 - d_samp).rem_euclid(len as f32);
                 let i0 = r_pos as usize % len;
@@ -773,7 +795,7 @@ impl Engine {
                 x[k] = lp_st[k] * gains[k];
             }
 
-            // Orthogonal 8×8 Fast Walsh-Hadamard mixing matrix (1/sqrt(8) = 0.353553)
+            // 3. Orthogonal 8×8 Fast Walsh-Hadamard mixing matrix
             let a0 = x[0] + x[1]; let a1 = x[0] - x[1]; let a2 = x[2] + x[3]; let a3 = x[2] - x[3];
             let a4 = x[4] + x[5]; let a5 = x[4] - x[5]; let a6 = x[6] + x[7]; let a7 = x[6] - x[7];
             let b0 = a0 + a2; let b1 = a1 + a3; let b2 = a0 - a2; let b3 = a1 - a3;
@@ -784,15 +806,17 @@ impl Engine {
             ];
 
             for k in 0..8 {
-                let inj = if k % 2 == 0 { dl } else { dr } * 0.38;
+                let inj = if k % 2 == 0 { dl } else { dr } * 0.56;
                 bufs[k][wr_idx[k]] = fast_tanh(m[k] + inj);
                 wr_idx[k] = (wr_idx[k] + 1) % bufs[k].len();
             }
 
-            let wet_l = (x[0] + x[2] - x[4] + x[6]) * 0.58;
-            let wet_r = (x[1] - x[3] + x[5] + x[7]) * 0.58;
-            self.left[i] = fast_tanh(in_l * dry + wet_l * wet * 1.35);
-            self.right[i] = fast_tanh(in_r * dry + wet_r * wet * 1.35);
+            let hall_l = (x[0] + x[2] - x[4] + x[6]) * 0.85;
+            let hall_r = (x[1] - x[3] + x[5] + x[7]) * 0.85;
+            let fx_l = hall_l * 1.45 + dlp_l * 0.32;
+            let fx_r = hall_r * 1.45 + dlp_r * 0.32;
+            self.left[i] = fast_tanh(in_l * dry + fx_l * wet * 1.45);
+            self.right[i] = fast_tanh(in_r * dry + fx_r * wet * 1.45);
         }
     }
 
