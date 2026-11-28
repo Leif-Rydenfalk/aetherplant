@@ -36,6 +36,79 @@ function addMelody(events, inst, startBeat, notes, opts = {}) {
 }
 
 export const ORCHESTRA_TRACKS = {
+  shatteredCathedral: {
+    id: 'shatteredCathedral',
+    name: 'Shattered Cathedral — Real Grand Piano, Overdriven Cello & Violin (D minor)',
+    genre: 'Dark Post-Classical / Distorted Orchestra',
+    bpm: 64,
+    key: 'D minor',
+    reverbRt60: 9.8,
+    reverbWet: 0.62,
+    reverbDamp: 3600,
+    reverbMod: 0.68,
+    reverbTail: 6.5,
+    delayWet: 0.34,
+    delayFb: 0.46,
+    delayDamp: 2400,
+    busDrive: 0.36,
+    busTone: 4800,
+    exportFile: 'orchestra-00-shattered-cathedral-piano-strings.wav',
+    buildEvents() {
+      const ev = [];
+      const prog = [
+        { bass: 38, piano: [50, 57, 62, 65], cello: [50, 57], horn: 57 }, // Dm9
+        { bass: 34, piano: [46, 53, 58, 62], cello: [46, 53], horn: 58 }, // Bbmaj7
+        { bass: 31, piano: [43, 50, 55, 58], cello: [43, 50], horn: 55 }, // Gm9
+        { bass: 33, piano: [45, 52, 55, 61], cello: [45, 52], horn: 57 }, // A7
+      ];
+
+      // Section 1 (0..16): Real Salamander Grand Piano drenched in 10s cathedral reverb + tape delay + warm tube grit
+      prog.forEach((c, i) => {
+        const b = i * 4;
+        ev.push({ inst: 'piano', midi: c.bass, beat: b, dur: 4.0, vel: 0.78, gain: 0.52, drive: 0.22, pan: -0.22 });
+        c.piano.forEach((m, k) => {
+          ev.push({ inst: 'piano', midi: m, beat: b + k * 0.5, dur: 3.6, vel: 0.68 + k * 0.04, gain: 0.42, drive: 0.18, pan: -0.1 + k * 0.08 });
+        });
+        ev.push({ inst: 'cello', midi: c.cello[0], beat: b + 0.1, dur: 3.85, vel: 0.74, gain: 0.38, drive: 0.35 });
+      });
+      // Expressive piano top-line melody
+      addMelody(ev, 'piano', 0, [
+        [69, 1.5, 0.86], [70, 0.5, 0.80], [69, 1.0, 0.84], [65, 1.0, 0.78],
+        [62, 2.0, 0.82], [65, 1.0, 0.78], [69, 1.0, 0.84],
+        [70, 1.5, 0.86], [69, 0.5, 0.80], [67, 1.0, 0.78], [65, 1.0, 0.76],
+        [64, 3.0, 0.82], [61, 1.0, 0.74],
+      ], { gain: 0.54, drive: 0.22, pan: 0.14 });
+
+      // Section 2 (16..32): Heavy Overdriven Contrabass & Cello Wall + Soaring Real Studio Violin + French Horn + Timpani
+      prog.forEach((c, i) => {
+        const b = 16 + i * 4;
+        ev.push({ inst: 'contrabass', midi: c.bass, beat: b, dur: 3.95, vel: 0.94, gain: 0.54, drive: 0.62 });
+        ev.push({ inst: 'timpani', midi: c.bass, beat: b, dur: 2.2, vel: 0.86, gain: 0.42, drive: 0.40 });
+        addChord(ev, 'cello', b, 3.9, c.cello, 0.90, { gain: 0.36, drive: 0.52 });
+        ev.push({ inst: 'french_horn', midi: c.horn, beat: b + 0.25, dur: 3.5, vel: 0.82, gain: 0.36, drive: 0.32 });
+        // Piano octave thunder on beat 1 & 3
+        ev.push({ inst: 'piano', midi: c.bass, beat: b, dur: 3.8, vel: 0.88, gain: 0.46, drive: 0.35 });
+        ev.push({ inst: 'piano', midi: c.piano[2], beat: b + 2.0, dur: 2.4, vel: 0.76, gain: 0.36, drive: 0.28 });
+      });
+      addMelody(ev, 'violin', 16, [
+        [74, 1.5, 0.94], [76, 0.5, 0.88], [77, 1.5, 0.96], [76, 0.5, 0.88],
+        [74, 1.5, 0.92], [70, 0.5, 0.86], [69, 2.0, 0.90],
+        [79, 1.5, 0.95], [77, 0.5, 0.90], [76, 1.0, 0.88], [74, 1.0, 0.86],
+        [73, 2.5, 0.92], [76, 0.75, 0.88], [74, 0.75, 0.90],
+      ], { gain: 0.56, drive: 0.34 });
+
+      // Section 3 (32..42): Dying Cathedral Piano + Distorted Sub Contrabass + Solo Violin Final Note
+      ev.push({ inst: 'contrabass', midi: 38, beat: 32, dur: 6.5, vel: 0.84, gain: 0.48, drive: 0.55 });
+      ev.push({ inst: 'cello', midi: 50, beat: 32, dur: 6.5, vel: 0.78, gain: 0.40, drive: 0.38 });
+      [38, 50, 57, 62, 65, 69].forEach((m, k) => {
+        ev.push({ inst: 'piano', midi: m, beat: 32 + k * 0.25, dur: 6.5, vel: 0.76, gain: 0.42, drive: 0.24 });
+      });
+      ev.push({ inst: 'violin', midi: 74, beat: 33.0, dur: 5.5, vel: 0.82, gain: 0.48, drive: 0.26 });
+
+      return ev;
+    },
+  },
+
   northernElegy: {
     id: 'northernElegy',
     name: 'Northern Elegy for Solo Violin & Strings (D minor)',

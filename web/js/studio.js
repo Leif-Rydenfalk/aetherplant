@@ -1416,6 +1416,7 @@ function buildOrchestraUI() {
   });
 
   const auditionNotes = {
+    piano: [50, 57, 62, 65, 69],     // Dm9 Salamander Grand
     violin: [69, 72, 76],            // A4-C5-E5
     viola: [60, 64, 67],             // C4-E4-G4
     cello: [45, 52, 57],             // A2-E3-A3
@@ -1430,34 +1431,35 @@ function buildOrchestraUI() {
   Object.entries(ORCHESTRA_INSTRUMENTS).forEach(([instKey, meta]) => {
     const b = document.createElement('button');
     b.className = 'btn sm';
-    b.textContent = `🎻 ${meta.label}`;
+    b.textContent = `${instKey === 'piano' ? '🎹' : '🎻'} ${meta.label}`;
     b.addEventListener('click', async () => {
       ensureAudio();
       if (ctx && ctx.state === 'suspended') await ctx.resume();
       await wasm.ready();
-      const hybridMix = parseFloat($('orchHybrid').value) || 0.28;
-      const ensMix = parseFloat($('orchEnsemble').value) || 0.45;
-      $('orchStatus').textContent = `Auditioning ${meta.label} (Hybrid ${Math.round(hybridMix * 100)}% Rust Synth / ${Math.round((1 - hybridMix) * 100)}% Real Sample)…`;
+      const hybridMix = parseFloat($('orchHybrid').value) || 0.0;
+      const drive = parseFloat($('orchDrive').value) || 0.28;
+      $('orchStatus').textContent = `Auditioning ${meta.label} (Real Studio Sample • Drive ${Math.round(drive * 100)}% • Synth ${Math.round(hybridMix * 100)}%)…`;
       const notes = auditionNotes[instKey] || [69];
       const baseT = ctx.currentTime + 0.03;
       for (let i = 0; i < notes.length; i++) {
-        const st = await renderHybridNote(instKey, notes[i], instKey === 'pizzicato_strings' ? 0.6 : 2.1, {
-          sr: 22050, audioCtx: ctx, hybridSynthMix: hybridMix, ensembleMix: ensMix, vel: 0.86,
+        const st = await renderHybridNote(instKey, notes[i], instKey === 'pizzicato_strings' ? 0.6 : 2.3, {
+          sr: 44100, audioCtx: ctx, hybridSynthMix: hybridMix, drive, vel: 0.86,
         });
-        const buf = wasm.stereoToAudioBuffer(ctx, st, 22050);
+        const buf = wasm.stereoToAudioBuffer(ctx, st, 44100);
         if (buf) {
           const src = ctx.createBufferSource(); src.buffer = buf;
           const g = ctx.createGain(); g.gain.value = 0.72;
           src.connect(g).connect(masterIn);
-          src.start(baseT + i * (instKey === 'orchestral_harp' ? 0.14 : 0.22));
+          src.start(baseT + i * (instKey === 'orchestral_harp' || instKey === 'piano' ? 0.14 : 0.24));
         }
       }
     });
     pads.appendChild(b);
   });
 
+  $('orchDrive').addEventListener('input', e => { $('val_orchDrive').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
+  $('orchReverb').addEventListener('input', e => { $('val_orchReverb').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
   $('orchHybrid').addEventListener('input', e => { $('val_orchHybrid').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
-  $('orchEnsemble').addEventListener('input', e => { $('val_orchEnsemble').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
 
   $('orchPlayTrackBtn').addEventListener('click', async () => {
     ensureAudio();
@@ -1466,7 +1468,9 @@ function buildOrchestraUI() {
     const key = sel.value;
     const track = ORCHESTRA_TRACKS[key];
     if (!track) return;
-    const hybridMix = parseFloat($('orchHybrid').value) || 0.28;
+    const hybridMix = parseFloat($('orchHybrid').value) || 0.0;
+    const drive = parseFloat($('orchDrive').value) || 0.28;
+    const reverbWet = parseFloat($('orchReverb').value) || 0.58;
     const btn = $('orchPlayTrackBtn');
     const aEl = $('orchAudioEl');
     if (aEl && !aEl.paused && lastOrchKey === key) {
@@ -1475,10 +1479,10 @@ function buildOrchestraUI() {
       btn.classList.remove('active');
       return;
     }
-    $('orchStatus').textContent = `🎻 Rendering ${track.name} with Real Samples + Rust Bowed Strings + Concert Hall Reverb…`;
+    $('orchStatus').textContent = `🎻 Rendering ${track.name} with Real Studio Samples + Distortion + Delay + Cathedral Reverb…`;
     await new Promise(r => setTimeout(r, 25));
     const t0 = performance.now();
-    const res = await renderOrchestraTrackOffline(track, { sr: 22050, hybridSynthMix: hybridMix });
+    const res = await renderOrchestraTrackOffline(track, { sr: 32000, hybridSynthMix: hybridMix, drive, reverbWet });
     const ms = Math.round(performance.now() - t0);
     lastOrchStereo = { left: res.left, right: res.right };
     lastOrchSr = res.sampleRate;
@@ -1491,7 +1495,7 @@ function buildOrchestraUI() {
     await aEl.play().catch(() => {});
     btn.textContent = '■ Stop Orchestra Track';
     btn.classList.add('active');
-    $('orchStatus').textContent = `▶ Playing: ${track.name} (${res.durationSec.toFixed(1)}s • Rendered in ${ms}ms • ${Math.round((1 - hybridMix) * 100)}% Real Sample + ${Math.round(hybridMix * 100)}% Rust Synth)`;
+    $('orchStatus').textContent = `▶ Playing: ${track.name} (${res.durationSec.toFixed(1)}s • Rendered in ${ms}ms • Drive ${Math.round(drive * 100)}% • Verb ${Math.round(reverbWet * 100)}%)`;
   });
 
   $('orchExportTrackBtn').addEventListener('click', async () => {
@@ -1501,9 +1505,11 @@ function buildOrchestraUI() {
     if (lastOrchStereo && lastOrchKey === key) {
       downloadWav(lastOrchStereo, lastOrchSr, track.exportFile);
     } else {
-      const hybridMix = parseFloat($('orchHybrid').value) || 0.28;
+      const hybridMix = parseFloat($('orchHybrid').value) || 0.0;
+      const drive = parseFloat($('orchDrive').value) || 0.28;
+      const reverbWet = parseFloat($('orchReverb').value) || 0.58;
       $('orchStatus').textContent = `Rendering ${track.name} for WAV export…`;
-      const res = await renderOrchestraTrackOffline(track, { sr: 22050, hybridSynthMix: hybridMix });
+      const res = await renderOrchestraTrackOffline(track, { sr: 32000, hybridSynthMix: hybridMix, drive, reverbWet });
       downloadWav({ left: res.left, right: res.right }, res.sampleRate, track.exportFile);
       $('orchStatus').textContent = `Exported ${track.exportFile}`;
     }

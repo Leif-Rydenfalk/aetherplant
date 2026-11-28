@@ -205,11 +205,12 @@
           <button id="orchExportTrackBtn" class="btn">⬇ Export WAV</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px;margin-bottom:8px;align-items:center;">
-        <div class="ctrl"><div class="ctrl-top"><span>Hybrid Morph (Real Sample ↔ Rust Bowed Synth)</span><span class="ctrl-val" id="val_orchHybrid">28%</span></div><input id="orchHybrid" type="range" min="0" max="1" step="0.01" value="0.28" /></div>
-        <div class="ctrl"><div class="ctrl-top"><span>Ensemble Section Spread</span><span class="ctrl-val" id="val_orchEnsemble">45%</span></div><input id="orchEnsemble" type="range" min="0" max="1" step="0.01" value="0.45" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;gap:8px;margin-bottom:8px;align-items:center;">
+        <div class="ctrl"><div class="ctrl-top"><span>Tube / Tape Distortion</span><span class="ctrl-val" id="val_orchDrive">28%</span></div><input id="orchDrive" type="range" min="0" max="1" step="0.01" value="0.28" /></div>
+        <div class="ctrl"><div class="ctrl-top"><span>Cathedral Reverb Wet</span><span class="ctrl-val" id="val_orchReverb">58%</span></div><input id="orchReverb" type="range" min="0" max="0.92" step="0.01" value="0.58" /></div>
+        <div class="ctrl"><div class="ctrl-top"><span>Hybrid Synth Layer</span><span class="ctrl-val" id="val_orchHybrid">0%</span></div><input id="orchHybrid" type="range" min="0" max="1" step="0.01" value="0.00" /></div>
         <div style="font-size:11px;color:var(--gold);font-weight:700;padding:4px 8px;background:rgba(8,11,20,0.65);border:1px solid var(--border);border-radius:8px;" id="orchStatus">
-          Ready • Click any instrument pad below to audition real Violin/Viola/Cello/Contrabass/Horn/Harp samples evolved through Rust/WASM, or render one of 5 full orchestral tracks
+          Ready • 1:1 Real Salamander Grand Piano &amp; Studio Violin/Cello/Contrabass/Horn/Harp + Tube Distortion, Delay &amp; 10s Cathedral Reverb
         </div>
       </div>
       <div id="orchInstPads" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>

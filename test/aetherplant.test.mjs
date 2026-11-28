@@ -134,24 +134,27 @@ test('Rust/WASM sample-informed bowed strings & orchestral instruments (8 engine
     assertStereo(st, `orchestraVoice:${inst}`);
   }
 });
-test('Hybrid Real-Sample (FluidR3_GM) + Rust/WASM Orchestra Sampler loads and evolves all 9 instruments', async () => {
-  const manifest = await loadManifest();
+test('Hybrid Real-Sample (Salamander Piano + Studio Orchestra) loads and processes all 10 instruments', async () => {
+  const studioManifest = await loadManifest('studio');
+  const orchManifest = await loadManifest('orchestra');
   for (const [inst, meta] of Object.entries(ORCHESTRA_INSTRUMENTS)) {
-    assert.ok(Array.isArray(manifest[inst]) && manifest[inst].length >= 6, `manifest missing ${inst}`);
+    const m = meta.bank === 'studio' ? studioManifest : orchManifest;
+    const key = meta.key || inst;
+    assert.ok(Array.isArray(m[key]) && m[key].length >= 6, `manifest missing ${meta.bank}/${key}`);
     const midi = inst === 'contrabass' || inst === 'timpani' ? 40 : inst === 'cello' ? 50 : 69;
-    const st = await renderHybridNote(inst, midi, 0.6, { sr: 22050, hybridSynthMix: 0.30, ensembleMix: 0.45 });
-    assertStereo(st, `hybrid:${meta.label}`);
+    const st = await renderHybridNote(inst, midi, 0.6, { sr: 22050, drive: 0.28, hybridSynthMix: 0.0 });
+    assertStereo(st, `studio:${meta.label}`);
   }
 });
-test('all 5 original multi-section orchestral tracks validate & render cleanly offline', async () => {
+test('all 6 original multi-section orchestral tracks validate & render cleanly offline with distortion + delay + reverb', async () => {
   const keys = Object.keys(ORCHESTRA_TRACKS);
-  assert.equal(keys.length, 5, 'expected 5 orchestral tracks');
+  assert.equal(keys.length, 6, 'expected 6 orchestral tracks');
   for (const k of keys) {
     const tr = ORCHESTRA_TRACKS[k];
     const events = tr.buildEvents();
     assert.ok(events.length >= 40, `${k}: expected >=40 orchestral note events, got ${events.length}`);
   }
-  const rendered = await renderOrchestraTrackOffline(ORCHESTRA_TRACKS.winterValse, { sr: 11025 });
-  assertStereo(rendered, 'offline:winterValse');
-  assert.ok(rendered.durationSec > 25, `expected >25s full track, got ${rendered.durationSec}`);
+  const rendered = await renderOrchestraTrackOffline(ORCHESTRA_TRACKS.shatteredCathedral, { sr: 11025 });
+  assertStereo(rendered, 'offline:shatteredCathedral');
+  assert.ok(rendered.durationSec > 35, `expected >35s full track, got ${rendered.durationSec}`);
 });
