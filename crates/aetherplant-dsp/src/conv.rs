@@ -308,27 +308,33 @@ pub fn process_chained_convolution(
     let pan = clamp(pan, -1.0, 1.0);
     let stages = chain_stages.clamp(1, 3);
 
-    let mut cur_l = buf_l[..n].to_vec();
-    let mut cur_r = buf_r[..n].to_vec();
+    // 0. Pre-normalize input headroom to -9 dBFS (peak = 0.35) so soft saturation NEVER hard-clips!
+    let mut in_peak = 0.0f32;
+    for i in 0..n {
+        in_peak = in_peak.max(buf_l[i].abs()).max(buf_r[i].abs());
+    }
+    let pre_scale = if in_peak > 0.35 { 0.35 / in_peak } else { 1.0 };
+    let mut cur_l: Vec<f32> = buf_l[..n].iter().map(|&v| v * pre_scale).collect();
+    let mut cur_r: Vec<f32> = buf_r[..n].iter().map(|&v| v * pre_scale).collect();
 
-    // 1. Chained Hybrid Frame Convolution + Warm Eardrum/Room Saturation
-    //    (Simulates soundwaves flowing through the instrument frame & ear canal!)
+    // 1. Chained Hybrid Frame Convolution + Gentle Warm Eardrum/Room Saturation
+    //    (Simulates soundwaves flowing through the instrument frame & ear canal with full dynamics!)
     let frame_ir = build_frame_ir(sr, frame_kind);
     for st in 0..stages {
         let conv_l = convolve_fft_mono(&cur_l, &frame_ir);
         let conv_r = convolve_fft_mono(&cur_r, &frame_ir);
-        let mix = 0.42 / ((st + 1) as f32).sqrt();
+        let mix = 0.28 / ((st + 1) as f32).sqrt();
         for i in 0..cur_l.len() {
-            cur_l[i] = cur_l[i] * (1.0 - mix * 0.5) + conv_l[i] * mix;
-            cur_r[i] = cur_r[i] * (1.0 - mix * 0.5) + conv_r[i] * mix;
+            cur_l[i] = cur_l[i] * (1.0 - mix * 0.35) + conv_l[i] * mix;
+            cur_r[i] = cur_r[i] * (1.0 - mix * 0.35) + conv_r[i] * mix;
         }
-        let stage_drive = eardrum_drive * (if st == 0 { 1.0 } else { 0.45 });
-        apply_eardrum_distortion(&mut cur_l, &mut cur_r, sr, stage_drive, 0.85);
+        let stage_drive = eardrum_drive * (if st == 0 { 0.65 } else { 0.25 });
+        apply_eardrum_distortion(&mut cur_l, &mut cur_r, sr, stage_drive, 0.75);
     }
 
     // 2. Distance Air-Absorption Filter on the direct path (ISO-9613 inspired HF rolloff)
-    let dry_cut = 16000.0 * (1.0 - dist * 0.86) + 950.0;
-    let rc_d = 1.0 / (TAU * clamp(dry_cut, 650.0, sr * 0.44));
+    let dry_cut = 17000.0 * (1.0 - dist * 0.84) + 1200.0;
+    let rc_d = 1.0 / (TAU * clamp(dry_cut, 800.0, sr * 0.44));
     let alpha_d = (1.0 / sr) / (rc_d + 1.0 / sr);
     let mut dlp_l = 0.0f32;
     let mut dlp_r = 0.0f32;
@@ -342,18 +348,27 @@ pub fn process_chained_convolution(
     }
 
     // 3. True Mathematical FFT Stereo Convolution Reverb (x * IR)
-    let damp_hz = 5400.0 - dist * 2400.0 - eardrum_drive * 1100.0;
-    let (ir_l, ir_r) = build_stereo_hall_ir(sr, reverb_dur, damp_hz, 0.25, seed);
-    let wet_l = convolve_fft_mono(&cur_l, &ir_l);
-    let wet_r = convolve_fft_mono(&cur_r, &ir_r);
+    let damp_hz = 5200.0 - dist * 2200.0;
+    let (ir_l, ir_r) = build_stereo_hall_ir(sr, reverb_dur, damp_hz, 0.12, seed);
+    let mut wet_l = convolve_fft_mono(&cur_l, &ir_l);
+    let mut wet_r = convolve_fft_mono(&cur_r, &ir_r);
 
-    // 4. Distance-aware Dry/Wet blend + Equal-Power Stereo Pan + Subtle ITD (Interaural Time Delay <= 0.65ms)
+    // Match wet RMS to dry RMS so the reverb tail sits naturally behind the real instruments (never clips!)
+    let dry_rms = (dir_l.iter().chain(dir_r.iter()).map(|v| v * v).sum::<f32>() / (dir_l.len() as f32 * 2.0)).sqrt().max(1e-5);
+    let wet_rms = (wet_l[..n].iter().chain(wet_r[..n].iter()).map(|v| v * v).sum::<f32>() / (n as f32 * 2.0)).sqrt().max(1e-5);
+    let wet_match = clamp(dry_rms / wet_rms, 0.05, 1.5);
+    for i in 0..wet_l.len() {
+        wet_l[i] *= wet_match;
+        wet_r[i] *= wet_match;
+    }
+
+    // 4. Distance-aware Dry/Wet blend + Equal-Power Stereo Pan + Subtle ITD (NO harsh clipping!)
     let out_len = wet_l.len();
     if buf_l.len() < out_len { buf_l.resize(out_len, 0.0); }
     if buf_r.len() < out_len { buf_r.resize(out_len, 0.0); }
 
-    let eff_wet = clamp(reverb_wet + dist * 0.28, 0.0, 0.95);
-    let eff_dry = (1.0 - dist * 0.55) * (1.0 - eff_wet * 0.55);
+    let eff_wet = clamp(reverb_wet + dist * 0.25, 0.0, 0.90);
+    let eff_dry = (1.0 - dist * 0.45) * (1.0 - eff_wet * 0.35);
     let pan_ang = (pan + 1.0) * 0.25 * PI;
     let p_l = pan_ang.cos() * 1.414;
     let p_r = pan_ang.sin() * 1.414;
@@ -368,10 +383,8 @@ pub fn process_chained_convolution(
             let idx = if pan < 0.0 { i.saturating_sub(itd_samps) } else { i };
             dir_r[idx] * p_r
         } else { 0.0 };
-        let wl = wet_l[i];
-        let wr = wet_r[i];
-        buf_l[i] = ((dl * eff_dry + wl * eff_wet) * 0.95).tanh() * 0.94;
-        buf_r[i] = ((dr * eff_dry + wr * eff_wet) * 0.95).tanh() * 0.94;
+        buf_l[i] = dl * eff_dry + wet_l[i] * eff_wet;
+        buf_r[i] = dr * eff_dry + wet_r[i] * eff_wet;
     }
 
     out_len

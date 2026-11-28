@@ -375,7 +375,7 @@ export async function renderOrchestraTrackOffline(track, opts = {}) {
     );
   }
 
-  // Master normalization + warm analog ceiling
+  // Clean linear peak normalization to -1 dBFS (preserves full acoustic dynamic range — zero squashing!)
   let peak = 0;
   for (let i = 0; i < wet.left.length; i++) {
     const a = Math.abs(wet.left[i]);
@@ -383,10 +383,10 @@ export async function renderOrchestraTrackOffline(track, opts = {}) {
     if (a > peak) peak = a;
     if (b > peak) peak = b;
   }
-  const scale = peak > 0.001 ? (0.90 / peak) : 1.0;
+  const scale = peak > 0.001 ? (0.89 / peak) : 1.0;
   for (let i = 0; i < wet.left.length; i++) {
-    wet.left[i] = Math.tanh(wet.left[i] * scale * 1.12) * 0.92;
-    wet.right[i] = Math.tanh(wet.right[i] * scale * 1.12) * 0.92;
+    wet.left[i] *= scale;
+    wet.right[i] *= scale;
   }
 
   return { left: wet.left, right: wet.right, sampleRate: sr, durationSec: wet.left.length / sr };
