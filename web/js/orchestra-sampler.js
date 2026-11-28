@@ -140,25 +140,24 @@ function pitchShiftCubic(src, rate, outFrames, allowLoop = false) {
 /**
  * Warm analog tube/tape saturation + asymmetric grit distortion.
  */
-function applyAnalogDistortion(left, right, drive = 0.25, toneHz = 5200, sr = 44100) {
+function applyAnalogDistortion(left, right, drive = 0.20, toneHz = 6800, sr = 44100) {
   if (drive <= 0.01) return;
-  const g = 1.0 + drive * 9.5;
-  const invNorm = 1.0 / Math.tanh(g * 0.75);
-  // Gentle 1-pole cabinet/tape lowpass so distortion stays warm & cinematic, never fizzy
-  const rc = 1.0 / (2 * Math.PI * Math.max(800, Math.min(sr * 0.42, toneHz)));
+  // Soft warm tape/tube saturation — silky even harmonics, zero harsh clipping
+  const g = 1.0 + drive * 2.4;
+  const invNorm = 1.0 / Math.tanh(g * 0.90);
+  const rc = 1.0 / (2 * Math.PI * Math.max(1400, Math.min(sr * 0.44, toneHz)));
   const alpha = (1 / sr) / (rc + 1 / sr);
   let lpL = 0, lpR = 0;
-  const wet = Math.min(1.0, 0.25 + drive * 0.75);
-  const dry = 1.0 - wet * 0.65;
+  const wet = Math.min(0.60, 0.14 + drive * 0.44);
+  const dry = 1.0 - wet * 0.42;
   for (let i = 0; i < left.length; i++) {
     const dl = left[i], dr = right[i];
-    // Subtle asymmetric tube even-harmonic bias
-    const sl = (Math.tanh((dl + 0.04 * drive) * g) - Math.tanh(0.04 * drive * g)) * invNorm;
-    const srr = (Math.tanh((dr + 0.04 * drive) * g) - Math.tanh(0.04 * drive * g)) * invNorm;
+    const sl = (Math.tanh((dl + 0.018 * drive) * g) - Math.tanh(0.018 * drive * g)) * invNorm;
+    const srr = (Math.tanh((dr + 0.018 * drive) * g) - Math.tanh(0.018 * drive * g)) * invNorm;
     lpL += alpha * (sl - lpL);
     lpR += alpha * (srr - lpR);
-    left[i] = dl * dry + lpL * wet * 0.85;
-    right[i] = dr * dry + lpR * wet * 0.85;
+    left[i] = dl * dry + lpL * wet * 0.86;
+    right[i] = dr * dry + lpR * wet * 0.86;
   }
 }
 

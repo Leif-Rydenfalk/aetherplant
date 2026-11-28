@@ -145,14 +145,15 @@ pub fn convolve_fft_mono(x: &[f32], h: &[f32]) -> Vec<f32> {
 pub fn apply_eardrum_distortion(l: &mut [f32], r: &mut [f32], sr: f32, drive: f32, warmth: f32) {
     let drive = clamp(drive, 0.0, 1.0);
     if drive < 0.005 { return; }
-    let g = 1.0 + drive * 7.5;
-    let inv = 1.0 / (g * 0.85).tanh();
-    let bias = 0.065 * drive * clamp(warmth, 0.2, 1.0);
+    // Gentle soft-knee psychoacoustic eardrum & warm room saturation (never harsh/fuzzy!)
+    let g = 1.0 + drive * 2.1;
+    let inv = 1.0 / (g * 0.92).tanh();
+    let bias = 0.022 * drive * clamp(warmth, 0.2, 1.0);
     let dc_off = (bias * g).tanh() * inv;
 
-    // Warm psychoacoustic air-smoothing lowpass (rolls off harsh digital fizz above ~5-9 kHz)
-    let cut = 9200.0 - drive * 4200.0 * clamp(warmth, 0.2, 1.0);
-    let rc = 1.0 / (TAU * clamp(cut, 1600.0, sr * 0.42));
+    // Warm psychoacoustic air-smoothing lowpass
+    let cut = 11500.0 - drive * 3600.0 * clamp(warmth, 0.2, 1.0);
+    let rc = 1.0 / (TAU * clamp(cut, 2600.0, sr * 0.44));
     let alpha = (1.0 / sr) / (rc + 1.0 / sr);
     let mut lp_l = 0.0f32;
     let mut lp_r = 0.0f32;
@@ -163,8 +164,8 @@ pub fn apply_eardrum_distortion(l: &mut [f32], r: &mut [f32], sr: f32, drive: f3
     let mut prev_out_r = 0.0f32;
     let r_dc = 1.0 - (TAU * 22.0 / sr);
 
-    let wet = clamp(0.32 + drive * 0.68, 0.0, 1.0);
-    let dry = 1.0 - wet * 0.62;
+    let wet = clamp(0.16 + drive * 0.44, 0.0, 0.62);
+    let dry = 1.0 - wet * 0.45;
 
     for i in 0..l.len().min(r.len()) {
         let dl = l[i];
@@ -177,8 +178,8 @@ pub fn apply_eardrum_distortion(l: &mut [f32], r: &mut [f32], sr: f32, drive: f3
         prev_in_l = lp_l; prev_out_l = cl;
         let cr = lp_r - prev_in_r + r_dc * prev_out_r;
         prev_in_r = lp_r; prev_out_r = cr;
-        l[i] = dl * dry + cl * wet * 0.88;
-        r[i] = dr * dry + cr * wet * 0.88;
+        l[i] = dl * dry + cl * wet * 0.85;
+        r[i] = dr * dry + cr * wet * 0.85;
     }
 }
 
