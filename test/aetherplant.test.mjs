@@ -8,6 +8,9 @@ import { ACOUSTIC_ROOMS, measureRoom } from '../web/js/emberwild-acoustics.js';
 import { DREAD_TRACKS, ACTS, evaluateArc } from '../web/js/dread-conductor.js';
 import { ORCHESTRA_INSTRUMENTS, loadManifest, renderHybridNote, renderOrchestraTrackOffline } from '../web/js/orchestra-sampler.js';
 import { ORCHESTRA_TRACKS } from '../web/js/orchestra-tracks.js';
+import {
+  STUDIO_PRESETS, ALL_TRACKS, toMidi, createComposition, renderPresetNote, getTracksByBiome,
+} from '../web/js/aether-api.js';
 
 await wasm.ready();
 
@@ -157,4 +160,24 @@ test('all 6 original multi-section orchestral tracks validate & render cleanly o
   const rendered = await renderOrchestraTrackOffline(ORCHESTRA_TRACKS.shatteredCathedral, { sr: 11025 });
   assertStereo(rendered, 'offline:shatteredCathedral');
   assert.ok(rendered.durationSec > 35, `expected >35s full track, got ${rendered.durationSec}`);
+});
+test('Aetherplant Public Composer & Preset API (aether-api.js) exposes 16 studio presets, biome registry & fluent composition', async () => {
+  assert.equal(toMidi('A4'), 69);
+  assert.equal(toMidi('C#3'), 49);
+  assert.equal(Object.keys(STUDIO_PRESETS).length, 16);
+  assert.equal(Object.keys(ALL_TRACKS).length, 12);
+  assert.ok(getTracksByBiome('overworld').length >= 2);
+  assert.ok(getTracksByBiome('cave').length >= 1);
+  assert.ok(getTracksByBiome('nether').length >= 2);
+  assert.ok(getTracksByBiome('end').length >= 1);
+
+  const noteAudio = await renderPresetNote('grandPianoSpace', 'C#4', 0.8, { sr: 22050 });
+  assertStereo(noteAudio, 'api:grandPianoSpace');
+
+  const comp = createComposition({ id: 'apiTest', name: 'API Test', bpm: 48, biome: 'end', reverbRt60: 10.0, reverbTail: 1.5 });
+  comp.spaceChord('grandPianoSpace', 0, 4, ['C#2', 'G#2', 'E3', 'B3', 'D#4']);
+  comp.melody('soloViolinGrim', 0.5, [['G#4', 2], ['E4', 2]]);
+  const out = await comp.render({ sr: 11025 });
+  assertStereo(out, 'api:customComposition');
+  assert.ok(out.toWav().size > 4000, 'toWav() produces valid WAV Blob');
 });

@@ -1,0 +1,67 @@
+// Aetherplant Public Composer, Instrument & Preset API (v1.0)
+// Clean, zero-dependency programmatic API for agents, composers, and games (e.g. Emberwild).
+
+import * as wasm from './wasm.js';
+import {
+  ORCHESTRA_INSTRUMENTS,
+  loadManifest,
+  renderHybridNote,
+  renderOrchestraTrackOffline,
+} from './orchestra-sampler.js';
+import { toMidi, STUDIO_PRESETS, createComposition } from './composer.js';
+import { ORCHESTRA_TRACKS } from './orchestra-tracks.js';
+import { REALM_TRACKS } from './realm-tracks.js';
+import { PRESETS, packParams64 } from './presets.js';
+
+export const ALL_TRACKS = { ...REALM_TRACKS, ...ORCHESTRA_TRACKS };
+
+/**
+ * Render a single note from any 1:1 Studio Preset OR classic Rust/WASM synth preset.
+ */
+export async function renderPresetNote(presetName, note, durSec = 2.0, opts = {}) {
+  await wasm.ready();
+  const midi = toMidi(note);
+  if (STUDIO_PRESETS[presetName]) {
+    const p = STUDIO_PRESETS[presetName];
+    return renderHybridNote(p.inst, midi, durSec, {
+      sr: opts.sr || 44100,
+      vel: opts.vel ?? 0.84,
+      drive: opts.drive ?? p.drive,
+      hybridSynthMix: opts.hybridSynthMix ?? p.hybridSynthMix,
+      pan: opts.pan ?? p.pan,
+      ...opts,
+    });
+  }
+  if (ORCHESTRA_INSTRUMENTS[presetName]) {
+    return renderHybridNote(presetName, midi, durSec, opts);
+  }
+  if (PRESETS[presetName]) {
+    const p64 = packParams64(PRESETS[presetName]);
+    const freq = 440 * Math.pow(2, (midi - 69) / 12);
+    return wasm.renderVoice(p64, opts.sr || 44100, freq, durSec, opts.vel ?? 0.84, opts.seed ?? 42);
+  }
+  throw new Error(`Unknown preset: ${presetName}`);
+}
+
+/**
+ * List all available tracks filtered by biome ('overworld' | 'cave' | 'nether' | 'end' | 'all').
+ */
+export function getTracksByBiome(biome = 'all') {
+  const all = Object.values(ALL_TRACKS);
+  if (!biome || biome === 'all') return all;
+  return all.filter((t) => (t.biome || 'overworld') === biome);
+}
+
+export {
+  wasm,
+  toMidi,
+  STUDIO_PRESETS,
+  createComposition,
+  ORCHESTRA_INSTRUMENTS,
+  ORCHESTRA_TRACKS,
+  REALM_TRACKS,
+  PRESETS,
+  loadManifest,
+  renderHybridNote,
+  renderOrchestraTrackOffline,
+};

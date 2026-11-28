@@ -12,7 +12,7 @@ import { CATALOG_100, CATALOG_CATEGORIES } from './catalog100.js';
 import { ACOUSTIC_ROOMS, measureRoom } from './emberwild-acoustics.js';
 import { DREAD_TRACKS, ACTS, DreadConductor } from './dread-conductor.js';
 import { ORCHESTRA_INSTRUMENTS, renderHybridNote, renderOrchestraTrackOffline } from './orchestra-sampler.js';
-import { ORCHESTRA_TRACKS } from './orchestra-tracks.js';
+import { ALL_TRACKS as ORCHESTRA_TRACKS } from './aether-api.js';
 
 const $ = (id) => document.getElementById(id);
 const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
