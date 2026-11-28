@@ -6,6 +6,8 @@ import { SONGS } from '../web/js/songs.js';
 import { CATALOG_100 } from '../web/js/catalog100.js';
 import { ACOUSTIC_ROOMS, measureRoom } from '../web/js/emberwild-acoustics.js';
 import { DREAD_TRACKS, ACTS, evaluateArc } from '../web/js/dread-conductor.js';
+import { ORCHESTRA_INSTRUMENTS, loadManifest, renderHybridNote, renderOrchestraTrackOffline } from '../web/js/orchestra-sampler.js';
+import { ORCHESTRA_TRACKS } from '../web/js/orchestra-tracks.js';
 
 await wasm.ready();
 
@@ -125,4 +127,31 @@ test('Rust/WASM infinite procedural dark-dread track mixer generates unique trac
 test('Rust/WASM experimental DnB Dread engine (distorted bass, drums, sidechain) renders cleanly', () => {
   const dnb = wasm.renderDnbDread(11025, 666, 16, 0.90, 0.95);
   assertStereo(dnb, 'rustDnbDread:666');
+});
+test('Rust/WASM sample-informed bowed strings & orchestral instruments (8 engines) render cleanly', () => {
+  for (let inst = 0; inst < 8; inst++) {
+    const st = wasm.renderOrchestraVoice(22050, inst, 293.66, 0.65, 0.86, 0.80, 0.65, 4, 100 + inst);
+    assertStereo(st, `orchestraVoice:${inst}`);
+  }
+});
+test('Hybrid Real-Sample (FluidR3_GM) + Rust/WASM Orchestra Sampler loads and evolves all 9 instruments', async () => {
+  const manifest = await loadManifest();
+  for (const [inst, meta] of Object.entries(ORCHESTRA_INSTRUMENTS)) {
+    assert.ok(Array.isArray(manifest[inst]) && manifest[inst].length >= 6, `manifest missing ${inst}`);
+    const midi = inst === 'contrabass' || inst === 'timpani' ? 40 : inst === 'cello' ? 50 : 69;
+    const st = await renderHybridNote(inst, midi, 0.6, { sr: 22050, hybridSynthMix: 0.30, ensembleMix: 0.45 });
+    assertStereo(st, `hybrid:${meta.label}`);
+  }
+});
+test('all 5 original multi-section orchestral tracks validate & render cleanly offline', async () => {
+  const keys = Object.keys(ORCHESTRA_TRACKS);
+  assert.equal(keys.length, 5, 'expected 5 orchestral tracks');
+  for (const k of keys) {
+    const tr = ORCHESTRA_TRACKS[k];
+    const events = tr.buildEvents();
+    assert.ok(events.length >= 40, `${k}: expected >=40 orchestral note events, got ${events.length}`);
+  }
+  const rendered = await renderOrchestraTrackOffline(ORCHESTRA_TRACKS.winterValse, { sr: 11025 });
+  assertStereo(rendered, 'offline:winterValse');
+  assert.ok(rendered.durationSec > 25, `expected >25s full track, got ${rendered.durationSec}`);
 });

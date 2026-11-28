@@ -99,6 +99,30 @@ export function renderDnbDread(sr = 22050, seed = 42, durSec = 50, darkness = 0.
   return copyStereo(n);
 }
 
+export function renderOrchestraVoice(
+  sr = 44100, inst = 0, freq = 440, dur = 2.0, vel = 0.85, expr = 0.78, vibrato = 0.62, ensembleSize = 1, seed = 1,
+) {
+  if (!hasWasm() || !X.synth_render_orchestra_voice) return null;
+  const n = X.synth_render_orchestra_voice(sr, inst | 0, freq, dur, vel, expr, vibrato, ensembleSize | 0, seed >>> 0);
+  return copyStereo(n);
+}
+
+export function processHybridSample(
+  left, right, sr = 44100, inst = 0, freq = 440, expr = 0.78, vibrato = 0.55,
+  bodyRes = 0.62, ensembleMix = 0.45, hybridSynthMix = 0.30, seed = 1,
+) {
+  if (!hasWasm() || !X.synth_process_hybrid_sample) return { left, right };
+  const n = left.length;
+  X.synth_alloc_stereo(n);
+  const pL = X.synth_in_left(), pR = X.synth_in_right();
+  new Float32Array(mem.buffer, pL, n).set(left);
+  new Float32Array(mem.buffer, pR, n).set(right);
+  const outN = X.synth_process_hybrid_sample(
+    n, sr, inst | 0, freq, expr, vibrato, bodyRes, ensembleMix, hybridSynthMix, seed >>> 0,
+  );
+  return copyStereo(outN);
+}
+
 export function stereoToAudioBuffer(ctx, stereo, sr) {
   if (!ctx || !stereo || !stereo.left.length) return null;
   const buf = ctx.createBuffer(2, stereo.left.length, sr);

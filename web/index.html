@@ -196,6 +196,26 @@
 
   <!-- TAB 0: 120+ PROCEDURAL SOUND ATLAS & EMBERWILD 24-RAY RAYTRACED ACOUSTICS -->
   <div class="tab-panel active" data-panel="atlas">
+    <section class="mod gold" style="border-color:rgba(251,191,36,0.55);">
+      <div class="mod-head">
+        <div class="mod-title"><span class="mod-dot"></span>🎻 Hybrid Symphony Orchestra &amp; Real-Sample String Lab (Real FluidR3_GM Acoustics + Rust/WASM Bowed Strings)</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          <select id="orchTrackSelect" class="sel"></select>
+          <button id="orchPlayTrackBtn" class="btn play">🎻 Render &amp; Play Orchestra Track</button>
+          <button id="orchExportTrackBtn" class="btn">⬇ Export WAV</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px;margin-bottom:8px;align-items:center;">
+        <div class="ctrl"><div class="ctrl-top"><span>Hybrid Morph (Real Sample ↔ Rust Bowed Synth)</span><span class="ctrl-val" id="val_orchHybrid">28%</span></div><input id="orchHybrid" type="range" min="0" max="1" step="0.01" value="0.28" /></div>
+        <div class="ctrl"><div class="ctrl-top"><span>Ensemble Section Spread</span><span class="ctrl-val" id="val_orchEnsemble">45%</span></div><input id="orchEnsemble" type="range" min="0" max="1" step="0.01" value="0.45" /></div>
+        <div style="font-size:11px;color:var(--gold);font-weight:700;padding:4px 8px;background:rgba(8,11,20,0.65);border:1px solid var(--border);border-radius:8px;" id="orchStatus">
+          Ready • Click any instrument pad below to audition real Violin/Viola/Cello/Contrabass/Horn/Harp samples evolved through Rust/WASM, or render one of 5 full orchestral tracks
+        </div>
+      </div>
+      <div id="orchInstPads" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;"></div>
+      <audio id="orchAudioEl" controls style="width:100%;height:34px;border-radius:8px;filter:invert(0.92) hue-rotate(180deg);"></audio>
+    </section>
+
     <section class="mod pink" style="border-color:rgba(244,63,94,0.55);">
       <div class="mod-head">
         <div class="mod-title"><span class="mod-dot"></span>🦀 Rust/WASM Infinite Procedural Dark &amp; Dangerous Track Engine (100% Native Mixer • Millions of Unique Tracks)</div>

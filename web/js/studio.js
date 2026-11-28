@@ -11,6 +11,8 @@ import { SONGS } from './songs.js';
 import { CATALOG_100, CATALOG_CATEGORIES } from './catalog100.js';
 import { ACOUSTIC_ROOMS, measureRoom } from './emberwild-acoustics.js';
 import { DREAD_TRACKS, ACTS, DreadConductor } from './dread-conductor.js';
+import { ORCHESTRA_INSTRUMENTS, renderHybridNote, renderOrchestraTrackOffline } from './orchestra-sampler.js';
+import { ORCHESTRA_TRACKS } from './orchestra-tracks.js';
 
 const $ = (id) => document.getElementById(id);
 const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -1396,11 +1398,123 @@ function buildRustInfiniteUI() {
   });
 }
 
-buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); buildDreadUI(); buildRustInfiniteUI(); syncBirdUI(); syncSfxUI();
+// =========================================================================
+// 10. HYBRID SYMPHONY ORCHESTRA & REAL-SAMPLE STRING LAB UI
+// =========================================================================
+let lastOrchStereo = null, lastOrchSr = 22050, lastOrchKey = 'northernElegy', lastOrchBlobUrl = null;
+
+function buildOrchestraUI() {
+  const sel = $('orchTrackSelect');
+  const pads = $('orchInstPads');
+  if (!sel || !pads) return;
+
+  Object.values(ORCHESTRA_TRACKS).forEach((t) => {
+    const o = document.createElement('option');
+    o.value = t.id;
+    o.textContent = `${t.name} [${t.genre}]`;
+    sel.appendChild(o);
+  });
+
+  const auditionNotes = {
+    violin: [69, 72, 76],            // A4-C5-E5
+    viola: [60, 64, 67],             // C4-E4-G4
+    cello: [45, 52, 57],             // A2-E3-A3
+    contrabass: [38, 45],            // D2-A2
+    string_ensemble_1: [50, 57, 62, 65], // Dm chord
+    pizzicato_strings: [57, 60, 64], // Am pizz
+    french_horn: [57, 62, 64],       // A3-D4-E4
+    orchestral_harp: [62, 66, 69, 74], // Dmaj arp
+    timpani: [38, 45],               // D2-A2
+  };
+
+  Object.entries(ORCHESTRA_INSTRUMENTS).forEach(([instKey, meta]) => {
+    const b = document.createElement('button');
+    b.className = 'btn sm';
+    b.textContent = `🎻 ${meta.label}`;
+    b.addEventListener('click', async () => {
+      ensureAudio();
+      if (ctx && ctx.state === 'suspended') await ctx.resume();
+      await wasm.ready();
+      const hybridMix = parseFloat($('orchHybrid').value) || 0.28;
+      const ensMix = parseFloat($('orchEnsemble').value) || 0.45;
+      $('orchStatus').textContent = `Auditioning ${meta.label} (Hybrid ${Math.round(hybridMix * 100)}% Rust Synth / ${Math.round((1 - hybridMix) * 100)}% Real Sample)…`;
+      const notes = auditionNotes[instKey] || [69];
+      const baseT = ctx.currentTime + 0.03;
+      for (let i = 0; i < notes.length; i++) {
+        const st = await renderHybridNote(instKey, notes[i], instKey === 'pizzicato_strings' ? 0.6 : 2.1, {
+          sr: 22050, audioCtx: ctx, hybridSynthMix: hybridMix, ensembleMix: ensMix, vel: 0.86,
+        });
+        const buf = wasm.stereoToAudioBuffer(ctx, st, 22050);
+        if (buf) {
+          const src = ctx.createBufferSource(); src.buffer = buf;
+          const g = ctx.createGain(); g.gain.value = 0.72;
+          src.connect(g).connect(masterIn);
+          src.start(baseT + i * (instKey === 'orchestral_harp' ? 0.14 : 0.22));
+        }
+      }
+    });
+    pads.appendChild(b);
+  });
+
+  $('orchHybrid').addEventListener('input', e => { $('val_orchHybrid').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
+  $('orchEnsemble').addEventListener('input', e => { $('val_orchEnsemble').textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`; });
+
+  $('orchPlayTrackBtn').addEventListener('click', async () => {
+    ensureAudio();
+    if (ctx && ctx.state === 'suspended') await ctx.resume();
+    await wasm.ready();
+    const key = sel.value;
+    const track = ORCHESTRA_TRACKS[key];
+    if (!track) return;
+    const hybridMix = parseFloat($('orchHybrid').value) || 0.28;
+    const btn = $('orchPlayTrackBtn');
+    const aEl = $('orchAudioEl');
+    if (aEl && !aEl.paused && lastOrchKey === key) {
+      aEl.pause(); aEl.currentTime = 0;
+      btn.textContent = '🎻 Render & Play Orchestra Track';
+      btn.classList.remove('active');
+      return;
+    }
+    $('orchStatus').textContent = `🎻 Rendering ${track.name} with Real Samples + Rust Bowed Strings + Concert Hall Reverb…`;
+    await new Promise(r => setTimeout(r, 25));
+    const t0 = performance.now();
+    const res = await renderOrchestraTrackOffline(track, { sr: 22050, hybridSynthMix: hybridMix });
+    const ms = Math.round(performance.now() - t0);
+    lastOrchStereo = { left: res.left, right: res.right };
+    lastOrchSr = res.sampleRate;
+    lastOrchKey = key;
+    if (lastOrchBlobUrl) URL.revokeObjectURL(lastOrchBlobUrl);
+    lastOrchBlobUrl = URL.createObjectURL(wasm.encodeWav(res.left, res.right, res.sampleRate));
+    aEl.src = lastOrchBlobUrl;
+    aEl.volume = Math.max(0.2, state.masterVol);
+    aEl.onended = () => { btn.textContent = '🎻 Render & Play Orchestra Track'; btn.classList.remove('active'); };
+    await aEl.play().catch(() => {});
+    btn.textContent = '■ Stop Orchestra Track';
+    btn.classList.add('active');
+    $('orchStatus').textContent = `▶ Playing: ${track.name} (${res.durationSec.toFixed(1)}s • Rendered in ${ms}ms • ${Math.round((1 - hybridMix) * 100)}% Real Sample + ${Math.round(hybridMix * 100)}% Rust Synth)`;
+  });
+
+  $('orchExportTrackBtn').addEventListener('click', async () => {
+    const key = sel.value;
+    const track = ORCHESTRA_TRACKS[key];
+    if (!track) return;
+    if (lastOrchStereo && lastOrchKey === key) {
+      downloadWav(lastOrchStereo, lastOrchSr, track.exportFile);
+    } else {
+      const hybridMix = parseFloat($('orchHybrid').value) || 0.28;
+      $('orchStatus').textContent = `Rendering ${track.name} for WAV export…`;
+      const res = await renderOrchestraTrackOffline(track, { sr: 22050, hybridSynthMix: hybridMix });
+      downloadWav({ left: res.left, right: res.right }, res.sampleRate, track.exportFile);
+      $('orchStatus').textContent = `Exported ${track.exportFile}`;
+    }
+  });
+}
+
+buildKeyboard(); buildBirdLab(); buildDrumAndSfxLabs(); buildWorldLab(); buildAtlasAndRooms(); buildDreadUI(); buildRustInfiniteUI(); buildOrchestraUI(); syncBirdUI(); syncSfxUI();
 loadSong('elegyOfDeath'); renderFxChainBar(); renderVisualizer();
 wasm.ready().then(() => {
   const b = $('wasmBadge');
-  b.textContent = '🦀 Rust/WASM DSP • Safe Limiter v3';
+  b.textContent = '🦀 Rust/WASM DSP • Hybrid Orchestra v4';
   b.classList.remove('warn');
 }).catch(err => {
   $('wasmBadge').textContent = 'WASM Error: ' + err.message;

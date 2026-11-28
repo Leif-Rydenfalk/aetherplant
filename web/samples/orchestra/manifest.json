@@ -1,0 +1,360 @@
+{
+  "violin": [
+    {
+      "note": "G3",
+      "midi": 55,
+      "file": "violin/G3.mp3"
+    },
+    {
+      "note": "B3",
+      "midi": 59,
+      "file": "violin/B3.mp3"
+    },
+    {
+      "note": "D4",
+      "midi": 62,
+      "file": "violin/D4.mp3"
+    },
+    {
+      "note": "F4",
+      "midi": 65,
+      "file": "violin/F4.mp3"
+    },
+    {
+      "note": "A4",
+      "midi": 69,
+      "file": "violin/A4.mp3"
+    },
+    {
+      "note": "C5",
+      "midi": 72,
+      "file": "violin/C5.mp3"
+    },
+    {
+      "note": "E5",
+      "midi": 76,
+      "file": "violin/E5.mp3"
+    },
+    {
+      "note": "G5",
+      "midi": 79,
+      "file": "violin/G5.mp3"
+    },
+    {
+      "note": "B5",
+      "midi": 83,
+      "file": "violin/B5.mp3"
+    },
+    {
+      "note": "D6",
+      "midi": 86,
+      "file": "violin/D6.mp3"
+    }
+  ],
+  "viola": [
+    {
+      "note": "C3",
+      "midi": 48,
+      "file": "viola/C3.mp3"
+    },
+    {
+      "note": "E3",
+      "midi": 52,
+      "file": "viola/E3.mp3"
+    },
+    {
+      "note": "G3",
+      "midi": 55,
+      "file": "viola/G3.mp3"
+    },
+    {
+      "note": "B3",
+      "midi": 59,
+      "file": "viola/B3.mp3"
+    },
+    {
+      "note": "D4",
+      "midi": 62,
+      "file": "viola/D4.mp3"
+    },
+    {
+      "note": "F4",
+      "midi": 65,
+      "file": "viola/F4.mp3"
+    },
+    {
+      "note": "A4",
+      "midi": 69,
+      "file": "viola/A4.mp3"
+    },
+    {
+      "note": "C5",
+      "midi": 72,
+      "file": "viola/C5.mp3"
+    }
+  ],
+  "cello": [
+    {
+      "note": "C2",
+      "midi": 36,
+      "file": "cello/C2.mp3"
+    },
+    {
+      "note": "E2",
+      "midi": 40,
+      "file": "cello/E2.mp3"
+    },
+    {
+      "note": "G2",
+      "midi": 43,
+      "file": "cello/G2.mp3"
+    },
+    {
+      "note": "B2",
+      "midi": 47,
+      "file": "cello/B2.mp3"
+    },
+    {
+      "note": "D3",
+      "midi": 50,
+      "file": "cello/D3.mp3"
+    },
+    {
+      "note": "F3",
+      "midi": 53,
+      "file": "cello/F3.mp3"
+    },
+    {
+      "note": "A3",
+      "midi": 57,
+      "file": "cello/A3.mp3"
+    },
+    {
+      "note": "C4",
+      "midi": 60,
+      "file": "cello/C4.mp3"
+    },
+    {
+      "note": "E4",
+      "midi": 64,
+      "file": "cello/E4.mp3"
+    }
+  ],
+  "contrabass": [
+    {
+      "note": "E1",
+      "midi": 28,
+      "file": "contrabass/E1.mp3"
+    },
+    {
+      "note": "G1",
+      "midi": 31,
+      "file": "contrabass/G1.mp3"
+    },
+    {
+      "note": "B1",
+      "midi": 35,
+      "file": "contrabass/B1.mp3"
+    },
+    {
+      "note": "D2",
+      "midi": 38,
+      "file": "contrabass/D2.mp3"
+    },
+    {
+      "note": "F2",
+      "midi": 41,
+      "file": "contrabass/F2.mp3"
+    },
+    {
+      "note": "A2",
+      "midi": 45,
+      "file": "contrabass/A2.mp3"
+    },
+    {
+      "note": "C3",
+      "midi": 48,
+      "file": "contrabass/C3.mp3"
+    }
+  ],
+  "string_ensemble_1": [
+    {
+      "note": "C2",
+      "midi": 36,
+      "file": "string_ensemble_1/C2.mp3"
+    },
+    {
+      "note": "F2",
+      "midi": 41,
+      "file": "string_ensemble_1/F2.mp3"
+    },
+    {
+      "note": "B2",
+      "midi": 47,
+      "file": "string_ensemble_1/B2.mp3"
+    },
+    {
+      "note": "E3",
+      "midi": 52,
+      "file": "string_ensemble_1/E3.mp3"
+    },
+    {
+      "note": "A3",
+      "midi": 57,
+      "file": "string_ensemble_1/A3.mp3"
+    },
+    {
+      "note": "D4",
+      "midi": 62,
+      "file": "string_ensemble_1/D4.mp3"
+    },
+    {
+      "note": "G4",
+      "midi": 67,
+      "file": "string_ensemble_1/G4.mp3"
+    },
+    {
+      "note": "C5",
+      "midi": 72,
+      "file": "string_ensemble_1/C5.mp3"
+    },
+    {
+      "note": "F5",
+      "midi": 77,
+      "file": "string_ensemble_1/F5.mp3"
+    }
+  ],
+  "pizzicato_strings": [
+    {
+      "note": "C3",
+      "midi": 48,
+      "file": "pizzicato_strings/C3.mp3"
+    },
+    {
+      "note": "F3",
+      "midi": 53,
+      "file": "pizzicato_strings/F3.mp3"
+    },
+    {
+      "note": "A3",
+      "midi": 57,
+      "file": "pizzicato_strings/A3.mp3"
+    },
+    {
+      "note": "D4",
+      "midi": 62,
+      "file": "pizzicato_strings/D4.mp3"
+    },
+    {
+      "note": "G4",
+      "midi": 67,
+      "file": "pizzicato_strings/G4.mp3"
+    },
+    {
+      "note": "C5",
+      "midi": 72,
+      "file": "pizzicato_strings/C5.mp3"
+    }
+  ],
+  "french_horn": [
+    {
+      "note": "F2",
+      "midi": 41,
+      "file": "french_horn/F2.mp3"
+    },
+    {
+      "note": "B2",
+      "midi": 47,
+      "file": "french_horn/B2.mp3"
+    },
+    {
+      "note": "E3",
+      "midi": 52,
+      "file": "french_horn/E3.mp3"
+    },
+    {
+      "note": "A3",
+      "midi": 57,
+      "file": "french_horn/A3.mp3"
+    },
+    {
+      "note": "D4",
+      "midi": 62,
+      "file": "french_horn/D4.mp3"
+    },
+    {
+      "note": "G4",
+      "midi": 67,
+      "file": "french_horn/G4.mp3"
+    }
+  ],
+  "orchestral_harp": [
+    {
+      "note": "C3",
+      "midi": 48,
+      "file": "orchestral_harp/C3.mp3"
+    },
+    {
+      "note": "F3",
+      "midi": 53,
+      "file": "orchestral_harp/F3.mp3"
+    },
+    {
+      "note": "A3",
+      "midi": 57,
+      "file": "orchestral_harp/A3.mp3"
+    },
+    {
+      "note": "D4",
+      "midi": 62,
+      "file": "orchestral_harp/D4.mp3"
+    },
+    {
+      "note": "G4",
+      "midi": 67,
+      "file": "orchestral_harp/G4.mp3"
+    },
+    {
+      "note": "C5",
+      "midi": 72,
+      "file": "orchestral_harp/C5.mp3"
+    },
+    {
+      "note": "F5",
+      "midi": 77,
+      "file": "orchestral_harp/F5.mp3"
+    }
+  ],
+  "timpani": [
+    {
+      "note": "C2",
+      "midi": 36,
+      "file": "timpani/C2.mp3"
+    },
+    {
+      "note": "D2",
+      "midi": 38,
+      "file": "timpani/D2.mp3"
+    },
+    {
+      "note": "E2",
+      "midi": 40,
+      "file": "timpani/E2.mp3"
+    },
+    {
+      "note": "F2",
+      "midi": 41,
+      "file": "timpani/F2.mp3"
+    },
+    {
+      "note": "G2",
+      "midi": 43,
+      "file": "timpani/G2.mp3"
+    },
+    {
+      "note": "A2",
+      "midi": 45,
+      "file": "timpani/A2.mp3"
+    }
+  ]
+}

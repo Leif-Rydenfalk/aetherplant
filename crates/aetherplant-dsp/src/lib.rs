@@ -9,6 +9,7 @@
 use core::f32::consts::PI;
 
 mod foley;
+mod strings;
 
 const TAU: f32 = 2.0 * PI;
 
@@ -1765,4 +1766,22 @@ pub extern "C" fn synth_render_material(sr: f32, material: u32, action: u32, int
 #[no_mangle]
 pub extern "C" fn synth_render_weather(sr: f32, kind: u32, dur: f32, intensity: f32, brightness: f32, seed: u32) -> u32 {
     eng().render_weather(sr, kind, dur, intensity, brightness, seed) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn synth_render_orchestra_voice(
+    sr: f32, inst: u32, freq: f32, dur: f32, vel: f32, expr: f32, vibrato: f32, ensemble_size: u32, seed: u32,
+) -> u32 {
+    let e = eng();
+    strings::render_orchestra_voice(&mut e.left, &mut e.right, sr, inst, freq, dur, vel, expr, vibrato, ensemble_size, seed) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn synth_process_hybrid_sample(
+    n: u32, sr: f32, inst: u32, freq: f32, expr: f32, vibrato: f32, body_res: f32, ensemble_mix: f32, hybrid_synth_mix: f32, seed: u32,
+) -> u32 {
+    let e = eng();
+    strings::process_hybrid_sample(
+        &mut e.left, &mut e.right, n as usize, sr, inst, freq, expr, vibrato, body_res, ensemble_mix, hybrid_synth_mix, seed,
+    ) as u32
 }
