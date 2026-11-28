@@ -105,18 +105,25 @@ struct Engine {
     params: [f32; 64],
     left: Vec<f32>,
     right: Vec<f32>,
+    ir_left: Vec<f32>,
+    ir_right: Vec<f32>,
 }
 
 impl Engine {
     fn new() -> Self {
         let mut params = [0.0f32; 64];
         for i in 0..16 { params[32 + i] = 1.0 / ((i + 1) as f32); }
-        Self { params, left: Vec::new(), right: Vec::new() }
+        Self { params, left: Vec::new(), right: Vec::new(), ir_left: Vec::new(), ir_right: Vec::new() }
     }
     fn ensure_len(&mut self, n: usize) {
         if self.left.len() < n { self.left.resize(n, 0.0); }
         if self.right.len() < n { self.right.resize(n, 0.0); }
         for i in 0..n { self.left[i] = 0.0; self.right[i] = 0.0; }
+    }
+    fn ensure_ir_len(&mut self, n: usize) {
+        if self.ir_left.len() < n { self.ir_left.resize(n, 0.0); }
+        if self.ir_right.len() < n { self.ir_right.resize(n, 0.0); }
+        for i in 0..n { self.ir_left[i] = 0.0; self.ir_right[i] = 0.0; }
     }
 
     fn render_voice(&mut self, sr: f32, freq: f32, dur: f32, vel: f32, seed: u32) -> usize {
@@ -1721,6 +1728,16 @@ fn eng() -> &'static mut Engine {
 #[no_mangle] pub extern "C" fn synth_alloc_stereo(n: u32) -> u32 { eng().ensure_len(n as usize); n }
 #[no_mangle] pub extern "C" fn synth_in_left() -> *mut f32 { eng().left.as_mut_ptr() }
 #[no_mangle] pub extern "C" fn synth_in_right() -> *mut f32 { eng().right.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn synth_alloc_ir(n: u32) -> u32 { eng().ensure_ir_len(n as usize); n }
+#[no_mangle] pub extern "C" fn synth_ir_left() -> *mut f32 { eng().ir_left.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn synth_ir_right() -> *mut f32 { eng().ir_right.as_mut_ptr() }
+#[no_mangle]
+pub extern "C" fn synth_convolve_real_ir(n_sig: u32, n_ir: u32, sr: f32, wet: f32, dry: f32, damp_hz: f32) -> u32 {
+    let e = eng();
+    let ir_l = e.ir_left[..(n_ir as usize).min(e.ir_left.len())].to_vec();
+    let ir_r = e.ir_right[..(n_ir as usize).min(e.ir_right.len())].to_vec();
+    conv::convolve_with_real_ir(&mut e.left, &mut e.right, n_sig as usize, &ir_l, &ir_r, sr, wet, dry, damp_hz) as u32
+}
 #[no_mangle]
 pub extern "C" fn synth_process_long_hall(n: u32, sr: f32, rt60: f32, wet: f32, damp_hz: f32, mod_depth: f32) -> u32 {
     eng().process_long_hall_inplace(n as usize, sr, rt60, wet, damp_hz, mod_depth);

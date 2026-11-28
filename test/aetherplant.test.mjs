@@ -165,7 +165,7 @@ test('Aetherplant Public Composer & Preset API (aether-api.js) exposes 16 studio
   assert.equal(toMidi('A4'), 69);
   assert.equal(toMidi('C#3'), 49);
   assert.equal(Object.keys(STUDIO_PRESETS).length, 16);
-  assert.equal(Object.keys(ALL_TRACKS).length, 12);
+  assert.equal(Object.keys(ALL_TRACKS).length, 16);
   assert.ok(getTracksByBiome('overworld').length >= 2);
   assert.ok(getTracksByBiome('cave').length >= 1);
   assert.ok(getTracksByBiome('nether').length >= 2);

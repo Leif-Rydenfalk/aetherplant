@@ -286,6 +286,60 @@ fn build_stereo_hall_ir(sr: f32, dur_sec: f32, damp_hz: f32, shimmer: f32, seed:
     (ir_l, ir_r)
 }
 
+/// Convolve stereo signal `buf_l`/`buf_r` (length `n_sig`) with a REAL recorded stereo Impulse Response
+/// `ir_l`/`ir_r` (length `n_ir`) using exact Radix-2 FFT overlap-add convolution, with clean RMS-matched
+/// wet blend and gentle warm lowpass on the reverb tail (zero synthetic noise, zero harsh clipping).
+pub fn convolve_with_real_ir(
+    buf_l: &mut Vec<f32>,
+    buf_r: &mut Vec<f32>,
+    n_sig: usize,
+    ir_l: &[f32],
+    ir_r: &[f32],
+    sr: f32,
+    wet: f32,
+    dry: f32,
+    damp_hz: f32,
+) -> usize {
+    if n_sig == 0 || ir_l.is_empty() || buf_l.len() < n_sig || buf_r.len() < n_sig {
+        return n_sig;
+    }
+    let sig_l = buf_l[..n_sig].to_vec();
+    let sig_r = buf_r[..n_sig].to_vec();
+
+    let mut wl = convolve_fft_mono(&sig_l, ir_l);
+    let mut wr = convolve_fft_mono(&sig_r, ir_r);
+
+    // Gentle warm lowpass on the wet hall tail only (keeps piano & violin crisp and natural)
+    let rc = 1.0 / (TAU * clamp(damp_hz, 1200.0, sr * 0.44));
+    let alpha = (1.0 / sr) / (rc + 1.0 / sr);
+    let mut lp_l = 0.0f32;
+    let mut lp_r = 0.0f32;
+    for i in 0..wl.len() {
+        lp_l += alpha * (wl[i] - lp_l);
+        lp_r += alpha * (wr[i] - lp_r);
+        wl[i] = lp_l;
+        wr[i] = lp_r;
+    }
+
+    // Match wet RMS to dry RMS so reverb level is always musical and predictable
+    let dry_rms = (sig_l.iter().chain(sig_r.iter()).map(|v| v * v).sum::<f32>() / (n_sig as f32 * 2.0)).sqrt().max(1e-6);
+    let wet_rms = (wl[..n_sig].iter().chain(wr[..n_sig].iter()).map(|v| v * v).sum::<f32>() / (n_sig as f32 * 2.0)).sqrt().max(1e-6);
+    let match_g = clamp(dry_rms / wet_rms, 0.05, 4.0);
+
+    let out_len = wl.len();
+    if buf_l.len() < out_len { buf_l.resize(out_len, 0.0); }
+    if buf_r.len() < out_len { buf_r.resize(out_len, 0.0); }
+    let w = clamp(wet, 0.0, 1.0) * match_g;
+    let d = clamp(dry, 0.0, 1.2);
+    for i in 0..out_len {
+        let dl = if i < n_sig { sig_l[i] } else { 0.0 };
+        let dr = if i < n_sig { sig_r[i] } else { 0.0 };
+        buf_l[i] = dl * d + wl[i] * w;
+        buf_r[i] = dr * d + wr[i] * w;
+    }
+    out_len
+}
+
 /// Full Chained Hybrid Convolution + Warm Eardrum/Room Distortion + Distance Filter + ITD Pan!
 /// Runs in-place on `buf_l` / `buf_r` (grows buffer to hold the full convolution reverb tail).
 pub fn process_chained_convolution(

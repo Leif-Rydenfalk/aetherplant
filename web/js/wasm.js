@@ -124,6 +124,23 @@ export function processHybridSample(
 }
 
 /**
+ * Convolve stereo audio with a REAL recorded stereo Impulse Response in Rust/WASM (exact Radix-2 FFT).
+ */
+export function convolveWithRealIR(left, right, irLeft, irRight, sr = 44100, wet = 0.42, dry = 0.85, dampHz = 5200) {
+  if (!hasWasm() || !X.synth_convolve_real_ir) return { left, right };
+  const nSig = left.length;
+  const nIr = irLeft.length;
+  X.synth_alloc_stereo(nSig);
+  X.synth_alloc_ir(nIr);
+  new Float32Array(mem.buffer, X.synth_in_left(), nSig).set(left);
+  new Float32Array(mem.buffer, X.synth_in_right(), nSig).set(right);
+  new Float32Array(mem.buffer, X.synth_ir_left(), nIr).set(irLeft);
+  new Float32Array(mem.buffer, X.synth_ir_right(), nIr).set(irRight);
+  const outN = X.synth_convolve_real_ir(nSig, nIr, sr, wet, dry, dampHz);
+  return copyStereo(outN);
+}
+
+/**
  * True Rust/WASM FFT Partitioned Stereo Convolution + Chained Hybrid Frame Convolution
  * + Warm Psychoacoustic Eardrum/Room Distortion + Distance Air-Absorption + ITD Pan.
  */

@@ -345,33 +345,35 @@ export async function renderOrchestraTrackOffline(track, opts = {}) {
     applyStereoDelay(mixL, mixR, sr, beatSec * 0.75, beatSec * 1.0, track.delayFb ?? 0.38, delayWet, track.delayDamp ?? 2800);
   }
 
-  // Master bus FX 2: Warm Realistic Eardrum/Room Distortion + Chained Hybrid Frame Convolution + True FFT Stereo Convolution Reverb!
-  const busDrive = driveOverride !== undefined ? driveOverride * 0.65 : (track.busDrive ?? 0.28);
-  const useTrueConv = opts.trueConvolution !== false;
+  // Master bus FX 2: Real Recorded Acoustic Impulse Response Convolution (ZERO synthetic white-noise hiss!)
+  const realIrFile = opts.irFile || track.irFile || (
+    track.biome === 'nether' || track.biome === 'cave' ? 'berlin_tunnel_ir.wav' :
+    track.biome === 'end' ? 'cosmic-ping-long.mp3' : 'matrix-reverb3.mp3'
+  );
   let wet;
-  if (useTrueConv) {
+  if (opts.useRealIR !== false) {
+    const irStereo = await decodeSampleFile('ir', realIrFile, sr, opts.audioCtx || null);
+    // Optional gentle soft saturation ONLY if track explicitly asks for busDrive > 0 (e.g. Nether)
+    const busDrive = driveOverride !== undefined ? driveOverride * 0.45 : (track.busDrive ?? 0.0);
+    if (busDrive > 0.01) {
+      // Pre-normalize to -9 dBFS before soft saturation so it NEVER clips!
+      let pk0 = 0;
+      for (let i = 0; i < mixL.length; i++) pk0 = Math.max(pk0, Math.abs(mixL[i]), Math.abs(mixR[i]));
+      if (pk0 > 0.35) { const s0 = 0.35 / pk0; for (let i = 0; i < mixL.length; i++) { mixL[i] *= s0; mixR[i] *= s0; } }
+      applyAnalogDistortion(mixL, mixR, busDrive, track.busTone ?? 6200, sr);
+    }
+    const convWet = reverbWetOverride !== undefined ? reverbWetOverride : (track.reverbWet ?? 0.44);
+    wet = wasm.convolveWithRealIR(
+      mixL, mixR, irStereo.left, irStereo.right, sr,
+      convWet, 0.86, track.reverbDamp ?? 5000,
+    );
+  } else {
+    const busDrive = driveOverride !== undefined ? driveOverride * 0.65 : (track.busDrive ?? 0.28);
     const frameKind = track.biome === 'nether' ? 2 : track.biome === 'cave' ? 1 : 0;
     const convDur = Math.min(6.5, Math.max(2.2, (track.reverbRt60 ?? 7.0) * 0.55));
     const convWet = reverbWetOverride !== undefined ? reverbWetOverride : (track.reverbWet ?? 0.56);
     wet = wasm.applyChainedConvolution(
-      mixL, mixR, sr,
-      frameKind,
-      busDrive,
-      2, // 2 chained frame-convolution + eardrum-saturation stages before main FFT hall convolution
-      convDur,
-      convWet,
-      track.distance ?? 0.16,
-      track.pan ?? 0.0,
-      42,
-    );
-  } else {
-    if (busDrive > 0.01) applyAnalogDistortion(mixL, mixR, busDrive, track.busTone ?? 5800, sr);
-    wet = wasm.applyLongHallReverb(
-      mixL, mixR, sr,
-      track.reverbRt60 ?? 7.8,
-      reverbWetOverride !== undefined ? reverbWetOverride : (track.reverbWet ?? 0.56),
-      track.reverbDamp ?? 4200,
-      track.reverbMod ?? 0.62,
+      mixL, mixR, sr, frameKind, busDrive, 2, convDur, convWet, track.distance ?? 0.16, track.pan ?? 0.0, 42,
     );
   }
 
