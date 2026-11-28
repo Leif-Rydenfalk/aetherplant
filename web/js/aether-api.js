@@ -52,6 +52,16 @@ export function getTracksByBiome(biome = 'all') {
   return all.filter((t) => (t.biome || 'overworld') === biome);
 }
 
+export const VOCAL_ANIMAL_KINDS = [
+  'Angelic Choir Aah', 'Dark Choir Ooh', 'Nordic Throat Chant', 'Ghost Whisper',
+  'Wolf Howl', 'Raven / Crow Caw', 'Owl Hoot', 'Bear / Beast Growl',
+  'Deep Leviathan / Whale Call', 'Dragon / Warden Roar',
+];
+
+export const applyChainedConvolution = wasm.applyChainedConvolution;
+export const applyAutoTune = wasm.applyAutoTune;
+export const renderVocalAnimal = wasm.renderVocalAnimal;
+
 export {
   wasm,
   toMidi,

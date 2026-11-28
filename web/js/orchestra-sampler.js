@@ -346,20 +346,35 @@ export async function renderOrchestraTrackOffline(track, opts = {}) {
     applyStereoDelay(mixL, mixR, sr, beatSec * 0.75, beatSec * 1.0, track.delayFb ?? 0.38, delayWet, track.delayDamp ?? 2800);
   }
 
-  // Master bus FX 2: Analog Bus Saturation / Grit Distortion
-  const busDrive = driveOverride !== undefined ? driveOverride * 0.65 : (track.busDrive ?? 0.22);
-  if (busDrive > 0.01) {
-    applyAnalogDistortion(mixL, mixR, busDrive, track.busTone ?? 5800, sr);
+  // Master bus FX 2: Warm Realistic Eardrum/Room Distortion + Chained Hybrid Frame Convolution + True FFT Stereo Convolution Reverb!
+  const busDrive = driveOverride !== undefined ? driveOverride * 0.65 : (track.busDrive ?? 0.28);
+  const useTrueConv = opts.trueConvolution !== false;
+  let wet;
+  if (useTrueConv) {
+    const frameKind = track.biome === 'nether' ? 2 : track.biome === 'cave' ? 1 : 0;
+    const convDur = Math.min(6.5, Math.max(2.2, (track.reverbRt60 ?? 7.0) * 0.55));
+    const convWet = reverbWetOverride !== undefined ? reverbWetOverride : (track.reverbWet ?? 0.56);
+    wet = wasm.applyChainedConvolution(
+      mixL, mixR, sr,
+      frameKind,
+      busDrive,
+      2, // 2 chained frame-convolution + eardrum-saturation stages before main FFT hall convolution
+      convDur,
+      convWet,
+      track.distance ?? 0.16,
+      track.pan ?? 0.0,
+      42,
+    );
+  } else {
+    if (busDrive > 0.01) applyAnalogDistortion(mixL, mixR, busDrive, track.busTone ?? 5800, sr);
+    wet = wasm.applyLongHallReverb(
+      mixL, mixR, sr,
+      track.reverbRt60 ?? 7.8,
+      reverbWetOverride !== undefined ? reverbWetOverride : (track.reverbWet ?? 0.56),
+      track.reverbDamp ?? 4200,
+      track.reverbMod ?? 0.62,
+    );
   }
-
-  // Master bus FX 3: Rust/WASM 8-line Hadamard FDN Grand Cathedral / Concert Hall Reverb
-  const wet = wasm.applyLongHallReverb(
-    mixL, mixR, sr,
-    track.reverbRt60 ?? 7.8,
-    reverbWetOverride !== undefined ? reverbWetOverride : (track.reverbWet ?? 0.56),
-    track.reverbDamp ?? 4200,
-    track.reverbMod ?? 0.62,
-  );
 
   // Master normalization + warm analog ceiling
   let peak = 0;

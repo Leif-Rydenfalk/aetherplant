@@ -181,3 +181,19 @@ test('Aetherplant Public Composer & Preset API (aether-api.js) exposes 16 studio
   assertStereo(out, 'api:customComposition');
   assert.ok(out.toWav().size > 4000, 'toWav() produces valid WAV Blob');
 });
+test('Rust/WASM True FFT Chained Hybrid Convolution + Warm Eardrum Distortion + Distance + Pan works cleanly', async () => {
+  const raw = await renderPresetNote('grandPianoRaw', 'D4', 0.9, { sr: 22050 });
+  const conv = wasm.applyChainedConvolution(raw.left, raw.right, 22050, 0, 0.42, 2, 2.5, 0.58, 0.25, -0.2, 42);
+  assertStereo(conv, 'fftChainedConvolution');
+  assert.ok(conv.left.length > raw.left.length + 22050, 'true FFT convolution must produce a real reverb tail');
+});
+test('Rust/WASM Built-In Auto-Tune & 10-Engine Vocal/Animal Synthesizer render cleanly', () => {
+  for (let kind = 0; kind < 10; kind++) {
+    const f = kind >= 7 ? 95 : 260;
+    const st = wasm.renderVocalAnimal(22050, kind, f, 0.6, 0.35, 0.75, 2, 1, 50 + kind);
+    assertStereo(st, `vocalAnimal:${kind}`);
+  }
+  const choir = wasm.renderVocalAnimal(22050, 0, 452, 0.6, 0.15, 0.0, 9, 1, 99);
+  const tuned = wasm.applyAutoTune(choir.left, choir.right, 22050, 9, 1, 0.92, 1.0);
+  assertStereo(tuned, 'autoTune:choir');
+});

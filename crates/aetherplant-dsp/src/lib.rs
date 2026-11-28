@@ -10,6 +10,8 @@ use core::f32::consts::PI;
 
 mod foley;
 mod strings;
+mod conv;
+mod vocal;
 
 const TAU: f32 = 2.0 * PI;
 
@@ -1783,5 +1785,35 @@ pub extern "C" fn synth_process_hybrid_sample(
     let e = eng();
     strings::process_hybrid_sample(
         &mut e.left, &mut e.right, n as usize, sr, inst, freq, expr, vibrato, body_res, ensemble_mix, hybrid_synth_mix, seed,
+    ) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn synth_process_chained_convolution(
+    n: u32, sr: f32, frame_kind: u32, eardrum_drive: f32, chain_stages: u32,
+    reverb_dur: f32, reverb_wet: f32, distance: f32, pan: f32, seed: u32,
+) -> u32 {
+    let e = eng();
+    conv::process_chained_convolution(
+        &mut e.left, &mut e.right, n as usize, sr, frame_kind, eardrum_drive, chain_stages,
+        reverb_dur, reverb_wet, distance, pan, seed,
+    ) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn synth_apply_autotune(
+    n: u32, sr: f32, root_pc: u32, scale_kind: u32, retune_speed: f32, mix: f32,
+) -> u32 {
+    let e = eng();
+    vocal::apply_autotune(&mut e.left, &mut e.right, n as usize, sr, root_pc, scale_kind, retune_speed, mix) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn synth_render_vocal_animal(
+    sr: f32, kind: u32, base_freq: f32, dur: f32, grit: f32, autotune_amt: f32, root_pc: u32, scale_kind: u32, seed: u32,
+) -> u32 {
+    let e = eng();
+    vocal::render_vocal_animal(
+        &mut e.left, &mut e.right, sr, kind, base_freq, dur, grit, autotune_amt, root_pc, scale_kind, seed,
     ) as u32
 }

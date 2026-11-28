@@ -123,6 +123,51 @@ export function processHybridSample(
   return copyStereo(outN);
 }
 
+/**
+ * True Rust/WASM FFT Partitioned Stereo Convolution + Chained Hybrid Frame Convolution
+ * + Warm Psychoacoustic Eardrum/Room Distortion + Distance Air-Absorption + ITD Pan.
+ */
+export function applyChainedConvolution(
+  left, right, sr = 44100, frameKind = 0, eardrumDrive = 0.35, chainStages = 2,
+  reverbDur = 4.5, reverbWet = 0.52, distance = 0.18, pan = 0.0, seed = 42,
+) {
+  if (!hasWasm() || !X.synth_process_chained_convolution) return { left, right };
+  const n = left.length;
+  X.synth_alloc_stereo(n);
+  const pL = X.synth_in_left(), pR = X.synth_in_right();
+  new Float32Array(mem.buffer, pL, n).set(left);
+  new Float32Array(mem.buffer, pR, n).set(right);
+  const outN = X.synth_process_chained_convolution(
+    n, sr, frameKind | 0, eardrumDrive, chainStages | 0, reverbDur, reverbWet, distance, pan, seed >>> 0,
+  );
+  return copyStereo(outN);
+}
+
+/**
+ * Built-in Pitch-Tracking Auto-Tune (scales: 0=Chromatic, 1=Minor/Moll, 2=Phrygian, 3=Major, 4=HarmonicMinor, 5=Pentatonic).
+ */
+export function applyAutoTune(left, right, sr = 44100, rootPc = 2, scaleKind = 1, retuneSpeed = 0.85, mix = 1.0) {
+  if (!hasWasm() || !X.synth_apply_autotune) return { left, right };
+  const n = left.length;
+  X.synth_alloc_stereo(n);
+  const pL = X.synth_in_left(), pR = X.synth_in_right();
+  new Float32Array(mem.buffer, pL, n).set(left);
+  new Float32Array(mem.buffer, pR, n).set(right);
+  const outN = X.synth_apply_autotune(n, sr, rootPc | 0, scaleKind | 0, retuneSpeed, mix);
+  return copyStereo(outN);
+}
+
+/**
+ * Render Human Voices & Bio-Acoustic Animal Sounds (0..9) with optional Auto-Tune snap.
+ */
+export function renderVocalAnimal(
+  sr = 44100, kind = 0, baseFreq = 260, dur = 2.0, grit = 0.25, autotuneAmt = 0.5, rootPc = 2, scaleKind = 1, seed = 42,
+) {
+  if (!hasWasm() || !X.synth_render_vocal_animal) return null;
+  const n = X.synth_render_vocal_animal(sr, kind | 0, baseFreq, dur, grit, autotuneAmt, rootPc | 0, scaleKind | 0, seed >>> 0);
+  return copyStereo(n);
+}
+
 export function stereoToAudioBuffer(ctx, stereo, sr) {
   if (!ctx || !stereo || !stereo.left.length) return null;
   const buf = ctx.createBuffer(2, stereo.left.length, sr);
