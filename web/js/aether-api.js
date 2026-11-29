@@ -12,9 +12,10 @@ import { toMidi, STUDIO_PRESETS, createComposition } from './composer.js';
 import { ORCHESTRA_TRACKS } from './orchestra-tracks.js';
 import { REALM_TRACKS } from './realm-tracks.js';
 import { FULL_SONGS } from './full-songs.js';
+import { JAZZ_MOLL_TRACKS } from './jazz-moll-tracks.js';
 import { PRESETS, packParams64 } from './presets.js';
 
-export const ALL_TRACKS = { ...FULL_SONGS, ...REALM_TRACKS, ...ORCHESTRA_TRACKS };
+export const ALL_TRACKS = { ...JAZZ_MOLL_TRACKS, ...FULL_SONGS, ...REALM_TRACKS, ...ORCHESTRA_TRACKS };
 
 /**
  * Render a single note from any 1:1 Studio Preset OR classic Rust/WASM synth preset.
