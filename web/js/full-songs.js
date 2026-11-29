@@ -1,72 +1,68 @@
-// 4 Full-Length (2.5 – 3.0 Minute) Evolving Multi-Movement Songs
-// 100% Real Studio Salamander Grand Piano + Real Studio Violin, Cello, Contrabass, French Horn & Harp
-// Convolved with REAL Recorded Acoustic Hall / Tunnel / Space Impulse Responses (zero synthetic noise hiss!).
+// 4 Full-Length (2.5 – 3.5 Minute) Evolving Multi-Movement Songs
+// Dual-Bus Real-IR Architecture:
+//   - Foreground Piano Bus: intimate, crisp real Salamander Grand Piano (natural block chords & splits)
+//   - Background Orchestra/Atmosphere Bus: HUGE drenched Real Cathedral/Tunnel + Cosmic Space Reverb + Stereo Delay
+// Zero repetitive arpeggios — massive evolving moll/space block chords!
 
 import { createComposition } from './composer.js';
 
+function addNaturalPiano(c, p, b, style, vel = 0.72, gain = 0.46) {
+  if (style === 'block') {
+    c.chord('grandPianoRaw', b, 4.4, p.ch, { strum: 0.012, vel, gain });
+  } else if (style === 'huge') {
+    // Massive 2-octave simultaneous space chord
+    c.chord('grandPianoRaw', b, 5.2, [p.bass, ...p.ch], { strum: 0.015, vel, gain });
+  } else if (style === 'split') {
+    c.chord('grandPianoRaw', b, 4.3, p.lh, { strum: 0.010, vel: vel * 0.94, gain: gain * 0.95, pan: -0.18 });
+    c.chord('grandPianoRaw', b + 0.75, 3.6, p.rh, { strum: 0.014, vel: vel * 0.90, gain: gain * 0.92, pan: 0.14 });
+  } else if (style === 'double') {
+    c.chord('grandPianoRaw', b, 3.8, p.ch, { strum: 0.012, vel, gain });
+    c.chord('grandPianoRaw', b + 2.5, 2.2, p.rh, { strum: 0.016, vel: vel * 0.62, gain: gain * 0.74, pan: 0.16 });
+  } else {
+    c.spaceChord('grandPianoRaw', b, 4.4, p.ch, { strum: 0.14, vel: vel * 0.96, gain });
+  }
+}
+
 function buildDreamingInMoll() {
-  // Song 1 — Overworld Night / Dreaming in Moll (C# minor, 46 BPM, ~3:00)
-  // Natural human piano phrasing (block chords played together, two-hand splits, occasional gentle rolls)
-  // + HUGE drenched space reverb on the background strings/horns/harp!
+  // Song 1 — Overworld Night / Dreaming in Moll (C# minor, 46 BPM, 152 beats ≈ 3:20!)
+  // Evolves across 5 distinct movements: Intimate Dry Piano -> Drenched Strings -> Emaj9 Lift -> High Octave Climax -> Void Coda
   const c = createComposition({
     id: 'dreamingInMoll',
-    name: 'Dreaming in Moll — Full 3-Min Piece (Overworld • C# minor)',
+    name: 'Dreaming in Moll — Full 3:20 Evolving Piece (Overworld • C# minor)',
     genre: 'Full-Length Ambient Piano & Orchestra',
     biome: 'overworld',
     bpm: 46,
     key: 'C# minor',
     irFile: 'matrix-reverb3.mp3',
-    bgIrFile: 'cosmic-ping-long.mp3',
-    reverbWet: 0.40,
-    bgReverbWet: 0.85,
-    reverbDamp: 5200,
-    reverbTail: 6.5,
-    delayWet: 0.16,
-    delayFb: 0.34,
-    delayDamp: 2800,
-    busDrive: 0.03,
+    reverbWet: 0.44,
+    bgReverbWet: 0.90,
+    reverbDamp: 4800,
+    reverbTail: 7.5,
+    delayWet: 0.24,
+    delayFb: 0.40,
     exportFile: 'song-01-overworld-dreaming-in-moll.wav',
   });
 
   const progA = [
-    { bass: 'C#2', lh: ['C#2', 'G#2'], rh: ['D#4', 'E4', 'B4'],  ch: ['C#3', 'G#3', 'D#4', 'E4', 'B4'],  cello: ['C#3', 'G#3'], horn: 'G#3' }, // C#m9
-    { bass: 'A1',  lh: ['A1',  'E2'],  rh: ['B3',  'C#4','G#4'], ch: ['A2',  'E3',  'B3',  'C#4','G#4'], cello: ['A2',  'E3'],  horn: 'E3'  }, // Amaj9
-    { bass: 'F#1', lh: ['F#1', 'C#2'], rh: ['G#3', 'A3', 'E4'],  ch: ['F#2', 'C#3', 'G#3', 'A3', 'E4'],  cello: ['F#2', 'C#3'], horn: 'A3'  }, // F#m9
-    { bass: 'G#1', lh: ['G#1', 'D#2'], rh: ['A3',  'B3', 'F#4'], ch: ['G#2', 'D#3', 'A3',  'B3', 'F#4'], cello: ['G#2', 'D#3'], horn: 'D#3' }, // G#m7(b9)
+    { bass: 'C#2', lh: ['C#2', 'G#2'], rh: ['D#4', 'E4', 'B4'],  ch: ['C#3', 'G#3', 'D#4', 'E4', 'B4'],  cello: ['C#3', 'G#3'], horn: 'G#3' },
+    { bass: 'A1',  lh: ['A1',  'E2'],  rh: ['B3',  'C#4','G#4'], ch: ['A2',  'E3',  'B3',  'C#4','G#4'], cello: ['A2',  'E3'],  horn: 'E3'  },
+    { bass: 'F#1', lh: ['F#1', 'C#2'], rh: ['G#3', 'A3', 'E4'],  ch: ['F#2', 'C#3', 'G#3', 'A3', 'E4'],  cello: ['F#2', 'C#3'], horn: 'A3'  },
+    { bass: 'G#1', lh: ['G#1', 'D#2'], rh: ['A3',  'B3', 'F#4'], ch: ['G#2', 'D#3', 'A3',  'B3', 'F#4'], cello: ['G#2', 'D#3'], horn: 'D#3' },
   ];
   const progB = [
-    { bass: 'E2',  lh: ['E2',  'B2'],  rh: ['F#4', 'G#4','B4'],  ch: ['E3',  'B3',  'F#4', 'G#4','B4'],  cello: ['E3',  'B3'],  horn: 'B3'  }, // Emaj9
-    { bass: 'B1',  lh: ['B1',  'F#2'], rh: ['C#4', 'D#4','A4'],  ch: ['B2',  'F#3', 'C#4', 'D#4','A4'],  cello: ['B2',  'F#3'], horn: 'F#3' }, // Badd9
-    { bass: 'A1',  lh: ['A1',  'E2'],  rh: ['B3',  'C#4','E4'],  ch: ['A2',  'E3',  'B3',  'C#4','E4'],  cello: ['A2',  'E3'],  horn: 'E3'  }, // Amaj9
-    { bass: 'G#1', lh: ['G#1', 'D#2'], rh: ['G#3', 'B3', 'D#4'], ch: ['G#2', 'D#3', 'G#3', 'B3', 'D#4'], cello: ['G#2', 'D#3'], horn: 'D#3' }, // G#m
+    { bass: 'E2',  lh: ['E2',  'B2'],  rh: ['F#4', 'G#4','B4'],  ch: ['E3',  'B3',  'F#4', 'G#4','B4'],  cello: ['E3',  'B3'],  horn: 'B3'  },
+    { bass: 'B1',  lh: ['B1',  'F#2'], rh: ['C#4', 'D#4','A4'],  ch: ['B2',  'F#3', 'C#4', 'D#4','A4'],  cello: ['B2',  'F#3'], horn: 'F#3' },
+    { bass: 'A1',  lh: ['A1',  'E2'],  rh: ['B3',  'C#4','E4'],  ch: ['A2',  'E3',  'B3',  'C#4','E4'],  cello: ['A2',  'E3'],  horn: 'E3'  },
+    { bass: 'G#1', lh: ['G#1', 'D#2'], rh: ['G#3', 'B3', 'D#4'], ch: ['G#2', 'D#3', 'G#3', 'B3', 'D#4'], cello: ['G#2', 'D#3'], horn: 'D#3' },
   ];
 
-  // Natural human piano chord helper: alternates between simultaneous block chords, two-hand splits, and occasional gentle rolls
-  function naturalPianoBar(p, b, style, vel = 0.72, gain = 0.46) {
-    if (style === 'block') {
-      // All notes struck together naturally (tiny 10ms human hand spread)
-      c.chord('grandPianoRaw', b, 4.3, p.ch, { strum: 0.012, vel, gain });
-    } else if (style === 'split') {
-      // Left hand bass+fifth together on beat 1, right hand chord together on beat 1.75
-      c.chord('grandPianoRaw', b, 4.2, p.lh, { strum: 0.01, vel: vel * 0.94, gain: gain * 0.95, pan: -0.18 });
-      c.chord('grandPianoRaw', b + 0.75, 3.5, p.rh, { strum: 0.014, vel: vel * 0.90, gain: gain * 0.92, pan: 0.14 });
-    } else if (style === 'double') {
-      // Full block chord on beat 1, soft re-voiced right-hand echo on beat 3
-      c.chord('grandPianoRaw', b, 3.8, p.ch, { strum: 0.012, vel, gain });
-      c.chord('grandPianoRaw', b + 2.5, 2.0, p.rh, { strum: 0.015, vel: vel * 0.62, gain: gain * 0.72, pan: 0.16 });
-    } else {
-      // Occasional gentle emotional roll
-      c.spaceChord('grandPianoRaw', b, 4.3, p.ch, { strum: 0.14, vel: vel * 0.96, gain });
-    }
-  }
-
-  // Movement I (beats 0..32): Intimate human piano — mostly simultaneous block chords & two-hand splits
-  const styles1 = ['block', 'split', 'block', 'roll', 'double', 'block', 'split', 'block'];
+  // Movement I (0..32): Intimate dry-leaning piano — natural block chords & two-hand splits
+  const st1 = ['block', 'split', 'block', 'roll', 'double', 'block', 'split', 'block'];
   for (let rep = 0; rep < 2; rep++) {
     progA.forEach((p, i) => {
       const b = rep * 16 + i * 4;
-      naturalPianoBar(p, b, styles1[rep * 4 + i], rep ? 0.74 : 0.66, 0.48);
-      if (rep === 1) c.drone('contrabassSub', b + 0.25, 3.9, p.bass, { vel: 0.56, gain: 0.34, drive: 0.0 });
+      addNaturalPiano(c, p, b, st1[rep * 4 + i], rep ? 0.74 : 0.66, 0.48);
+      if (rep === 1) c.drone('contrabassSub', b + 0.2, 4.0, p.bass, { vel: 0.58, gain: 0.36, drive: 0.0 });
     });
   }
   c.melody('grandPianoRaw', 1.25, [
@@ -76,16 +72,15 @@ function buildDreamingInMoll() {
     ['F#5', 1.5, 0.74], ['E5', 1.0, 0.70], ['D#5', 1.5, 0.72], ['C#5', 3.0, 0.74], [null, 1.0],
   ], { gain: 0.48, pan: 0.12 });
 
-  // Movement II (beats 32..64): Background Cello, Violin & sparse Harp enter swimming in HUGE space reverb
-  const styles2 = ['block', 'block', 'split', 'roll', 'block', 'double', 'block', 'split'];
+  // Movement II (32..64): Drenched background Cello, Contrabass & weeping Solo Violin bloom out of the fog
+  const st2 = ['block', 'block', 'split', 'roll', 'block', 'double', 'block', 'split'];
   for (let rep = 0; rep < 2; rep++) {
     progA.forEach((p, i) => {
       const b = 32 + rep * 16 + i * 4;
-      naturalPianoBar(p, b, styles2[rep * 4 + i], 0.72, 0.44);
-      c.drone('contrabassSub', b, 4.1, p.bass, { vel: 0.72, gain: 0.40, drive: 0.02 });
-      c.chord('soloCello', b + 0.1, 4.0, p.cello, { vel: 0.78, gain: 0.42, drive: 0.02 });
-      // Sparse breathing harp notes (NOT mechanical arpeggios!)
-      if (i % 2 === 0) c.note('concertHarpSpace', b + 2.0, 3.6, p.rh[2], { vel: 0.58, gain: 0.30, drive: 0.0 });
+      addNaturalPiano(c, p, b, st2[rep * 4 + i], 0.72, 0.44);
+      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.74, gain: 0.42, drive: 0.0 });
+      c.chord('soloCello', b + 0.1, 4.1, p.cello, { vel: 0.78, gain: 0.44, drive: 0.0 });
+      if (i % 2 === 0) c.note('concertHarpSpace', b + 2.0, 4.0, p.rh[2], { vel: 0.58, gain: 0.34, drive: 0.0 });
     });
   }
   c.melody('soloViolin', 32.5, [
@@ -93,16 +88,16 @@ function buildDreamingInMoll() {
     ['A4', 2.0, 0.74], ['B4', 1.5, 0.78], ['C#5', 2.5, 0.82], ['G#4', 2.0, 0.72],
     ['G#5', 2.0, 0.86], ['A5', 1.0, 0.84], ['G#5', 1.0, 0.80], ['E5', 2.5, 0.84], ['C#5', 1.5, 0.78],
     ['F#5', 2.0, 0.86], ['E5', 1.0, 0.82], ['D#5', 1.0, 0.78], ['C#5', 3.0, 0.82],
-  ], { gain: 0.52, drive: 0.02 });
+  ], { gain: 0.54, drive: 0.0 });
 
-  // Movement III (beats 64..96): Bittersweet Major-Lift Development (progB) with drenched French Horn & Strings
+  // Movement III (64..96): Dream opens wide — Emaj9/Badd9 bittersweet lift with huge French Horn & high piano sparkles
   for (let rep = 0; rep < 2; rep++) {
     progB.forEach((p, i) => {
       const b = 64 + rep * 16 + i * 4;
-      naturalPianoBar(p, b, i === 3 ? 'roll' : (i % 2 === 0 ? 'block' : 'split'), 0.78, 0.44);
-      c.drone('contrabassSub', b, 4.1, p.bass, { vel: 0.80, gain: 0.44, drive: 0.04 });
-      c.chord('soloCello', b, 4.0, p.cello, { vel: 0.84, gain: 0.42, drive: 0.04 });
-      c.note('frenchHornEpic', b + 0.25, 3.7, p.horn, { vel: 0.80, gain: 0.42, drive: 0.02 });
+      addNaturalPiano(c, p, b, i === 3 ? 'roll' : 'huge', 0.78, 0.44);
+      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.82, gain: 0.46, drive: 0.0 });
+      c.chord('soloCello', b, 4.1, p.cello, { vel: 0.84, gain: 0.44, drive: 0.0 });
+      c.note('frenchHornEpic', b + 0.25, 3.8, p.horn, { vel: 0.82, gain: 0.44, drive: 0.0 });
     });
   }
   c.melody('soloViolin', 64.0, [
@@ -110,69 +105,81 @@ function buildDreamingInMoll() {
     ['G#5', 2.0, 0.88], ['A5', 1.0, 0.86], ['G#5', 1.0, 0.82], ['F#5', 3.0, 0.84], [null, 1.0],
     ['B5', 2.0, 0.92], ['C#6', 1.0, 0.90], ['B5', 1.0, 0.86], ['G#5', 2.0, 0.88], ['E5', 2.0, 0.84],
     ['F#5', 2.0, 0.88], ['G#5', 1.0, 0.86], ['F#5', 1.0, 0.82], ['D#5', 3.0, 0.84],
-  ], { gain: 0.54, drive: 0.03 });
+  ], { gain: 0.56, drive: 0.0 });
 
-  // Movement IV (beats 96..112): Emotional Climax Return to C#m9 — full simultaneous piano chords + huge drenched orchestra
-  progA.forEach((p, i) => {
-    const b = 96 + i * 4;
-    naturalPianoBar(p, b, i === 0 || i === 2 ? 'block' : 'double', 0.86, 0.48);
-    c.drone('contrabassSub', b, 4.1, p.bass, { vel: 0.88, gain: 0.48, drive: 0.06 });
-    c.chord('soloCello', b, 4.0, p.cello, { vel: 0.88, gain: 0.44, drive: 0.05 });
-    c.note('frenchHornEpic', b + 0.15, 3.8, p.horn, { vel: 0.86, gain: 0.44, drive: 0.04 });
-  });
+  // Movement IV (96..128): Massive Evolving Apex — Full 2-octave simultaneous chords, Timpani, Horns, High Violin & Starlight Piano
+  for (let rep = 0; rep < 2; rep++) {
+    progA.forEach((p, i) => {
+      const b = 96 + rep * 16 + i * 4;
+      addNaturalPiano(c, p, b, 'huge', 0.88, 0.48);
+      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.90, gain: 0.50, drive: 0.0 });
+      c.chord('soloCello', b, 4.1, p.cello, { vel: 0.88, gain: 0.46, drive: 0.0 });
+      c.note('frenchHornEpic', b + 0.15, 3.8, p.horn, { vel: 0.88, gain: 0.46, drive: 0.0 });
+      if (rep === 1) c.note('timpaniThunder', b, 3.0, p.bass, { vel: 0.72, gain: 0.34, drive: 0.0 });
+      // High crystalline starlight piano octave shimmer on beat 2.5
+      c.note('grandPianoRaw', b + 2.5, 3.0, p.rh[2], { vel: 0.60, gain: 0.36, pan: 0.28 });
+    });
+  }
   c.melody('soloViolin', 96.0, [
-    ['G#5', 2.0, 0.92], ['A5', 1.0, 0.90], ['G#5', 1.0, 0.86],
-    ['E5', 2.5, 0.90], ['C#5', 1.5, 0.84],
-    ['F#5', 2.0, 0.92], ['E5', 1.0, 0.88], ['D#5', 1.0, 0.84],
-    ['C#5', 3.0, 0.88], ['B4', 1.0, 0.80],
-  ], { gain: 0.56, drive: 0.04 });
+    ['G#5', 2.0, 0.92], ['A5', 1.0, 0.90], ['G#5', 1.0, 0.86], ['E5', 2.5, 0.90], ['C#5', 1.5, 0.84],
+    ['F#5', 2.0, 0.92], ['E5', 1.0, 0.88], ['D#5', 1.0, 0.84], ['C#5', 3.0, 0.88], ['B4', 1.0, 0.80],
+    ['C#6', 2.5, 0.94], ['B5', 1.5, 0.90], ['G#5', 2.5, 0.90], ['E5', 1.5, 0.84],
+    ['F#5', 2.0, 0.90], ['G#5', 1.0, 0.88], ['F#5', 1.0, 0.84], ['E5', 3.0, 0.86],
+  ], { gain: 0.58, drive: 0.0 });
 
-  // Movement V (beats 112..136): Quiet Space Piano Coda (simultaneous chords!) & Endless Reverb Tail
-  c.chord('grandPianoRaw', 112, 5.5, ['A2', 'E3', 'B3', 'C#4', 'G#4'], { strum: 0.015, vel: 0.66, gain: 0.44 });
-  c.drone('contrabassSub', 112, 5.5, 'A1', { vel: 0.58, gain: 0.36, drive: 0.0 });
-  c.chord('grandPianoRaw', 118, 5.5, ['F#2', 'C#3', 'G#3', 'A3', 'E4'], { strum: 0.018, vel: 0.62, gain: 0.42 });
-  c.note('soloViolin', 119, 4.8, 'E5', { vel: 0.68, gain: 0.42, drive: 0.0 });
-  c.chord('grandPianoRaw', 124, 8.0, ['C#2', 'G#2', 'C#3', 'E3', 'B3', 'D#4', 'G#4'], { strum: 0.025, vel: 0.66, gain: 0.48 });
-  c.drone('contrabassSub', 124, 8.0, 'C#2', { vel: 0.58, gain: 0.38, drive: 0.0 });
-  c.note('soloViolin', 126, 6.2, 'G#5', { vel: 0.60, gain: 0.38, drive: 0.0 });
+  // Movement V (128..152): Dissolving into endless quiet reverb
+  c.chord('grandPianoRaw', 128, 6.0, ['A2', 'E3', 'B3', 'C#4', 'G#4'], { strum: 0.015, vel: 0.64, gain: 0.42 });
+  c.drone('contrabassSub', 128, 6.0, 'A1', { vel: 0.56, gain: 0.36, drive: 0.0 });
+  c.chord('grandPianoRaw', 134, 6.0, ['F#2', 'C#3', 'G#3', 'A3', 'E4'], { strum: 0.018, vel: 0.60, gain: 0.40 });
+  c.note('soloViolin', 135, 5.0, 'E5', { vel: 0.64, gain: 0.42, drive: 0.0 });
+  c.chord('grandPianoRaw', 140, 9.0, ['C#2', 'G#2', 'C#3', 'E3', 'B3', 'D#4', 'G#4'], { strum: 0.025, vel: 0.66, gain: 0.46 });
+  c.drone('contrabassSub', 140, 9.0, 'C#2', { vel: 0.58, gain: 0.38, drive: 0.0 });
+  c.note('soloViolin', 142, 7.0, 'G#5', { vel: 0.58, gain: 0.38, drive: 0.0 });
 
   return c.toTrack();
 }
 
 function buildAutumnCathedral() {
-  // Song 2 — Overworld Dusk / Autumn Cathedral (D minor, 54 BPM, 136 beats ≈ 2:35!)
+  // Song 2 — Autumn Cathedral (D minor, 52 BPM, 152 beats ≈ 3:00!)
+  // Keeps the beloved Autumn Cathedral chords & melodies, starts with intimate dry-ish piano,
+  // then swells into MASSIVE drenched cathedral reverb + stereo delay + 5 evolving movements!
   const c = createComposition({
     id: 'autumnCathedral',
-    name: 'Autumn Cathedral — Full 2.5-Min Symphony (Overworld • D minor)',
-    genre: 'Full-Length Symphonic Orchestra',
+    name: 'Autumn Cathedral — Full 3-Min Lush Cathedral Symphony (Overworld • D minor)',
+    genre: 'Full-Length Symphonic Cathedral Orchestra',
     biome: 'overworld',
-    bpm: 54,
+    bpm: 52,
     key: 'D minor',
     irFile: 'matrix-reverb3.mp3',
-    reverbWet: 0.46,
-    reverbDamp: 5000,
-    reverbTail: 5.5,
-    delayWet: 0.14,
-    delayFb: 0.30,
-    delayDamp: 2800,
-    busDrive: 0.05,
+    reverbWet: 0.50,
+    bgReverbWet: 0.90,
+    reverbDamp: 4600,
+    reverbTail: 7.5,
+    delayWet: 0.26,
+    delayFb: 0.42,
     exportFile: 'song-02-overworld-autumn-cathedral.wav',
   });
 
   const prog = [
-    { bass: 'D2',  ch: ['D3', 'A3', 'E4', 'F4', 'A4'], cello: ['D3', 'A3'], horn: 'A3' }, // Dm9
-    { bass: 'Bb1', ch: ['Bb2','F3', 'C4', 'D4', 'A4'], cello: ['Bb2','F3'], horn: 'F3' }, // Bbmaj9
-    { bass: 'G1',  ch: ['G2', 'D3', 'A3', 'Bb3','F4'], cello: ['G2', 'D3'], horn: 'D3' }, // Gm9
-    { bass: 'A1',  ch: ['A2', 'E3', 'G3', 'C#4','E4'], cello: ['A2', 'E3'], horn: 'E3' }, // A7
+    { bass: 'D2',  lh: ['D2', 'A2'],  rh: ['E4', 'F4', 'A4'],  ch: ['D3', 'A3', 'E4', 'F4', 'A4'], cello: ['D3', 'A3'], horn: 'A3' },
+    { bass: 'Bb1', lh: ['Bb1','F2'],  rh: ['C4', 'D4', 'A4'],  ch: ['Bb2','F3', 'C4', 'D4', 'A4'], cello: ['Bb2','F3'], horn: 'F3' },
+    { bass: 'G1',  lh: ['G1', 'D2'],  rh: ['A3', 'Bb3','F4'],  ch: ['G2', 'D3', 'A3', 'Bb3','F4'], cello: ['G2', 'D3'], horn: 'D3' },
+    { bass: 'A1',  lh: ['A1', 'E2'],  rh: ['G3', 'C#4','E4'],  ch: ['A2', 'E3', 'G3', 'C#4','E4'], cello: ['A2', 'E3'], horn: 'E3' },
+  ];
+  const bridge = [
+    { bass: 'F1',  lh: ['F1', 'C2'],  rh: ['G3', 'A3', 'E4'],  ch: ['F2', 'C3', 'G3', 'A3', 'E4'], cello: ['F2', 'C3'], horn: 'C3' }, // Fmaj9
+    { bass: 'C2',  lh: ['C2', 'G2'],  rh: ['D4', 'E4', 'B4'],  ch: ['C3', 'G3', 'D4', 'E4', 'B4'], cello: ['C3', 'G3'], horn: 'G3' }, // Cmaj9
+    { bass: 'Bb1', lh: ['Bb1','F2'],  rh: ['C4', 'D4', 'A4'],  ch: ['Bb2','F3', 'C4', 'D4', 'A4'], cello: ['Bb2','F3'], horn: 'F3' }, // Bbmaj9
+    { bass: 'A1',  lh: ['A1', 'E2'],  rh: ['G3', 'C#4','E4'],  ch: ['A2', 'E3', 'G3', 'C#4','E4'], cello: ['A2', 'E3'], horn: 'E3' }, // A7
   ];
 
-  // Part 1 (0..32): Warm Grand Piano + Harp + Cello introduction
+  // Movement I (0..32): Intimate foreground Salamander Piano + warm distant Cello
+  const st1 = ['block', 'split', 'block', 'roll', 'double', 'block', 'split', 'block'];
   for (let rep = 0; rep < 2; rep++) {
     prog.forEach((p, i) => {
       const b = rep * 16 + i * 4;
-      c.spaceChord('grandPianoRaw', b, 4.1, p.ch, { strum: 0.16, vel: 0.72, gain: 0.46 });
-      c.note('soloCello', b + 0.1, 3.9, p.cello[0], { vel: 0.74, gain: 0.38, drive: 0.03 });
-      c.arpeggio('concertHarpSpace', b + 0.5, [p.ch[1], p.ch[2], p.ch[3], p.ch[4]], 0.75, 2.8, { vel: 0.58, gain: 0.26, drive: 0.0 });
+      addNaturalPiano(c, p, b, st1[rep * 4 + i], 0.72, 0.48);
+      if (rep === 1) c.note('soloCello', b + 0.1, 4.0, p.cello[0], { vel: 0.76, gain: 0.42, drive: 0.0 });
     });
   }
   c.melody('grandPianoRaw', 0.5, [
@@ -186,16 +193,16 @@ function buildAutumnCathedral() {
     ['F3', 2.0, 0.80], ['D3', 2.0, 0.78],
     ['G3', 2.0, 0.84], ['A3', 1.0, 0.82], ['Bb3', 1.0, 0.80],
     ['A3', 3.0, 0.82], ['E3', 1.0, 0.74],
-  ], { gain: 0.48, drive: 0.04 });
+  ], { gain: 0.50, drive: 0.0 });
 
-  // Part 2 (32..64): Solo Violin soaring melody over full strings & contrabass
+  // Movement II (32..64): Soaring Solo Violin over drenched Strings, Contrabass & French Horn
   for (let rep = 0; rep < 2; rep++) {
     prog.forEach((p, i) => {
       const b = 32 + rep * 16 + i * 4;
-      c.drone('contrabassSub', b, 4.0, p.bass, { vel: 0.80, gain: 0.42, drive: 0.04 });
-      c.spaceChord('grandPianoRaw', b, 4.0, p.ch, { strum: 0.12, vel: 0.78, gain: 0.42 });
-      c.chord('soloCello', b, 3.9, p.cello, { vel: 0.80, gain: 0.36, drive: 0.04 });
-      if (rep === 1) c.note('frenchHornEpic', b + 0.2, 3.6, p.horn, { vel: 0.78, gain: 0.36, drive: 0.04 });
+      addNaturalPiano(c, p, b, i % 2 === 0 ? 'block' : 'split', 0.76, 0.44);
+      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.82, gain: 0.44, drive: 0.0 });
+      c.chord('soloCello', b, 4.1, p.cello, { vel: 0.82, gain: 0.42, drive: 0.0 });
+      if (rep === 1) c.note('frenchHornEpic', b + 0.2, 3.7, p.horn, { vel: 0.82, gain: 0.42, drive: 0.0 });
     });
   }
   const vTheme = [
@@ -204,198 +211,190 @@ function buildAutumnCathedral() {
     ['G5', 1.5, 0.90], ['F5', 0.5, 0.86], ['E5', 1.0, 0.84], ['D5', 1.0, 0.82],
     ['C#5', 2.5, 0.88], ['E5', 0.75, 0.84], ['D5', 0.75, 0.86],
   ];
-  c.melody('soloViolin', 32.0, vTheme, { gain: 0.50, drive: 0.04 });
-  c.melody('soloViolin', 48.0, vTheme, { gain: 0.52, drive: 0.05 });
+  c.melody('soloViolin', 32.0, vTheme, { gain: 0.54, drive: 0.0 });
+  c.melody('soloViolin', 48.0, vTheme, { gain: 0.56, drive: 0.0 });
 
-  // Part 3 (64..96): Symphonic Climax with Timpani, French Horns, Harp & Octave Piano
+  // Movement III (64..96): Golden Autumn Bridge (Fmaj9 -> Cmaj9 -> Bbmaj9 -> A7) — huge cathedral swell!
   for (let rep = 0; rep < 2; rep++) {
-    prog.forEach((p, i) => {
+    bridge.forEach((p, i) => {
       const b = 64 + rep * 16 + i * 4;
-      c.drone('contrabassSub', b, 4.0, p.bass, { vel: 0.90, gain: 0.46, drive: 0.08 });
-      c.note('timpaniThunder', b, 2.2, p.bass === 'Bb1' ? 'A2' : p.bass, { vel: 0.82, gain: 0.36, drive: 0.06 });
-      c.chord('soloCello', b, 4.0, p.cello, { vel: 0.86, gain: 0.38, drive: 0.06 });
-      c.note('frenchHornEpic', b + 0.15, 3.7, p.horn, { vel: 0.86, gain: 0.40, drive: 0.05 });
-      c.spaceChord('grandPianoRaw', b, 4.0, p.ch, { strum: 0.08, vel: 0.86, gain: 0.46 });
-      c.arpeggio('concertHarpSpace', b + 0.25, [p.ch[1], p.ch[2], p.ch[3], p.ch[4]], 0.5, 2.6, { vel: 0.68, gain: 0.28, drive: 0.0 });
+      addNaturalPiano(c, p, b, 'huge', 0.82, 0.46);
+      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.86, gain: 0.46, drive: 0.0 });
+      c.chord('soloCello', b, 4.1, p.cello, { vel: 0.86, gain: 0.44, drive: 0.0 });
+      c.note('frenchHornEpic', b + 0.15, 3.8, p.horn, { vel: 0.86, gain: 0.44, drive: 0.0 });
+      if (i % 2 === 0) c.note('concertHarpSpace', b + 2.0, 3.8, p.rh[2], { vel: 0.64, gain: 0.34, drive: 0.0 });
     });
   }
   c.melody('soloViolin', 64.0, [
-    ['A5', 2.0, 0.94], ['Bb5', 1.0, 0.92], ['A5', 1.0, 0.88],
-    ['F5', 2.0, 0.90], ['D5', 2.0, 0.86],
-    ['G5', 2.0, 0.92], ['F5', 1.0, 0.88], ['E5', 1.0, 0.86],
-    ['E5', 3.0, 0.90], ['A4', 1.0, 0.82],
-  ], { gain: 0.54, drive: 0.06 });
-  c.melody('soloViolin', 80.0, vTheme, { gain: 0.54, drive: 0.06 });
+    ['A5', 2.0, 0.90], ['G5', 1.0, 0.86], ['F5', 1.0, 0.84], ['E5', 2.5, 0.88], ['G5', 1.5, 0.86],
+    ['F5', 2.0, 0.90], ['D5', 2.0, 0.84], ['E5', 3.0, 0.88], ['A4', 1.0, 0.80],
+    ['C6', 2.0, 0.94], ['B5', 1.0, 0.90], ['A5', 1.0, 0.88], ['G5', 2.0, 0.90], ['E5', 2.0, 0.86],
+    ['F5', 2.0, 0.92], ['G5', 1.0, 0.90], ['F5', 1.0, 0.86], ['E5', 3.0, 0.90],
+  ], { gain: 0.56, drive: 0.0 });
 
-  // Part 4 (96..124): Quiet Reflective Piano & Violin Finale
-  c.spaceChord('grandPianoRaw', 96, 5.5, ['Bb2', 'F3', 'C4', 'D4', 'A4'], { strum: 0.24, vel: 0.68, gain: 0.44 });
-  c.spaceChord('grandPianoRaw', 102, 5.5, ['A2', 'E3', 'G3', 'C#4', 'E4'], { strum: 0.24, vel: 0.64, gain: 0.42 });
-  c.spaceChord('grandPianoRaw', 108, 8.0, ['D2', 'A2', 'D3', 'F3', 'A3', 'D4', 'F4'], { strum: 0.30, vel: 0.70, gain: 0.48 });
-  c.drone('contrabassSub', 108, 8.0, 'D2', { vel: 0.62, gain: 0.36, drive: 0.0 });
-  c.note('soloViolin', 109, 6.5, 'D5', { vel: 0.66, gain: 0.38, drive: 0.0 });
+  // Movement IV (96..128): Full Symphonic Cathedral Climax with Timpani & Huge Simultaneous Chords
+  for (let rep = 0; rep < 2; rep++) {
+    prog.forEach((p, i) => {
+      const b = 96 + rep * 16 + i * 4;
+      addNaturalPiano(c, p, b, 'huge', 0.88, 0.48);
+      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.92, gain: 0.50, drive: 0.0 });
+      c.note('timpaniThunder', b, 2.6, p.bass === 'Bb1' ? 'A2' : p.bass, { vel: 0.84, gain: 0.40, drive: 0.0 });
+      c.chord('soloCello', b, 4.1, p.cello, { vel: 0.88, gain: 0.46, drive: 0.0 });
+      c.note('frenchHornEpic', b + 0.15, 3.8, p.horn, { vel: 0.88, gain: 0.46, drive: 0.0 });
+    });
+  }
+  c.melody('soloViolin', 96.0, [
+    ['A5', 2.0, 0.94], ['Bb5', 1.0, 0.92], ['A5', 1.0, 0.88], ['F5', 2.0, 0.90], ['D5', 2.0, 0.86],
+    ['G5', 2.0, 0.92], ['F5', 1.0, 0.88], ['E5', 1.0, 0.86], ['E5', 3.0, 0.90], ['A4', 1.0, 0.82],
+  ], { gain: 0.58, drive: 0.0 });
+  c.melody('soloViolin', 112.0, vTheme, { gain: 0.58, drive: 0.0 });
+
+  // Movement V (128..152): Quiet Reflective Cathedral Finale
+  c.chord('grandPianoRaw', 128, 6.0, ['Bb2', 'F3', 'C4', 'D4', 'A4'], { strum: 0.015, vel: 0.66, gain: 0.44 });
+  c.chord('grandPianoRaw', 134, 6.0, ['A2', 'E3', 'G3', 'C#4', 'E4'], { strum: 0.015, vel: 0.62, gain: 0.42 });
+  c.chord('grandPianoRaw', 140, 9.0, ['D2', 'A2', 'D3', 'F3', 'A3', 'D4', 'F4'], { strum: 0.025, vel: 0.70, gain: 0.48 });
+  c.drone('contrabassSub', 140, 9.0, 'D2', { vel: 0.62, gain: 0.40, drive: 0.0 });
+  c.note('soloViolin', 141, 7.5, 'D5', { vel: 0.66, gain: 0.42, drive: 0.0 });
 
   return c.toTrack();
 }
 
-function buildObsidianDirgeNether() {
-  // Song 3 — The Nether (B Phrygian, 48 BPM, 112 beats ≈ 2:25!) — Cavernous real Berlin Tunnel IR + controlled warm grit
+function buildNetherVastFurnace() {
+  // Song 3 — The Nether: VAST FURNACE (C# Phrygian / Moll, 40 BPM, 108 beats ≈ 2:45!)
+  // ZERO arpeggios! HUGE, SLOW, MASSIVE simultaneous moll/Phrygian block chords struck every 6 beats,
+  // drenched in cavernous real Berlin Tunnel + Cosmic Space reverb — vast, dark, ancient, oppressive!
   const c = createComposition({
     id: 'obsidianDirgeNether',
-    name: 'Obsidian Dirge — Full 2.5-Min Nether Score (The Nether • B Phrygian)',
-    genre: 'Nether Cavernous Orchestra',
+    name: 'Vast Furnace — The Nether (Huge Slow Block Chords & Cavern Reverb • C# Phrygian)',
+    genre: 'Nether Monumental Dark Ambient',
     biome: 'nether',
-    bpm: 48,
-    key: 'B Phrygian',
+    bpm: 40,
+    key: 'C# Phrygian / Moll',
     irFile: 'berlin_tunnel_ir.wav',
-    reverbWet: 0.52,
-    reverbDamp: 3400,
-    reverbTail: 6.0,
-    delayWet: 0.22,
-    delayFb: 0.38,
-    delayDamp: 2000,
-    busDrive: 0.22, // tasteful warm grit for Nether — zero harsh fuzz!
+    reverbWet: 0.72,
+    bgReverbWet: 0.94,
+    reverbDamp: 3000,
+    reverbTail: 9.0,
+    delayWet: 0.34,
+    delayFb: 0.50,
     exportFile: 'song-03-nether-obsidian-dirge.wav',
   });
 
-  const prog = [
-    { bass: 'B1',  timp: 'B1',  ch: ['B2', 'F#3', 'C4', 'D4'],  horn: 'B2'  }, // Bm(b9)
-    { bass: 'C2',  timp: 'C2',  ch: ['C3', 'G3',  'B3', 'E4'],  horn: 'C3'  }, // Cmaj7 (Phrygian bII)
-    { bass: 'G1',  timp: 'G2',  ch: ['G2', 'D3',  'A3', 'B3'],  horn: 'D3'  }, // Gmaj9
-    { bass: 'F#1', timp: 'F#2', ch: ['F#2','C#3', 'G3', 'A#3'], horn: 'F#3' }, // F#7b9
+  // Massive 6-note monumental dark moll & Phrygian bII block chords (ZERO arpeggios!)
+  const chords = [
+    { bass: 'C#1', timp: 'C#2', piano: ['C#2','G#2','C#3','E3','G#3','D4'], cello: ['C#2','G#2','E3'], horn: ['C#3','G#3'] }, // C#m(b9)
+    { bass: 'D1',  timp: 'D2',  piano: ['D2', 'A2', 'D3', 'F#3','A3','C#4'],cello: ['D2', 'A2', 'F#3'],horn: ['D3', 'A3']  }, // Dmaj7 (Phrygian doom)
+    { bass: 'A1',  timp: 'A2',  piano: ['A1', 'E2', 'A2', 'C#3','E3','B3'], cello: ['A1', 'E2', 'C#3'],horn: ['A2', 'E3']  }, // Amaj9
+    { bass: 'G#1', timp: 'G#2', piano: ['G#1','D#2','G#2','B2', 'D#3','A3'],cello: ['G#1','D#2','B2'], horn: ['G#2','D#3'] }, // G#m(b9)
   ];
 
-  // Act I (0..32): Deep Nether caverns — contrabass, brooding piano & distant timpani
-  for (let rep = 0; rep < 2; rep++) {
-    prog.forEach((p, i) => {
-      const b = rep * 16 + i * 4;
-      c.drone('contrabassSub', b, 4.0, p.bass, { vel: 0.86, gain: 0.48, drive: 0.28 });
-      c.note('timpaniThunder', b, 2.6, p.timp, { vel: 0.80, gain: 0.40, drive: 0.18 });
-      c.spaceChord('grandPianoSpace', b + 0.4, 3.6, p.ch, { strum: 0.18, vel: 0.70, gain: 0.42, drive: 0.16 });
-      if (rep === 1) c.note('frenchHornEpic', b + 0.5, 3.3, p.horn, { vel: 0.78, gain: 0.38, drive: 0.20 });
-    });
-  }
-  c.melody('soloCello', 16.5, [
-    ['F#3', 2.0, 0.84], ['G3', 1.0, 0.86], ['F#3', 1.0, 0.80],
-    ['E3', 2.5, 0.82], ['C3', 1.5, 0.78],
-    ['B2', 2.0, 0.84], ['D3', 2.0, 0.82],
-    ['C#3', 3.0, 0.84], ['B2', 1.0, 0.76],
-  ], { gain: 0.50, drive: 0.22 });
-
-  // Act II (32..64): Grim Fortress Hymn — Solo Violin enters over brooding cello & horn
-  for (let rep = 0; rep < 2; rep++) {
-    prog.forEach((p, i) => {
-      const b = 32 + rep * 16 + i * 4;
-      c.drone('contrabassSub', b, 4.0, p.bass, { vel: 0.90, gain: 0.50, drive: 0.32 });
-      c.chord('soloCello', b, 3.95, [p.ch[0], p.ch[1]], { vel: 0.84, gain: 0.38, drive: 0.26 });
-      c.note('frenchHornEpic', b + 0.2, 3.6, p.horn, { vel: 0.84, gain: 0.40, drive: 0.24 });
-      c.note('timpaniThunder', b, 2.2, p.timp, { vel: 0.88, gain: 0.44, drive: 0.20 });
-      c.spaceChord('grandPianoSpace', b, 3.8, p.ch, { strum: 0.12, vel: 0.76, gain: 0.40, drive: 0.20 });
-    });
-  }
-  const nTheme = [
-    ['F#5', 2.0, 0.88], ['G5', 1.0, 0.90], ['F#5', 1.0, 0.84],
-    ['E5', 2.0, 0.86], ['C5', 2.0, 0.84],
-    ['B4', 1.5, 0.86], ['C5', 0.5, 0.84], ['D5', 1.0, 0.88], ['E5', 1.0, 0.86],
-    ['F#5', 3.0, 0.90], ['C5', 1.0, 0.80],
-  ];
-  c.melody('soloViolin', 32.5, nTheme, { gain: 0.50, drive: 0.18 });
-  c.melody('soloViolin', 48.5, nTheme, { gain: 0.52, drive: 0.22 });
-
-  // Act III (64..96): Volcanic Climax + Slow Ash Outro
-  prog.forEach((p, i) => {
-    const b = 64 + i * 4;
-    c.drone('contrabassSub', b, 4.0, p.bass, { vel: 0.94, gain: 0.52, drive: 0.36 });
-    c.chord('soloCello', b, 4.0, [p.ch[0], p.ch[1]], { vel: 0.88, gain: 0.40, drive: 0.28 });
-    c.note('frenchHornEpic', b + 0.15, 3.7, p.horn, { vel: 0.88, gain: 0.42, drive: 0.26 });
-    c.note('timpaniThunder', b, 2.2, p.timp, { vel: 0.92, gain: 0.46, drive: 0.22 });
-    c.note('timpaniThunder', b + 2.5, 1.5, p.timp, { vel: 0.78, gain: 0.36, drive: 0.18 });
-    c.spaceChord('grandPianoSpace', b, 4.0, p.ch, { strum: 0.10, vel: 0.82, gain: 0.42, drive: 0.22 });
+  // Act I (0..24): Colossal slow piano + sub contrabass block chords every 6 beats in an infinite cavern
+  chords.forEach((ch, i) => {
+    const b = i * 6;
+    c.chord('grandPianoRaw', b, 6.2, ch.piano, { strum: 0.015, vel: 0.78, gain: 0.50 });
+    c.drone('contrabassSub', b + 0.05, 6.0, ch.bass, { vel: 0.88, gain: 0.54, drive: 0.14 });
   });
-  c.melody('soloViolin', 64.0, nTheme, { gain: 0.54, drive: 0.24 });
 
-  // Final B minor volcanic collapse
-  c.drone('contrabassSub', 80, 9.0, 'B1', { vel: 0.86, gain: 0.48, drive: 0.28 });
-  c.note('timpaniThunder', 80, 4.5, 'B1', { vel: 0.92, gain: 0.46, drive: 0.20 });
-  c.spaceChord('grandPianoSpace', 80.5, 8.5, ['B1', 'F#2', 'B2', 'C3', 'D3', 'F#3'], { strum: 0.30, vel: 0.72, gain: 0.46, drive: 0.16 });
-  c.note('frenchHornEpic', 81.5, 7.0, 'B2', { vel: 0.74, gain: 0.36, drive: 0.18 });
+  // Act II (24..48): Deep Cello wall + low distant French Horn chords join the giant hits
+  chords.forEach((ch, i) => {
+    const b = 24 + i * 6;
+    c.chord('grandPianoRaw', b, 6.2, ch.piano, { strum: 0.014, vel: 0.84, gain: 0.50 });
+    c.drone('contrabassSub', b, 6.2, ch.bass, { vel: 0.92, gain: 0.56, drive: 0.18 });
+    c.chord('soloCello', b + 0.1, 6.0, ch.cello, { strum: 0.02, vel: 0.84, gain: 0.46, drive: 0.14 });
+    c.chord('frenchHornEpic', b + 0.4, 5.4, ch.horn, { strum: 0.02, vel: 0.80, gain: 0.44, drive: 0.12 });
+  });
+
+  // Act III (48..72): Monumental Nether Climax — booming Timpani + huge block chords + slow weeping solo violin sustained tones
+  const violinLong = ['G#4', 'A4', 'E5', 'D#5'];
+  chords.forEach((ch, i) => {
+    const b = 48 + i * 6;
+    c.chord('grandPianoRaw', b, 6.4, ch.piano, { strum: 0.012, vel: 0.90, gain: 0.52 });
+    c.drone('contrabassSub', b, 6.2, ch.bass, { vel: 0.96, gain: 0.58, drive: 0.22 });
+    c.note('timpaniThunder', b, 4.5, ch.timp, { vel: 0.88, gain: 0.48, drive: 0.14 });
+    c.chord('soloCello', b + 0.08, 6.0, ch.cello, { strum: 0.02, vel: 0.88, gain: 0.48, drive: 0.16 });
+    c.chord('frenchHornEpic', b + 0.25, 5.6, ch.horn, { strum: 0.02, vel: 0.86, gain: 0.46, drive: 0.14 });
+    c.note('soloViolin', b + 1.2, 4.8, violinLong[i], { vel: 0.78, gain: 0.46, drive: 0.06 });
+  });
+
+  // Act IV (72..96): Slow cavernous decay — huge final chords dissolving into the abyss
+  c.chord('grandPianoRaw', 72, 7.5, chords[1].piano, { strum: 0.018, vel: 0.74, gain: 0.48 });
+  c.drone('contrabassSub', 72, 7.5, 'D1', { vel: 0.84, gain: 0.52, drive: 0.14 });
+  c.chord('soloCello', 72.2, 7.2, chords[1].cello, { vel: 0.76, gain: 0.44, drive: 0.10 });
+
+  c.chord('grandPianoRaw', 80, 12.0, chords[0].piano, { strum: 0.022, vel: 0.80, gain: 0.52 });
+  c.drone('contrabassSub', 80, 12.0, 'C#1', { vel: 0.88, gain: 0.54, drive: 0.16 });
+  c.note('timpaniThunder', 80, 6.0, 'C#2', { vel: 0.86, gain: 0.46, drive: 0.12 });
+  c.chord('frenchHornEpic', 80.5, 10.0, chords[0].horn, { vel: 0.74, gain: 0.42, drive: 0.10 });
 
   return c.toTrack();
 }
 
 function buildStarlightVoidEnd() {
-  // Song 4 — The End (F# minor / Cosmic Space, 42 BPM, 116 beats ≈ 2:52!) — Real Cosmic Space IR, zero harsh distortion!
+  // Song 4 — The End: TRUE STARLIGHT VOID (F# minor / Lydian Cosmic Space, 36 BPM, 96 beats ≈ 2:50!)
+  // ZERO arpeggios! Ultra-sparse crystalline high starlight piano drops + glacial 6-note simultaneous space chords
+  // floating in 92% WET endless cosmic space reverb + ghostly distant high violin harmonics & sub gravity waves!
   const c = createComposition({
     id: 'starlightVoidEnd',
-    name: 'Starlight Void — Full 3-Min End Dimension Score (The End • F# minor)',
-    genre: 'The End / Cosmic Space Orchestra',
+    name: 'Starlight Void — True Cosmic Space Score (The End • F# minor)',
+    genre: 'The End / Infinite Cosmic Void',
     biome: 'end',
-    bpm: 42,
-    key: 'F# minor / Cosmic Space',
+    bpm: 36,
+    key: 'F# minor / Cosmic Lydian',
     irFile: 'cosmic-ping-long.mp3',
-    reverbWet: 0.52,
-    reverbDamp: 4600,
-    reverbTail: 7.0,
-    delayWet: 0.28,
-    delayFb: 0.44,
-    delayDamp: 2400,
-    busDrive: 0.04,
+    reverbWet: 0.68,
+    bgReverbWet: 0.94,
+    reverbDamp: 4400,
+    reverbTail: 10.0,
+    delayWet: 0.42,
+    delayFb: 0.56,
     exportFile: 'song-04-end-starlight-void.wav',
   });
 
-  const prog = [
-    { bass: 'F#1', sp: ['F#2', 'C#3', 'G#3', 'A3',  'E4', 'C#5'], harp: ['C#4','G#4','A4','E5'],  horn: 'C#3' },
-    { bass: 'D1',  sp: ['D2',  'A2',  'E3',  'F#3', 'C#4','G#4'], harp: ['A3', 'E4', 'G#4','C#5'],horn: 'A2'  },
-    { bass: 'G1',  sp: ['G2',  'D3',  'A3',  'B3',  'F#4','C#5'], harp: ['D4', 'A4', 'C#5','F#5'],horn: 'B2'  },
-    { bass: 'C#1', sp: ['C#2', 'G#2', 'D3',  'E3',  'B3', 'G#4'], harp: ['G#3','D4', 'E4', 'B4'], horn: 'G#2' },
+  // Vast, weightless 4-octave simultaneous space chords (struck together, hanging in pure void for 6 beats!)
+  const spaceChords = [
+    { bass: 'F#1', ch: ['F#2', 'C#3', 'G#3', 'A3',  'E4',  'C#5'], stars: ['F#6', 'C#6', 'G#5'], violin: 'C#6', horn: 'C#3' }, // F#m9
+    { bass: 'D1',  ch: ['D2',  'A2',  'E3',  'F#3', 'C#4', 'G#4'], stars: ['E6',  'A5',  'C#6'], violin: 'A5',  horn: 'A2'  }, // Dmaj9#11
+    { bass: 'B1',  ch: ['B2',  'F#3', 'C#4', 'D4',  'A4',  'F#5'], stars: ['F#6', 'D6',  'A5'],  violin: 'F#5', horn: 'F#3' }, // Bm9
+    { bass: 'C#1', ch: ['C#2', 'G#2', 'D#3', 'E3',  'B3',  'G#4'], stars: ['G#6', 'E6',  'B5'],  violin: 'G#5', horn: 'G#2' }, // C#m9
   ];
 
-  // Act I (0..32): Weightless cosmic piano & concert harp floating in The End
-  for (let rep = 0; rep < 2; rep++) {
-    prog.forEach((p, i) => {
-      const b = rep * 16 + i * 4;
-      c.spaceChord('grandPianoRaw', b, 4.6, p.sp, { strum: 0.30, vel: 0.64, gain: 0.44 });
-      c.arpeggio('concertHarpSpace', b + 1.0, p.harp, 0.70, 3.6, { vel: 0.56, gain: 0.28, drive: 0.0 });
-      if (rep === 1) c.drone('contrabassSub', b + 0.3, 3.8, p.bass, { vel: 0.62, gain: 0.34, drive: 0.0 });
-    });
-  }
-
-  // Act II (32..64): Ghost Violin harmonics & deep contrabass gravity waves
-  for (let rep = 0; rep < 2; rep++) {
-    prog.forEach((p, i) => {
-      const b = 32 + rep * 16 + i * 4;
-      c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.78, gain: 0.42, drive: 0.04 });
-      c.spaceChord('grandPianoRaw', b, 4.4, p.sp, { strum: 0.22, vel: 0.72, gain: 0.42 });
-      c.arpeggio('concertHarpSpace', b + 0.8, p.harp, 0.65, 3.4, { vel: 0.60, gain: 0.28, drive: 0.0 });
-      c.note('frenchHornEpic', b + 0.5, 3.6, p.horn, { vel: 0.68, gain: 0.32, drive: 0.03 });
-    });
-  }
-  c.melody('soloViolin', 33.0, [
-    ['C#6', 2.5, 0.72], [null, 0.5], ['A5', 2.0, 0.68], ['G#5', 3.0, 0.74],
-    ['F#5', 2.0, 0.70], ['G5', 1.5, 0.72], ['F#5', 2.0, 0.68], ['E5', 2.5, 0.66],
-    ['A5', 2.5, 0.76], ['B5', 1.5, 0.74], ['C#6', 3.0, 0.78], [null, 1.0],
-    ['G#5', 2.0, 0.74], ['F#5', 2.0, 0.72], ['E5', 2.5, 0.70], ['C#5', 1.5, 0.66],
-  ], { gain: 0.44, drive: 0.02 });
-
-  // Act III (64..96): Cosmic Apex — Full Cello, Contrabass, Horn, Piano & Violin
-  prog.forEach((p, i) => {
-    const b = 64 + i * 4;
-    c.drone('contrabassSub', b, 4.2, p.bass, { vel: 0.86, gain: 0.46, drive: 0.06 });
-    c.chord('soloCello', b + 0.1, 4.0, [p.sp[0], p.sp[1]], { vel: 0.80, gain: 0.36, drive: 0.05 });
-    c.spaceChord('grandPianoRaw', b, 4.4, p.sp, { strum: 0.16, vel: 0.80, gain: 0.46 });
-    c.note('frenchHornEpic', b + 0.3, 3.7, p.horn, { vel: 0.78, gain: 0.36, drive: 0.04 });
-    c.arpeggio('concertHarpSpace', b + 0.5, p.harp, 0.55, 3.2, { vel: 0.64, gain: 0.28, drive: 0.0 });
+  // Act I (0..24): Pure Black Starlight — sparse single crystalline high piano drops + huge floating space chords
+  spaceChords.forEach((sc, i) => {
+    const b = i * 6;
+    c.chord('grandPianoRaw', b, 6.2, sc.ch, { strum: 0.018, vel: 0.60, gain: 0.44 });
+    // Single isolated starlight drops echoing across the void
+    c.note('grandPianoRaw', b + 2.2, 4.0, sc.stars[0], { vel: 0.54, gain: 0.36, pan: -0.35 });
+    c.note('grandPianoRaw', b + 4.4, 3.8, sc.stars[1], { vel: 0.46, gain: 0.32, pan: 0.38 });
   });
-  c.melody('soloViolin', 64.5, [
-    ['F#5', 2.0, 0.86], ['G#5', 1.0, 0.84], ['A5', 2.5, 0.88], [null, 0.5],
-    ['C#6', 2.0, 0.88], ['B5', 1.5, 0.84], ['G#5', 2.5, 0.86], ['F#5', 3.5, 0.80],
-  ], { gain: 0.48, drive: 0.04 });
 
-  // Act IV (80..108): Infinite Cosmic Drift & Silence
-  c.spaceChord('grandPianoRaw', 80, 6.0, ['D2', 'A2', 'E3', 'F#3', 'C#4', 'G#4'], { strum: 0.32, vel: 0.64, gain: 0.42 });
-  c.spaceChord('grandPianoRaw', 88, 9.0, ['F#2', 'C#3', 'G#3', 'A3', 'E4', 'C#5'], { strum: 0.42, vel: 0.66, gain: 0.46 });
-  c.drone('contrabassSub', 88, 9.0, 'F#1', { vel: 0.64, gain: 0.36, drive: 0.0 });
-  c.note('concertHarpSpace', 91, 6.5, 'F#5', { vel: 0.60, gain: 0.30, drive: 0.0 });
-  c.note('soloViolin', 92, 6.0, 'C#6', { vel: 0.58, gain: 0.32, drive: 0.0 });
+  // Act II (24..48): Deep Gravity Contrabass & Ghostly Distant Violin harmonics drift through the void
+  spaceChords.forEach((sc, i) => {
+    const b = 24 + i * 6;
+    c.chord('grandPianoRaw', b, 6.4, sc.ch, { strum: 0.016, vel: 0.68, gain: 0.44 });
+    c.drone('contrabassSub', b + 0.1, 6.2, sc.bass, { vel: 0.78, gain: 0.46, drive: 0.0 });
+    c.note('soloViolin', b + 1.0, 5.2, sc.violin, { vel: 0.64, gain: 0.42, drive: 0.0 });
+    c.note('concertHarpSpace', b + 3.5, 4.8, sc.stars[2], { vel: 0.54, gain: 0.34, drive: 0.0, pan: -0.4 });
+  });
+
+  // Act III (48..72): Infinite Cosmic Horizon — drenched Cello + French Horn + Huge Space Piano Chords + High Starlight
+  spaceChords.forEach((sc, i) => {
+    const b = 48 + i * 6;
+    c.chord('grandPianoRaw', b, 6.5, [sc.bass, ...sc.ch], { strum: 0.016, vel: 0.78, gain: 0.48 });
+    c.drone('contrabassSub', b, 6.4, sc.bass, { vel: 0.86, gain: 0.50, drive: 0.0 });
+    c.chord('soloCello', b + 0.15, 6.0, [sc.ch[0], sc.ch[1]], { strum: 0.02, vel: 0.76, gain: 0.44, drive: 0.0 });
+    c.note('frenchHornEpic', b + 0.6, 5.4, sc.horn, { vel: 0.74, gain: 0.42, drive: 0.0 });
+    c.note('soloViolin', b + 1.5, 5.0, sc.violin, { vel: 0.76, gain: 0.46, drive: 0.0 });
+    c.note('grandPianoRaw', b + 3.8, 4.2, sc.stars[0], { vel: 0.58, gain: 0.38, pan: 0.32 });
+  });
+
+  // Act IV (72..92): Dissolving into pure weightless starlight & 10s void reverb tail
+  c.chord('grandPianoRaw', 72, 7.5, spaceChords[1].ch, { strum: 0.020, vel: 0.60, gain: 0.42 });
+  c.note('grandPianoRaw', 75.5, 5.0, 'E6', { vel: 0.48, gain: 0.34, pan: -0.3 });
+
+  c.chord('grandPianoRaw', 80, 12.0, spaceChords[0].ch, { strum: 0.025, vel: 0.64, gain: 0.46 });
+  c.drone('contrabassSub', 80, 11.0, 'F#1', { vel: 0.64, gain: 0.40, drive: 0.0 });
+  c.note('soloViolin', 82.0, 9.0, 'C#6', { vel: 0.56, gain: 0.38, drive: 0.0 });
+  c.note('grandPianoRaw', 85.0, 7.0, 'F#6', { vel: 0.46, gain: 0.34, pan: 0.35 });
 
   return c.toTrack();
 }
@@ -403,6 +402,6 @@ function buildStarlightVoidEnd() {
 export const FULL_SONGS = {
   dreamingInMoll: buildDreamingInMoll(),
   autumnCathedral: buildAutumnCathedral(),
-  obsidianDirgeNether: buildObsidianDirgeNether(),
+  obsidianDirgeNether: buildNetherVastFurnace(),
   starlightVoidEnd: buildStarlightVoidEnd(),
 };
