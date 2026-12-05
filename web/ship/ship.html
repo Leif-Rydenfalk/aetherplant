@@ -249,6 +249,7 @@
       <span class="dot-live" id="liveDot"></span>
       <h1>AETHERPLANT // UNIVERSAL 3D RAYTRACED ACOUSTIC ENGINE (SPACEGAME DEMO)</h1>
       <span class="sub-id" id="statusBadge">STANDBY · RUST/WASM</span>
+      <span class="sub-id" id="telBadge" title="Live telemetry saved to telemetry.jsonl">TEL: STANDBY</span>
     </div>
     <div class="hdr-right">
       <div class="seg">
@@ -627,7 +628,57 @@
   });
 
   let audioCtx = null, workletNode = null, analyser = null, timeBuf = null;
-  function sendWorklet(msg) { if (workletNode) workletNode.port.postMessage(msg); }
+  let lastPlayerPostMs = 0;
+  let telErrCount = 0;
+  const sessionId = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+
+  function reportTelemetry(kind, data = {}) {
+    const ev = {
+      sid: sessionId,
+      kind,
+      t_ms: Math.round(performance.now()),
+      player: { x: +state.player.x.toFixed(3), y: +state.player.y.toFixed(3), z: +state.player.z.toFixed(3), yaw: +state.player.yaw.toFixed(2) },
+      doorsSealed: state.doorsSealed,
+      mode3D: state.mode3D,
+      audioState: audioCtx ? audioCtx.state : 'none',
+      ...data,
+    };
+    if (kind.includes('error') || kind === 'anomaly' || kind === 'unhandled_rejection') {
+      telErrCount += 1;
+      const tb = document.getElementById('telBadge');
+      if (tb) { tb.textContent = `TEL: ${telErrCount} ERR`; tb.style.color = '#f2a7ae'; tb.style.borderColor = '#d95d67'; }
+    }
+    try {
+      fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ev),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  window.addEventListener('error', (e) => {
+    reportTelemetry('window_error', { message: e.message, file: e.filename, line: e.lineno, col: e.colno });
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    reportTelemetry('unhandled_rejection', { reason: String(e.reason) });
+  });
+
+  function sendWorklet(msg) {
+    if (!workletNode) return;
+    if (msg.type === 'player') {
+      const now = performance.now();
+      if (now - lastPlayerPostMs < 28) return; // Smooth ~35Hz cap so high-Hz trackpads never flood AudioWorklet!
+      lastPlayerPostMs = now;
+    }
+    workletNode.port.postMessage(msg);
+  }
+  function sendPlayerImmediate() {
+    if (!workletNode) return;
+    lastPlayerPostMs = performance.now();
+    workletNode.port.postMessage({ type: 'player', ...state.player });
+  }
 
   function syncMusicButtons() {
     for (const id of ['btnMusicOn', 'btnMusicQuick']) {
@@ -704,8 +755,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=60_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=60_' + ts),
+        fetch('aether_ship.wasm?v=61_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=61_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
@@ -713,6 +764,13 @@
       workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', {
         numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
       });
+      workletNode.onprocessorerror = (ev) => {
+        reportTelemetry('worklet_processor_error', { message: String(ev && ev.message || 'AudioWorkletProcessor crashed') });
+        badge.textContent = 'WORKLET CRASHED (LOGGED)';
+      };
+      audioCtx.onstatechange = () => {
+        reportTelemetry('audio_state_change', { newState: audioCtx.state });
+      };
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
       timeBuf = new Float32Array(analyser.fftSize);
@@ -726,15 +784,42 @@
           termX = m.tx; termY = m.ty; termZ = m.tz;
           badge.textContent = `ONLINE · ${m.sampleRate} HZ`;
           badge.className = 'sub-id live';
+          const tb = document.getElementById('telBadge');
+          if (tb) { tb.textContent = 'TEL: LIVE'; tb.className = 'sub-id live'; }
           dot.classList.add('on');
+          reportTelemetry('session_start', { sampleRate: m.sampleRate, ua: navigator.userAgent.slice(0, 120) });
           pushAllParams();
         } else if (m.type === 'telem') {
           state.telem = m;
           updateHud();
+        } else if (m.type === 'worklet_error') {
+          reportTelemetry('worklet_error', m);
+          badge.textContent = 'WASM ERR (LOGGED)';
+        } else if (m.type === 'anomaly') {
+          reportTelemetry('anomaly', m);
+          if (m.kind === 'silence_dropout' && audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
         } else if (m.type === 'error') {
+          reportTelemetry('worklet_error', { message: m.message });
           badge.textContent = 'ERR: ' + m.message;
         }
       };
+
+      // Periodic 3-second run heartbeat so actual browser runs & metrics are always recorded!
+      setInterval(() => {
+        if (!state.running || !state.telem) return;
+        reportTelemetry('heartbeat', {
+          curRoom: state.telem.curRoom,
+          rt60: +(state.telem.curRt60 || 0).toFixed(2),
+          rms: +(state.telem.rms || 0).toFixed(4),
+          peak: +(state.telem.peak || 0).toFixed(3),
+          blockUs: Math.round(state.telem.blockUs || 0),
+          maxBlockUs: Math.round(state.telem.maxBlockUs || 0),
+          nanTotal: state.telem.nanTotal || 0,
+          agcGain: +(state.telem.agcGain || 1).toFixed(2),
+        });
+      }, 3000);
 
       workletNode.port.postMessage({ type: 'wasm', bytes: wasmBytes }, [wasmBytes]);
       await audioCtx.resume();
@@ -1066,7 +1151,10 @@
       sendWorklet({ type: 'obj', idx: o.idx, x: o.x, y: o.y, z: o.z });
     }
   });
-  window.addEventListener('pointerup', () => { state.dragging = null; });
+  window.addEventListener('pointerup', () => {
+    if (state.dragging && state.dragging.kind === 'player') sendPlayerImmediate();
+    state.dragging = null;
+  });
 
   function drawRoom(r, w, h, active, weight, tSec) {
     const c00 = project(r.x0, 0, r.z0, w, h);

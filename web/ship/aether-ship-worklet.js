@@ -1,9 +1,5 @@
-// Aetherplant v2.1 — Pure Rust/WASM AudioWorkletProcessor
-// Runs crates/aether-ship-dsp:
-//   - 3x Zero-Latency Partitioned FFT Stereo Convolvers (Chassis Body + Vocal Booth + 6-Bank Morphing Room FFT)
-//   - 20 Real Named Purposeful Bridge Console Panels (with live per-panel activity glow + direct panel triggering)
-//   - Bassy Heavy Artillery Cannon + Realistic Quiet HEL Laser with Heavy Ventilation & Thermal Cooling
-//   - 6-Layer Space Physics, 3D Binaural ITD/Elevation, Modular FX Rack, Non-Pumping Human-Brain AGC
+// Aetherplant v6 — Pure Rust/WASM AudioWorkletProcessor with Full Telemetry,
+// Crash Capture, NaN Detection, Silence-Dropout Watchdog & Player-Move Coalescing!
 
 class AetherShipWorklet extends AudioWorkletProcessor {
   constructor() {
@@ -18,9 +14,18 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.panelActPtr = 0;
     this.rayHitsPtr = 0;
     this.pendingMsgs = [];
+    this.pendingPlayer = null; // Coalesce rapid pointermove events -> max 1 raytrace per block!
+    this.lastPlayer = { x: 0.5, y: 0.48, z: 0.18, yaw: 0 };
+    this.lastMsgType = 'init';
     this.telemCounter = 0;
+    this.blockCount = 0;
     this.smoothedPeak = 0;
     this.blockUsAvg = 0;
+    this.maxBlockUs = 0;
+    this.nanTotal = 0;
+    this.silentBlocks = 0;
+    this.reportedSilence = false;
+    this.errorCount = 0;
 
     this.port.onmessage = async (ev) => {
       const m = ev.data;
@@ -39,7 +44,6 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           this.rayHitsPtr = this.wasm.aether_ray_hits_ptr ? this.wasm.aether_ray_hits_ptr() : 0;
           this.ready = true;
 
-          // Read the 20 real 3D Bridge panel coordinates straight from Rust WASM memory!
           const txPtr = this.wasm.aether_term_x_ptr();
           const tyPtr = this.wasm.aether_term_y_ptr();
           const tzPtr = this.wasm.aether_term_z_ptr();
@@ -47,12 +51,12 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           const ty = new Float32Array(this.mem.buffer, tyPtr, 20).slice();
           const tz = new Float32Array(this.mem.buffer, tzPtr, 20).slice();
 
-          for (const pm of this.pendingMsgs) this.applyMsg(pm);
+          for (const pm of this.pendingMsgs) this.safeApplyMsg(pm);
           this.pendingMsgs.length = 0;
 
           this.port.postMessage({ type: 'ready', sampleRate, tx, ty, tz });
         } catch (err) {
-          this.port.postMessage({ type: 'error', message: String(err) });
+          this.reportError('wasm_init', err);
         }
         return;
       }
@@ -60,38 +64,72 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         this.pendingMsgs.push(m);
         return;
       }
-      this.applyMsg(m);
+      if (m.type === 'player') {
+        // Coalesce high-frequency trackpad/mouse drag updates to at most 1 raytrace per audio quantum!
+        this.pendingPlayer = m;
+        return;
+      }
+      this.safeApplyMsg(m);
     };
   }
 
-  applyMsg(m) {
+  reportError(stage, err) {
+    this.errorCount += 1;
+    this.port.postMessage({
+      type: 'worklet_error',
+      stage,
+      message: err && err.message ? err.message : String(err),
+      stack: err && err.stack ? String(err.stack).slice(0, 600) : '',
+      lastMsgType: this.lastMsgType,
+      lastPlayer: this.lastPlayer,
+      blockCount: this.blockCount,
+      errorCount: this.errorCount,
+    });
+  }
+
+  safeApplyMsg(m) {
     const w = this.wasm;
     if (!w) return;
-    switch (m.type) {
-      case 'param':
-        w.aether_set_param(m.idx | 0, +m.val);
-        break;
-      case 'params':
-        for (let i = 0; i < m.list.length; i++) {
-          const pair = m.list[i];
-          w.aether_set_param(pair[0] | 0, +pair[1]);
+    this.lastMsgType = m.type;
+    try {
+      switch (m.type) {
+        case 'param':
+          if (Number.isFinite(+m.val)) w.aether_set_param(m.idx | 0, +m.val);
+          break;
+        case 'params':
+          for (let i = 0; i < m.list.length; i++) {
+            const pair = m.list[i];
+            if (Number.isFinite(+pair[1])) w.aether_set_param(pair[0] | 0, +pair[1]);
+          }
+          break;
+        case 'player': {
+          const x = Number.isFinite(+m.x) ? +m.x : 0.5;
+          const y = Number.isFinite(+m.y) ? +m.y : 0.48;
+          const z = Number.isFinite(+m.z) ? +m.z : 0.18;
+          const yaw = Number.isFinite(+m.yaw) ? +m.yaw : 0.0;
+          this.lastPlayer = { x, y, z, yaw };
+          w.aether_set_player(x, y, z, yaw);
+          break;
         }
-        break;
-      case 'player':
-        w.aether_set_player(+m.x, +m.y, +m.z, +m.yaw);
-        break;
-      case 'obj':
-        w.aether_set_obj(m.idx | 0, +m.x, +m.y, +m.z);
-        break;
-      case 'layout':
-        w.aether_set_music_layout(m.mode != null ? (m.mode | 0) : (m.spread ? 2 : 0));
-        break;
-      case 'trigger':
-        w.aether_trigger(m.kind | 0, m.vel != null ? +m.vel : 1.0);
-        break;
-      case 'panel':
-        if (w.aether_trigger_panel) w.aether_trigger_panel(m.idx | 0);
-        break;
+        case 'obj': {
+          const x = Number.isFinite(+m.x) ? +m.x : 0.5;
+          const y = Number.isFinite(+m.y) ? +m.y : 0.45;
+          const z = Number.isFinite(+m.z) ? +m.z : 0.5;
+          w.aether_set_obj(m.idx | 0, x, y, z);
+          break;
+        }
+        case 'layout':
+          w.aether_set_music_layout(m.mode != null ? (m.mode | 0) : (m.spread ? 2 : 0));
+          break;
+        case 'trigger':
+          w.aether_trigger(m.kind | 0, m.vel != null && Number.isFinite(+m.vel) ? +m.vel : 1.0);
+          break;
+        case 'panel':
+          if (w.aether_trigger_panel) w.aether_trigger_panel(m.idx | 0);
+          break;
+      }
+    } catch (err) {
+      this.reportError('applyMsg:' + m.type, err);
     }
   }
 
@@ -108,53 +146,116 @@ class AetherShipWorklet extends AudioWorkletProcessor {
       return true;
     }
 
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    this.wasm.aether_process(n);
-    const t1 = typeof performance !== 'undefined' ? performance.now() : 0;
-    if (t1 >= t0 && t0 > 0) {
-      const us = (t1 - t0) * 1000.0;
-      this.blockUsAvg = this.blockUsAvg === 0 ? us : this.blockUsAvg * 0.92 + us * 0.08;
-    }
+    try {
+      // Apply latest coalesced player pose cleanly once per block!
+      if (this.pendingPlayer) {
+        const pm = this.pendingPlayer;
+        this.pendingPlayer = null;
+        this.safeApplyMsg(pm);
+      }
 
-    const buf = this.mem.buffer;
-    const rustL = new Float32Array(buf, this.outLPtr, n);
-    const rustR = new Float32Array(buf, this.outRPtr, n);
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+      this.wasm.aether_process(n);
+      const t1 = typeof performance !== 'undefined' ? performance.now() : 0;
+      if (t1 >= t0 && t0 > 0) {
+        const us = (t1 - t0) * 1000.0;
+        this.blockUsAvg = this.blockUsAvg === 0 ? us : this.blockUsAvg * 0.92 + us * 0.08;
+        if (us > this.maxBlockUs) this.maxBlockUs = us;
+        if (us > 2400 && (this.blockCount & 31) === 0) {
+          this.port.postMessage({
+            type: 'anomaly',
+            kind: 'cpu_overrun',
+            us: Math.round(us),
+            player: this.lastPlayer,
+            blockCount: this.blockCount,
+          });
+        }
+      }
 
-    let peak = 0;
-    let sumSq = 0;
-    for (let i = 0; i < n; i++) {
-      const l = Number.isFinite(rustL[i]) ? rustL[i] : 0;
-      const r = Number.isFinite(rustR[i]) ? rustR[i] : 0;
-      outL[i] = l;
-      outR[i] = r;
-      const a = Math.max(Math.abs(l), Math.abs(r));
-      if (a > peak) peak = a;
-      sumSq += 0.5 * (l * l + r * r);
-    }
-    this.smoothedPeak = Math.max(peak, this.smoothedPeak * 0.86);
+      const buf = this.mem.buffer;
+      const rustL = new Float32Array(buf, this.outLPtr, n);
+      const rustR = new Float32Array(buf, this.outRPtr, n);
 
-    if (++this.telemCounter >= 16) {
-      this.telemCounter = 0;
-      const irEnv = this.irEnvPtr ? new Float32Array(buf, this.irEnvPtr, 64).slice() : null;
-      const roomWeights = this.roomWPtr ? new Float32Array(buf, this.roomWPtr, 6).slice() : null;
-      const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
-      const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 192).slice() : null;
-      this.port.postMessage({
-        type: 'telem',
-        agcGain: this.wasm.aether_agc_gain(),
-        curRoom: this.wasm.aether_cur_room(),
-        activeTerminals: this.wasm.aether_active_terminals(),
-        curRt60: this.wasm.aether_cur_rt60(),
-        rms: Math.sqrt(sumSq / n),
-        peak: this.smoothedPeak,
-        blockUs: this.blockUsAvg,
-        irEnv,
-        roomWeights,
-        panelAct,
-        rayHits,
-        rayMfp: this.wasm.aether_ray_mfp ? this.wasm.aether_ray_mfp() : 6.5,
-        farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,
-      });
+      let peak = 0;
+      let sumSq = 0;
+      let blockNans = 0;
+      for (let i = 0; i < n; i++) {
+        let l = rustL[i];
+        let r = rustR[i];
+        if (!Number.isFinite(l)) { l = 0; blockNans++; }
+        if (!Number.isFinite(r)) { r = 0; blockNans++; }
+        outL[i] = l;
+        outR[i] = r;
+        const a = Math.max(Math.abs(l), Math.abs(r));
+        if (a > peak) peak = a;
+        sumSq += 0.5 * (l * l + r * r);
+      }
+      this.blockCount += 1;
+
+      if (blockNans > 0) {
+        this.nanTotal += blockNans;
+        this.port.postMessage({
+          type: 'anomaly',
+          kind: 'nan_detected',
+          blockNans,
+          nanTotal: this.nanTotal,
+          player: this.lastPlayer,
+          blockCount: this.blockCount,
+        });
+      }
+
+      const rms = Math.sqrt(sumSq / n);
+      if (rms < 1e-6) {
+        this.silentBlocks += 1;
+        // Flag if audio silently died for > 0.35s (~130 blocks at 48kHz)!
+        if (this.silentBlocks === 130 && !this.reportedSilence) {
+          this.reportedSilence = true;
+          this.port.postMessage({
+            type: 'anomaly',
+            kind: 'silence_dropout',
+            silentBlocks: this.silentBlocks,
+            player: this.lastPlayer,
+            blockCount: this.blockCount,
+            agcGain: this.wasm.aether_agc_gain(),
+          });
+        }
+      } else {
+        this.silentBlocks = 0;
+        this.reportedSilence = false;
+      }
+
+      this.smoothedPeak = Math.max(peak, this.smoothedPeak * 0.86);
+
+      if (++this.telemCounter >= 16) {
+        this.telemCounter = 0;
+        const irEnv = this.irEnvPtr ? new Float32Array(buf, this.irEnvPtr, 64).slice() : null;
+        const roomWeights = this.roomWPtr ? new Float32Array(buf, this.roomWPtr, 6).slice() : null;
+        const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
+        const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 192).slice() : null;
+        this.port.postMessage({
+          type: 'telem',
+          agcGain: this.wasm.aether_agc_gain(),
+          curRoom: this.wasm.aether_cur_room(),
+          activeTerminals: this.wasm.aether_active_terminals(),
+          curRt60: this.wasm.aether_cur_rt60(),
+          rms,
+          peak: this.smoothedPeak,
+          blockUs: this.blockUsAvg,
+          maxBlockUs: this.maxBlockUs,
+          nanTotal: this.nanTotal,
+          errorCount: this.errorCount,
+          irEnv,
+          roomWeights,
+          panelAct,
+          rayHits,
+          rayMfp: this.wasm.aether_ray_mfp ? this.wasm.aether_ray_mfp() : 6.5,
+          farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,
+        });
+      }
+    } catch (err) {
+      outL.fill(0);
+      outR.fill(0);
+      this.reportError('process', err);
     }
     return true;
   }
