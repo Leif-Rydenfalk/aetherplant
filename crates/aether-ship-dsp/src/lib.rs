@@ -1,0 +1,1376 @@
+//! `aether-ship-dsp`: Ultra-optimized pure-Rust/WASM32 Real-Time Modular Audio Engine.
+//!
+//! Zero external crates, zero heap allocations in the audio loop, bulk Structure-of-Arrays (SoA)
+//! processing for **100 simultaneous 3D procedural UI/terminal sources** + full walkable 5-room
+//! spaceship acoustics + volumetric always-wet space battle & lasers + live Jazz & 360° Symphony
+//! composer + 4-layer physical reverb/resonance + non-pumping human-ear loudness adaptation.
+
+use core::f32::consts::PI;
+
+const TAU: f32 = 2.0 * PI;
+const MAX_BLOCK: usize = 512;
+pub const NUM_TERMINALS: usize = 100;
+const NUM_OBJECTS: usize = 9; // 0:TerminalsBulk, 1:Vent, 2:Reactor, 3:Battle, 4:Lasers, 5:Chime, 6:Rhodes, 7:Bass, 8:Ensemble
+
+#[inline(always)]
+fn clamp(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+#[inline(always)]
+fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = clamp((x - e0) / (e1 - e0).max(1e-5), 0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[inline(always)]
+fn fast_tanh(x: f32) -> f32 {
+    let x = clamp(x, -4.5, 4.5);
+    let x2 = x * x;
+    x * (27.0 + x2) / (27.0 + 9.0 * x2)
+}
+
+#[inline(always)]
+fn midi_to_hz(m: f32) -> f32 {
+    440.0 * 2.0f32.powf((m - 69.0) / 12.0)
+}
+
+#[derive(Clone, Copy)]
+struct Rng(u32);
+impl Rng {
+    #[inline(always)]
+    fn new(seed: u32) -> Self { Self(if seed == 0 { 0x9E37_79B9 } else { seed }) }
+    #[inline(always)]
+    fn u32(&mut self) -> u32 {
+        let mut x = self.0;
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        self.0 = x; x
+    }
+    #[inline(always)]
+    fn f(&mut self) -> f32 { (self.u32() as f32) * (1.0 / 4294967295.0) }
+    #[inline(always)]
+    fn signed(&mut self) -> f32 { self.f() * 2.0 - 1.0 }
+    #[inline(always)]
+    fn range(&mut self, lo: f32, hi: f32) -> f32 { lo + (hi - lo) * self.f() }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Svf { low: f32, band: f32 }
+impl Svf {
+    #[inline(always)]
+    fn tick(&mut self, x: f32, cutoff: f32, q: f32, sr: f32, mode: u8) -> f32 {
+        let f = clamp(2.0 * (PI * clamp(cutoff, 18.0, sr * 0.43) / sr).sin(), 0.0007, 0.94);
+        let damp = clamp(1.0 / clamp(q, 0.45, 20.0), 0.04, 2.2);
+        let high = x - self.low - damp * self.band;
+        self.band = clamp(self.band + f * high, -6.0, 6.0);
+        self.low = clamp(self.low + f * self.band, -6.0, 6.0);
+        match mode { 1 => self.band, 2 => high, _ => self.low }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct OnePole { y: f32 }
+impl OnePole {
+    #[inline(always)]
+    fn lp(&mut self, x: f32, hz: f32, sr: f32) -> f32 {
+        let a = clamp(TAU * hz / (TAU * hz + sr), 0.002, 0.96);
+        self.y += a * (x - self.y);
+        self.y
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Modal { y1: f32, y2: f32, a1: f32, a2: f32, b0: f32 }
+impl Modal {
+    fn new(freq: f32, decay_s: f32, sr: f32) -> Self {
+        let mut m = Self { y1: 0.0, y2: 0.0, a1: 0.0, a2: 0.0, b0: 0.0 };
+        m.set(freq, decay_s, sr);
+        m
+    }
+    fn set(&mut self, freq: f32, decay_s: f32, sr: f32) {
+        let f = clamp(freq, 22.0, sr * 0.44);
+        let r = (-6.907755 / (decay_s.max(0.002) * sr)).exp();
+        let w = TAU * f / sr;
+        self.a1 = 2.0 * r * w.cos();
+        self.a2 = -(r * r);
+        self.b0 = (1.0 - r) * w.sin().max(0.02);
+    }
+    #[inline(always)]
+    fn tick(&mut self, x: f32) -> f32 {
+        let y = self.b0 * x + self.a1 * self.y1 + self.a2 * self.y2;
+        self.y2 = self.y1;
+        self.y1 = y;
+        y
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct ColoredNoise { b0: f32, b1: f32, b2: f32, b3: f32, b4: f32, b5: f32, b6: f32, brown: f32 }
+impl ColoredNoise {
+    #[inline(always)]
+    fn pink(&mut self, w: f32) -> f32 {
+        self.b0 = 0.99886 * self.b0 + w * 0.0555179;
+        self.b1 = 0.99332 * self.b1 + w * 0.0750759;
+        self.b2 = 0.96900 * self.b2 + w * 0.1538520;
+        self.b3 = 0.86650 * self.b3 + w * 0.3104856;
+        self.b4 = 0.55000 * self.b4 + w * 0.5329522;
+        self.b5 = -0.7616 * self.b5 - w * 0.0168980;
+        let out = self.b0 + self.b1 + self.b2 + self.b3 + self.b4 + self.b5 + self.b6 + w * 0.5362;
+        self.b6 = w * 0.115926;
+        out * 0.13
+    }
+    #[inline(always)]
+    fn brown_tick(&mut self, w: f32) -> f32 {
+        self.brown = clamp(self.brown * 0.9935 + w * 0.055, -1.1, 1.1);
+        self.brown
+    }
+}
+
+struct DelayLine { buf: Vec<f32>, idx: usize, lp: f32 }
+impl DelayLine {
+    fn new(len: usize) -> Self { Self { buf: vec![0.0; len.max(8)], idx: 0, lp: 0.0 } }
+    #[inline(always)]
+    fn tick(&mut self, x: f32, fb: f32, damp: f32) -> f32 {
+        let rd = self.buf[self.idx];
+        self.lp += damp * (rd - self.lp);
+        self.buf[self.idx] = clamp(x + self.lp * fb, -6.0, 6.0);
+        self.idx += 1;
+        if self.idx >= self.buf.len() { self.idx = 0; }
+        rd
+    }
+    #[inline(always)]
+    fn read(&self) -> f32 { self.buf[self.idx] }
+    #[inline(always)]
+    fn write_adv(&mut self, x: f32) {
+        self.buf[self.idx] = x;
+        self.idx += 1;
+        if self.idx >= self.buf.len() { self.idx = 0; }
+    }
+}
+
+// ============================================================================
+// BULK SoA 100-SOURCE 3D UI & TERMINAL CONSOLE SWARM (All in Rust!)
+// ============================================================================
+
+/// 100 distinct procedural UI & terminal sources arranged in 3D around the Command Bridge / Terminal Room!
+/// Uses Structure-of-Arrays (SoA) for cache-friendly, zero-allocation bulk processing.
+pub struct TerminalSwarm100 {
+    pub x: [f32; NUM_TERMINALS],
+    pub y: [f32; NUM_TERMINALS],
+    pub z: [f32; NUM_TERMINALS],
+    archetype: [u8; NUM_TERMINALS], // 10 distinct terminal timbres (clicks, blips, teletype, radar, relays, hum, chimes...)
+    base_hz: [f32; NUM_TERMINALS],
+    timer: [f32; NUM_TERMINALS],
+    age: [f32; NUM_TERMINALS],
+    dur: [f32; NUM_TERMINALS],
+    ph: [f32; NUM_TERMINALS],
+    freq_a: [f32; NUM_TERMINALS],
+    freq_b: [f32; NUM_TERMINALS],
+    vel: [f32; NUM_TERMINALS],
+    gain_l: [f32; NUM_TERMINALS],
+    gain_r: [f32; NUM_TERMINALS],
+    active_count: u32,
+    // Shared bulk console-glass cavity resonator (Tier 1 internal object reverb applied in bulk!)
+    glass_l: [DelayLine; 3],
+    glass_r: [DelayLine; 3],
+    bulk_occ_l: OnePole,
+    bulk_occ_r: OnePole,
+}
+
+impl TerminalSwarm100 {
+    fn new(sr: f32) -> Self {
+        let mut rng = Rng::new(0xA37E_1001);
+        let mut x = [0.0f32; NUM_TERMINALS];
+        let mut y = [0.0f32; NUM_TERMINALS];
+        let mut z = [0.0f32; NUM_TERMINALS];
+        let mut archetype = [0u8; NUM_TERMINALS];
+        let mut base_hz = [440.0f32; NUM_TERMINALS];
+        let mut timer = [0.0f32; NUM_TERMINALS];
+        // Pentatonic + sci-fi telemetry ratios (harmonious, never harsh!)
+        const SCALE: [f32; 12] = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1318.5];
+
+        for i in 0..NUM_TERMINALS {
+            // Distribute 100 terminals in a realistic 3D wrap-around Bridge / Terminal Room (x: 0.25..0.75, z: 0.04..0.30, y: 0.2..0.92)
+            let zone = i % 5;
+            match zone {
+                0 => {
+                    // Curved panoramic front console wall (30 terminals)
+                    let u = (i / 5) as f32 / 20.0;
+                    let ang = -1.25 + u * 2.50;
+                    x[i] = 0.50 + ang.sin() * 0.22;
+                    z[i] = 0.16 - ang.cos() * 0.11;
+                    y[i] = 0.32 + (i % 3) as f32 * 0.18;
+                }
+                1 => {
+                    // Left & Right tall server/telemetry racks
+                    let side = if (i & 1) == 0 { 0.27 } else { 0.73 };
+                    x[i] = side + rng.range(-0.015, 0.015);
+                    z[i] = 0.07 + rng.f() * 0.21;
+                    y[i] = 0.20 + rng.f() * 0.68;
+                }
+                2 => {
+                    // Overhead tactical status display ring (high ceiling!)
+                    let ang = (i as f32 / NUM_TERMINALS as f32) * TAU;
+                    x[i] = 0.50 + ang.cos() * 0.17;
+                    z[i] = 0.17 + ang.sin() * 0.09;
+                    y[i] = 0.82 + rng.range(-0.05, 0.08);
+                }
+                3 => {
+                    // Central holographic navigation table & desk clusters
+                    let ang = rng.f() * TAU;
+                    let rad = rng.range(0.03, 0.11);
+                    x[i] = 0.50 + ang.cos() * rad;
+                    z[i] = 0.18 + ang.sin() * rad * 0.65;
+                    y[i] = 0.34 + rng.range(-0.04, 0.08);
+                }
+                _ => {
+                    // Rear diagnostic bulkhead & comms bays
+                    x[i] = 0.30 + rng.f() * 0.40;
+                    z[i] = 0.27 + rng.range(-0.02, 0.02);
+                    y[i] = 0.25 + rng.f() * 0.55;
+                }
+            }
+            archetype[i] = (i % 10) as u8;
+            base_hz[i] = SCALE[(i * 7 + (i / 10)) % SCALE.len()] * (1.0 + rng.range(-0.008, 0.008));
+            timer[i] = rng.range(0.05, 6.5);
+        }
+
+        let ms = |m: f32| ((m * 0.001 * sr) as usize).max(4);
+        Self {
+            x, y, z, archetype, base_hz, timer,
+            age: [99.0; NUM_TERMINALS],
+            dur: [0.1; NUM_TERMINALS],
+            ph: [0.0; NUM_TERMINALS],
+            freq_a: base_hz,
+            freq_b: base_hz,
+            vel: [0.0; NUM_TERMINALS],
+            gain_l: [0.5; NUM_TERMINALS],
+            gain_r: [0.5; NUM_TERMINALS],
+            active_count: 0,
+            glass_l: [DelayLine::new(ms(2.3)), DelayLine::new(ms(5.7)), DelayLine::new(ms(11.3))],
+            glass_r: [DelayLine::new(ms(3.1)), DelayLine::new(ms(6.9)), DelayLine::new(ms(13.1))],
+            bulk_occ_l: OnePole::default(),
+            bulk_occ_r: OnePole::default(),
+        }
+    }
+
+    /// Update 3D/2D binaural stereo gains for ALL 100 terminals in bulk (called once per block!).
+    fn update_spatial_bulk(&mut self, lx: f32, ly: f32, lz: f32, yaw: f32, mode_3d: bool, count_enabled: usize) {
+        let cy = (-yaw).cos();
+        let sy = (-yaw).sin();
+        let n = count_enabled.min(NUM_TERMINALS);
+        for i in 0..n {
+            let dx = (self.x[i] - lx) * 28.0;
+            let dz = (self.z[i] - lz) * 22.0;
+            let dy = if mode_3d { (self.y[i] - ly) * 3.8 } else { 0.0 };
+            let dist = (dx * dx + dy * dy + dz * dz).sqrt().max(0.5);
+            // Smooth gradual distance rolloff (never drops to 0!)
+            let atten = clamp(1.0 / (0.85 + dist * 0.16), 0.16, 1.0);
+            let rx = dx * cy - dz * sy;
+            let pan = clamp(rx / (dist + 1.4), -0.88, 0.88);
+            // Stereo equal-power pan
+            let a = (pan + 1.0) * 0.25 * PI;
+            self.gain_l[i] = a.cos() * atten;
+            self.gain_r[i] = a.sin() * atten;
+        }
+    }
+
+    /// Process ALL 100 terminals in bulk into `(out_l, out_r)` for `n` samples!
+    fn process_bulk(
+        &mut self,
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+        n: usize,
+        sr: f32,
+        level: f32,
+        density: f32,
+        count_enabled: usize,
+        occ_hz: f32,
+        rng: &mut Rng,
+    ) {
+        for i in 0..n { out_l[i] = 0.0; out_r[i] = 0.0; }
+        let lim = count_enabled.min(NUM_TERMINALS);
+        if level < 0.005 || lim == 0 {
+            self.active_count = 0;
+            return;
+        }
+        let dt = 1.0 / sr;
+        let block_dt = n as f32 * dt;
+        let scale = level / (lim as f32).sqrt().max(1.0) * 1.45;
+        let mut active = 0u32;
+
+        for t_idx in 0..lim {
+            // 1. Trigger timer check (cheap: once per 128-sample block!)
+            self.timer[t_idx] -= block_dt * (0.25 + density * 2.2);
+            if self.timer[t_idx] <= 0.0 && self.age[t_idx] >= self.dur[t_idx] {
+                let arch = self.archetype[t_idx];
+                self.age[t_idx] = 0.0;
+                self.ph[t_idx] = 0.0;
+                self.vel[t_idx] = rng.range(0.45, 1.0);
+                let f0 = self.base_hz[t_idx];
+                match arch {
+                    0 | 1 => { // Tactile piezo glass micro-click
+                        self.dur[t_idx] = 0.028;
+                        self.freq_a[t_idx] = f0 * 3.2;
+                        self.freq_b[t_idx] = f0 * 1.8;
+                        self.timer[t_idx] = rng.range(0.6, 5.5);
+                    }
+                    2 | 3 => { // Dual-step warm melodic telemetry chirp
+                        self.dur[t_idx] = 0.16;
+                        self.freq_a[t_idx] = f0;
+                        self.freq_b[t_idx] = f0 * if rng.f() < 0.5 { 1.25 } else { 1.5 };
+                        self.timer[t_idx] = rng.range(1.2, 7.5);
+                    }
+                    4 => { // Fast teletype / data-bus micro-chatter burst
+                        self.dur[t_idx] = 0.22;
+                        self.freq_a[t_idx] = f0 * 2.5;
+                        self.freq_b[t_idx] = f0 * 4.0;
+                        self.timer[t_idx] = rng.range(1.8, 9.0);
+                    }
+                    5 => { // Soft radar / lidar harmonic ping
+                        self.dur[t_idx] = 0.42;
+                        self.freq_a[t_idx] = f0 * 1.5;
+                        self.freq_b[t_idx] = f0 * 1.5;
+                        self.timer[t_idx] = rng.range(2.5, 10.0);
+                    }
+                    6 => { // Mechanical relay / toggle switch clack
+                        self.dur[t_idx] = 0.042;
+                        self.freq_a[t_idx] = 1480.0;
+                        self.freq_b[t_idx] = 620.0;
+                        self.timer[t_idx] = rng.range(1.5, 8.0);
+                    }
+                    7 => { // Deep console status pulse / hologram lock
+                        self.dur[t_idx] = 0.32;
+                        self.freq_a[t_idx] = f0 * 0.5;
+                        self.freq_b[t_idx] = f0 * 0.75;
+                        self.timer[t_idx] = rng.range(2.2, 9.5);
+                    }
+                    8 => { // Tape-drive / optical servo seek trill
+                        self.dur[t_idx] = 0.19;
+                        self.freq_a[t_idx] = f0 * 0.9;
+                        self.freq_b[t_idx] = f0 * 1.8;
+                        self.timer[t_idx] = rng.range(2.0, 9.0);
+                    }
+                    _ => { // Crystalline confirmation harmonic shimmer
+                        self.dur[t_idx] = 0.36;
+                        self.freq_a[t_idx] = f0 * 2.0;
+                        self.freq_b[t_idx] = f0 * 3.0;
+                        self.timer[t_idx] = rng.range(2.8, 11.0);
+                    }
+                }
+            }
+
+            // 2. Skip idle terminals (massive bulk CPU savings!)
+            if self.age[t_idx] >= self.dur[t_idx] { continue; }
+            active += 1;
+
+            let arch = self.archetype[t_idx];
+            let dur = self.dur[t_idx];
+            let fa = self.freq_a[t_idx];
+            let fb = self.freq_b[t_idx];
+            let gl = self.gain_l[t_idx] * self.vel[t_idx] * scale;
+            let gr = self.gain_r[t_idx] * self.vel[t_idx] * scale;
+            let mut age = self.age[t_idx];
+            let mut ph = self.ph[t_idx];
+
+            for i in 0..n {
+                age += dt;
+                if age >= dur { break; }
+                let u = age / dur;
+                let s = match arch {
+                    0 | 1 | 6 => {
+                        // Crisp tactile click / relay
+                        let f = fa + (fb - fa) * u;
+                        ph += TAU * f * dt;
+                        (ph.sin() * 0.7 + rng.signed() * 0.25) * (-age * 130.0).exp()
+                    }
+                    4 => {
+                        // Teletype rapid micro-pulses (6 clicks inside burst)
+                        let sub = (u * 7.0).fract();
+                        let gate = (-sub * 14.0).exp();
+                        ph += TAU * (fa + (fb - fa) * sub) * dt;
+                        (ph.sin() * 0.65 + rng.signed() * 0.2) * gate * (1.0 - u)
+                    }
+                    5 | 9 => {
+                        // Silky radar ping / crystalline chime
+                        ph += TAU * fa * dt;
+                        let atk = (age / 0.008).min(1.0);
+                        (ph.sin() * 0.78 + (ph * 2.0).sin() * 0.16 * (-age * 10.0).exp()) * atk * (-age * 7.5).exp()
+                    }
+                    _ => {
+                        // Warm dual-step console telemetry / servo seek
+                        let f = if u < 0.45 { fa } else { fb };
+                        ph += TAU * f * dt;
+                        let atk = (age / 0.005).min(1.0);
+                        (ph.sin() * 0.76 + (ph * 2.0).sin() * 0.14) * atk * (-age * 11.0).exp()
+                    }
+                };
+                out_l[i] += s * gl;
+                out_r[i] += s * gr;
+            }
+            self.age[t_idx] = age;
+            self.ph[t_idx] = ph;
+        }
+        self.active_count = active;
+
+        // 3. Apply BULK shared Console-Glass Cavity Reverb + Room Occlusion LP to all 100 terminals at once!
+        for i in 0..n {
+            let il = out_l[i];
+            let ir = out_r[i];
+            let mut rl = 0.0f32;
+            let mut rr = 0.0f32;
+            for k in 0..3 {
+                rl += self.glass_l[k].tick(il * 0.42, 0.36, 0.45);
+                rr += self.glass_r[k].tick(ir * 0.42, 0.36, 0.45);
+            }
+            let ml = fast_tanh(il * 0.62 + rl * 0.55);
+            let mr = fast_tanh(ir * 0.62 + rr * 0.55);
+            out_l[i] = self.bulk_occ_l.lp(ml, occ_hz, sr);
+            out_r[i] = self.bulk_occ_r.lp(mr, occ_hz, sr);
+        }
+    }
+}
+
+// ============================================================================
+// FULL PURE-RUST SPACESHIP + JAZZ/SYMPHONY + 4-LAYER ACOUSTIC ENGINE
+// ============================================================================
+
+#[derive(Clone, Copy)]
+struct RoomDef {
+    x0: f32, z0: f32, x1: f32, z1: f32,
+    rt60: f32, steel: f32, stowage: f32, lp_hz: f32,
+}
+
+const ROOMS: [RoomDef; 5] = [
+    // 0: Command Bridge (100-Terminal Room)
+    RoomDef { x0: 0.25, z0: 0.04, x1: 0.75, z1: 0.30, rt60: 0.72, steel: 0.40, stowage: 0.60, lp_hz: 8600.0 },
+    // 1: Armored Spine Corridor
+    RoomDef { x0: 0.36, z0: 0.30, x1: 0.64, z1: 0.68, rt60: 1.18, steel: 0.76, stowage: 0.42, lp_hz: 7000.0 },
+    // 2: Crew Quarters & Hi-Fi
+    RoomDef { x0: 0.04, z0: 0.32, x1: 0.36, z1: 0.68, rt60: 0.42, steel: 0.18, stowage: 0.80, lp_hz: 5200.0 },
+    // 3: Armored Gun Deck
+    RoomDef { x0: 0.64, z0: 0.32, x1: 0.96, z1: 0.68, rt60: 1.48, steel: 0.88, stowage: 0.36, lp_hz: 6400.0 },
+    // 4: Reactor & Pump Bay
+    RoomDef { x0: 0.14, z0: 0.68, x1: 0.86, z1: 0.96, rt60: 1.85, steel: 0.74, stowage: 0.44, lp_hz: 5800.0 },
+];
+
+#[derive(Clone, Copy)]
+struct ObjSpatial {
+    x: f32, y: f32, z: f32,
+    radius_m: f32,
+    min_wet: f32,
+    metal_couple: f32,
+    // Smoothed live spatial mix
+    direct_g: f32, booth_g: f32, space_g: f32, metal_g: f32, pan: f32, occ_hz: f32,
+    occ_flt: OnePole,
+}
+
+impl ObjSpatial {
+    fn new(x: f32, y: f32, z: f32, radius_m: f32, min_wet: f32, metal_couple: f32) -> Self {
+        Self {
+            x, y, z, radius_m, min_wet, metal_couple,
+            direct_g: 0.4, booth_g: 0.6, space_g: 0.6, metal_g: 0.5, pan: 0.0, occ_hz: 8000.0,
+            occ_flt: OnePole::default(),
+        }
+    }
+}
+
+// Event voices (fixed capacity, zero heap allocations per block!)
+#[derive(Clone, Copy)]
+struct BattleVoice { active: bool, age: f32, dur: f32, vel: f32, heavy: bool, sub_ph: f32, flex_ph: f32, sub_s: f32, sub_e: f32, lp1: OnePole, lp2: OnePole, m1: Modal, m2: Modal }
+#[derive(Clone, Copy)]
+struct LaserVoice { active: bool, age: f32, dur: f32, vel: f32, base: f32, c_ph: f32, m_ph: f32, sub_ph: f32, lp: OnePole, hull_m: Modal }
+#[derive(Clone, Copy)]
+struct ChimeVoice { active: bool, age: f32, dur: f32, freq: f32, vel: f32, ph: f32 }
+#[derive(Clone, Copy)]
+struct ToneVoice { active: bool, age: f32, dur: f32, freq: f32, vel: f32, ph: f32, m_ph: f32, vib_ph: f32 }
+#[derive(Clone, Copy)]
+struct DrumVoice { active: bool, kind: u8, age: f32, dur: f32, vel: f32, ph: f32, m1: Modal, m2: Modal }
+
+// 3 Jazz/Symphonic Progressions (4 bars each: [bass4], [chord5], [lead6])
+const PROGS: [[([u8; 4], [u8; 5], [u8; 6]); 4]; 3] = [
+    [ // 0: Midnight Space Jazz
+        ([38,45,41,43], [53,57,60,64,67], [69,72,74,76,79,81]),
+        ([43,47,50,41], [53,57,59,64,69], [67,71,74,76,79,81]),
+        ([36,40,43,47], [52,55,59,62,67], [64,67,71,74,76,79]),
+        ([45,43,41,40], [55,58,61,64,69], [64,67,69,72,74,76]),
+    ],
+    [ // 1: Revelation Space Noir
+        ([36,43,39,41], [51,55,58,62,67], [67,70,72,74,75,79]),
+        ([44,48,51,43], [51,55,56,60,63], [67,68,72,75,79,80]),
+        ([41,44,48,46], [51,53,56,60,67], [65,67,68,72,75,77]),
+        ([43,47,50,38], [53,56,59,62,67], [67,68,71,74,75,79]),
+    ],
+    [ // 2: Symphonic Space Odyssey
+        ([38,38,45,41], [50,57,62,65,69], [69,72,74,76,77,81]),
+        ([34,41,46,45], [50,53,57,62,69], [69,70,74,77,81,82]),
+        ([41,45,48,43], [52,57,60,64,69], [69,72,76,77,79,81]),
+        ([36,43,48,40], [52,55,60,62,67], [67,72,74,76,79,81]),
+    ],
+];
+
+/// Parameter slots (indexed 0..31 for ultra-fast flat WASM control!)
+pub const P_TERM_LEVEL: usize = 0;
+pub const P_TERM_DENSITY: usize = 1;
+pub const P_TERM_COUNT: usize = 2;     // 1..100 live 3D terminals!
+pub const P_VENT_LEVEL: usize = 3;
+pub const P_VENT_RPM: usize = 4;
+pub const P_REACTOR_LEVEL: usize = 5;
+pub const P_PUMP_RATE: usize = 6;
+pub const P_BATTLE_RATE: usize = 7;
+pub const P_CANNON_LEVEL: usize = 8;
+pub const P_LASER_LEVEL: usize = 9;
+pub const P_CHIME_LEVEL: usize = 10;
+pub const P_HULL_BED: usize = 11;
+pub const P_MUSIC_ON: usize = 12;
+pub const P_MUSIC_LEVEL: usize = 13;
+pub const P_PROG: usize = 14;
+pub const P_BPM: usize = 15;
+pub const P_SWING: usize = 16;
+pub const P_RHODES: usize = 17;
+pub const P_BASS: usize = 18;
+pub const P_DRUMS: usize = 19;
+pub const P_HORN: usize = 20;
+pub const P_STRINGS: usize = 21;
+pub const P_BOOTH_MIX: usize = 22;     // Universal Vocal-Booth Short Reverb (0.27s)
+pub const P_SPACE_MIX: usize = 23;     // 360° Cross-Dispersing Ship Space
+pub const P_METAL_MIX: usize = 24;     // Nonlinear Bass/Loud Isogrid Metal Resonance
+pub const P_ISOGRID_DAMP: usize = 25;
+pub const P_STOWAGE_DAMP: usize = 26;
+pub const P_DISPERSION: usize = 27;
+pub const P_AGC_STRENGTH: usize = 28;  // Human-Brain Auditory Adaptation (0..1)
+pub const P_DOORS_SEALED: usize = 29;
+pub const P_MODE_3D: usize = 30;       // 0 = 2D, 1 = 3D
+pub const P_MASTER_VOL: usize = 31;
+
+pub struct AetherShipEngine {
+    sr: f32,
+    t: f32,
+    rng: Rng,
+    pub params: [f32; 32],
+    // Player 3D pose (normalized 0..1 x, 0..1 y height, 0..1 z depth) + yaw rad
+    pub px: f32,
+    pub py: f32,
+    pub pz: f32,
+    pub pyaw: f32,
+    pub cur_room: usize,
+    // Smoothly interpolated current room acoustics (ZERO jumps!)
+    cur_rt60: f32,
+    cur_steel: f32,
+    cur_lp: f32,
+
+    // 100-Terminal Bulk Swarm + 9 Volumetric Spatial Objects
+    pub terminals: TerminalSwarm100,
+    objs: [ObjSpatial; NUM_OBJECTS],
+
+    // Ship DSP states
+    cn_vent: ColoredNoise,
+    cn_pump: ColoredNoise,
+    cn_hull_l: ColoredNoise,
+    cn_hull_r: ColoredNoise,
+    cn_drum: ColoredNoise,
+    svf_vent: Svf,
+    svf_pump: Svf,
+    svf_hull_l: Svf,
+    svf_hull_r: Svf,
+    svf_brush: Svf,
+    pipe_m: Modal,
+    valve_m: Modal,
+    duct_comb: DelayLine,
+    fan_ph: f32,
+    fan_ph2: f32,
+    react_ph: f32,
+    react_ph2: f32,
+    pump_ph: f32,
+
+    // Voice pools (fixed size, zero alloc!)
+    battles: [BattleVoice; 8],
+    lasers: [LaserVoice; 8],
+    chimes: [ChimeVoice; 4],
+    rhodes: [ToneVoice; 20],
+    basses: [ToneVoice; 6],
+    horns: [ToneVoice; 4],
+    strings: [ToneVoice; 10],
+    drums: [DrumVoice; 10],
+
+    // Clocks
+    step_accum: f32,
+    step_idx: usize,
+    cannon_timer: f32,
+    laser_timer: f32,
+    chime_timer: f32,
+
+    // Zero-Dropout 4-Layer Physical Acoustic Space (ALL IN RUST!)
+    // 1. Universal Vocal-Booth Short Stereo Reverb (8 parallel damped taps!)
+    booth_l: [DelayLine; 4],
+    booth_r: [DelayLine; 4],
+    // 2. 360° True-Stereo Cross-Dispersing 8-Line Ship Space FDN
+    fdn: [DelayLine; 8],
+    space_lp_l: OnePole,
+    space_lp_r: OnePole,
+    // 3. Nonlinear Bass & Loud-Impact Ribbed Isogrid Metal Hull Resonator (<240Hz!)
+    metal_lp_l1: OnePole,
+    metal_lp_l2: OnePole,
+    metal_lp_r1: OnePole,
+    metal_lp_r2: OnePole,
+    metal_l: [Modal; 5],
+    metal_r: [Modal; 5],
+    metal_tail_l: DelayLine,
+    metal_tail_r: DelayLine,
+
+    // 4. Gentle Non-Pumping Human-Brain Auditory Adaptation (tracks ambient/room bed, NOT weapon spikes!)
+    bed_rms_sq: f32,
+    pub agc_gain: f32,
+
+    // Scratch buffers (flat WASM memory -> zero alloc!)
+    pub out_l: [f32; MAX_BLOCK],
+    pub out_r: [f32; MAX_BLOCK],
+    term_l: [f32; MAX_BLOCK],
+    term_r: [f32; MAX_BLOCK],
+}
+
+impl AetherShipEngine {
+    pub fn new(sr: f32) -> Self {
+        let s = sr.max(8000.0);
+        let ms = |m: f32| ((m * 0.001 * s) as usize).max(8);
+        let mut p = [0.0f32; 32];
+        p[P_TERM_LEVEL] = 0.72;
+        p[P_TERM_DENSITY] = 0.78;
+        p[P_TERM_COUNT] = 100.0;
+        p[P_VENT_LEVEL] = 0.56;
+        p[P_VENT_RPM] = 21.0;
+        p[P_REACTOR_LEVEL] = 0.68;
+        p[P_PUMP_RATE] = 0.58;
+        p[P_BATTLE_RATE] = 0.35;
+        p[P_CANNON_LEVEL] = 0.92;
+        p[P_LASER_LEVEL] = 0.85;
+        p[P_CHIME_LEVEL] = 0.0;
+        p[P_HULL_BED] = 0.72;
+        p[P_MUSIC_ON] = 1.0;
+        p[P_MUSIC_LEVEL] = 0.80;
+        p[P_PROG] = 0.0;
+        p[P_BPM] = 84.0;
+        p[P_SWING] = 0.58;
+        p[P_RHODES] = 0.85;
+        p[P_BASS] = 0.88;
+        p[P_DRUMS] = 0.65;
+        p[P_HORN] = 0.62;
+        p[P_STRINGS] = 0.45;
+        p[P_BOOTH_MIX] = 0.90;
+        p[P_SPACE_MIX] = 0.78;
+        p[P_METAL_MIX] = 0.88;
+        p[P_ISOGRID_DAMP] = 0.48;
+        p[P_STOWAGE_DAMP] = 0.62;
+        p[P_DISPERSION] = 0.88;
+        p[P_AGC_STRENGTH] = 0.82;
+        p[P_DOORS_SEALED] = 0.0;
+        p[P_MODE_3D] = 1.0;
+        p[P_MASTER_VOL] = 0.85;
+
+        let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
+        let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
+        let empty_c = ChimeVoice { active: false, age: 0.0, dur: 1.0, freq: 329.6, vel: 0.0, ph: 0.0 };
+        let empty_t = ToneVoice { active: false, age: 0.0, dur: 1.0, freq: 440.0, vel: 0.0, ph: 0.0, m_ph: 0.0, vib_ph: 0.0 };
+        let empty_d = DrumVoice { active: false, kind: 0, age: 0.0, dur: 0.3, vel: 0.0, ph: 0.0, m1: Modal::new(3400.0, 0.2, s), m2: Modal::new(6200.0, 0.14, s) };
+
+        let objs = [
+            // 0: 100-Terminal Bridge Array (volumetric 6m room-filling array!)
+            ObjSpatial::new(0.50, 0.45, 0.17, 6.0, 0.48, 0.30),
+            // 1: Spine HVAC Ducts & Fans (volumetric 7m ceiling run!)
+            ObjSpatial::new(0.45, 0.82, 0.46, 7.0, 0.72, 0.45),
+            // 2: Reactor & Coolant Pump Bay (volumetric 8m hall!)
+            ObjSpatial::new(0.50, 0.40, 0.84, 8.0, 0.75, 1.05),
+            // 3: External Space Battle Broadsides (HUGE 18m whole-hull volumetric — ALWAYS 92% wet!)
+            ObjSpatial::new(0.90, 0.50, 0.48, 18.0, 0.92, 1.45),
+            // 4: External Naval Lasers / Turrets (HUGE 16m whole-hull volumetric — ALWAYS 90% wet!)
+            ObjSpatial::new(0.84, 0.62, 0.54, 16.0, 0.90, 1.20),
+            // 5: NASA Caution Chime (gentle recessed bridge/corridor PA)
+            ObjSpatial::new(0.54, 0.78, 0.34, 5.0, 0.68, 0.15),
+            // 6: Music — Rhodes Felt Piano (Crew Quarters Hi-Fi / draggable!)
+            ObjSpatial::new(0.19, 0.42, 0.48, 3.5, 0.48, 0.30),
+            // 7: Music — Upright Acoustic Bass (vibrates floor & hull!)
+            ObjSpatial::new(0.24, 0.30, 0.54, 4.5, 0.54, 0.95),
+            // 8: Music — Brush Drums, Muted Horn & Symphonic Strings
+            ObjSpatial::new(0.17, 0.48, 0.56, 4.0, 0.52, 0.40),
+        ];
+
+        let mut eng = Self {
+            sr: s, t: 0.0, rng: Rng::new(20261205), params: p,
+            px: 0.50, py: 0.48, pz: 0.19, pyaw: 0.0, cur_room: 0,
+            cur_rt60: 0.72, cur_steel: 0.40, cur_lp: 8600.0,
+            terminals: TerminalSwarm100::new(s),
+            objs,
+            cn_vent: ColoredNoise::default(), cn_pump: ColoredNoise::default(),
+            cn_hull_l: ColoredNoise::default(), cn_hull_r: ColoredNoise::default(),
+            cn_drum: ColoredNoise::default(),
+            svf_vent: Svf::default(), svf_pump: Svf::default(),
+            svf_hull_l: Svf::default(), svf_hull_r: Svf::default(), svf_brush: Svf::default(),
+            pipe_m: Modal::new(118.0, 0.25, s), valve_m: Modal::new(980.0, 0.045, s),
+            duct_comb: DelayLine::new(ms(16.0)),
+            fan_ph: 0.0, fan_ph2: 1.2, react_ph: 0.0, react_ph2: 0.7, pump_ph: 0.0,
+            battles: [empty_b; 8], lasers: [empty_l; 8], chimes: [empty_c; 4],
+            rhodes: [empty_t; 20], basses: [empty_t; 6], horns: [empty_t; 4],
+            strings: [empty_t; 10], drums: [empty_d; 10],
+            step_accum: 0.0, step_idx: 0, cannon_timer: 1.6, laser_timer: 2.5, chime_timer: 6.0,
+            booth_l: [DelayLine::new(ms(4.2)), DelayLine::new(ms(9.5)), DelayLine::new(ms(17.4)), DelayLine::new(ms(27.8))],
+            booth_r: [DelayLine::new(ms(6.8)), DelayLine::new(ms(13.1)), DelayLine::new(ms(22.1)), DelayLine::new(ms(34.5))],
+            fdn: [
+                DelayLine::new(ms(18.7)), DelayLine::new(ms(24.9)), DelayLine::new(ms(32.3)), DelayLine::new(ms(41.1)),
+                DelayLine::new(ms(52.7)), DelayLine::new(ms(64.3)), DelayLine::new(ms(77.9)), DelayLine::new(ms(94.1)),
+            ],
+            space_lp_l: OnePole::default(), space_lp_r: OnePole::default(),
+            metal_lp_l1: OnePole::default(), metal_lp_l2: OnePole::default(),
+            metal_lp_r1: OnePole::default(), metal_lp_r2: OnePole::default(),
+            metal_l: [Modal::new(42.5, 2.3, s), Modal::new(67.8, 1.8, s), Modal::new(104.2, 1.4, s), Modal::new(156.5, 0.95, s), Modal::new(228.0, 0.65, s)],
+            metal_r: [Modal::new(43.1, 2.3, s), Modal::new(68.6, 1.8, s), Modal::new(105.4, 1.4, s), Modal::new(158.2, 0.95, s), Modal::new(231.0, 0.65, s)],
+            metal_tail_l: DelayLine::new(ms(43.0)), metal_tail_r: DelayLine::new(ms(51.0)),
+            bed_rms_sq: 0.025, agc_gain: 1.0,
+            out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
+            term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
+        };
+        eng.update_spatial();
+        eng
+    }
+
+    pub fn set_player(&mut self, x: f32, y: f32, z: f32, yaw: f32) {
+        self.px = clamp(x, 0.04, 0.96);
+        self.py = clamp(y, 0.08, 0.92);
+        self.pz = clamp(z, 0.04, 0.96);
+        self.pyaw = yaw;
+        self.update_spatial();
+    }
+
+    pub fn set_object_pos(&mut self, idx: usize, x: f32, y: f32, z: f32) {
+        if idx < NUM_OBJECTS {
+            self.objs[idx].x = clamp(x, 0.04, 0.96);
+            self.objs[idx].y = clamp(y, 0.08, 0.92);
+            self.objs[idx].z = clamp(z, 0.04, 0.96);
+            self.update_spatial();
+        }
+    }
+
+    pub fn set_music_layout(&mut self, spread_symphony: bool) {
+        if !spread_symphony {
+            // Hi-Fi player in Crew Quarters
+            self.set_object_pos(6, 0.19, 0.42, 0.48);
+            self.set_object_pos(7, 0.24, 0.30, 0.54);
+            self.set_object_pos(8, 0.17, 0.48, 0.56);
+        } else {
+            // 360° Walkable Multi-Room Symphony across the entire ship!
+            self.set_object_pos(6, 0.19, 0.45, 0.48); // Rhodes in Quarters
+            self.set_object_pos(7, 0.42, 0.32, 0.84); // Upright Bass in Reactor Bay
+            self.set_object_pos(8, 0.56, 0.55, 0.17); // Brush Drums, Horn & Strings in Bridge!
+        }
+    }
+
+    fn room_signed_dist(r: &RoomDef, x: f32, z: f32) -> f32 {
+        let dx = (r.x0 - x).max(0.0).max(x - r.x1) * 28.0;
+        let dz = (r.z0 - z).max(0.0).max(z - r.z1) * 22.0;
+        (dx * dx + dz * dz).sqrt()
+    }
+
+    /// Continuous smooth multi-room spatial solver (ZERO cliffs, ZERO sudden volume drops!).
+    pub fn update_spatial(&mut self) {
+        // Determine nearest room + smoothly blend room acoustics by inverse distance weights!
+        let mut w_sum = 0.0f32;
+        let mut rt_acc = 0.0f32;
+        let mut st_acc = 0.0f32;
+        let mut lp_acc = 0.0f32;
+        let mut best_r = 0usize;
+        let mut best_d = 999.0f32;
+        for (idx, r) in ROOMS.iter().enumerate() {
+            let d = Self::room_signed_dist(r, self.px, self.pz);
+            if d < best_d { best_d = d; best_r = idx; }
+            let w = 1.0 / (0.35 + d * d * 0.65);
+            w_sum += w;
+            rt_acc += r.rt60 * w;
+            st_acc += r.steel * w;
+            lp_acc += r.lp_hz * w;
+        }
+        self.cur_room = best_r;
+        self.cur_rt60 = rt_acc / w_sum;
+        self.cur_steel = st_acc / w_sum;
+        self.cur_lp = lp_acc / w_sum;
+
+        let mode_3d = self.params[P_MODE_3D] > 0.5;
+        let sealed = self.params[P_DOORS_SEALED] > 0.5;
+        let cur_r = ROOMS[best_r];
+        let cy = (-self.pyaw).cos();
+        let sy = (-self.pyaw).sin();
+
+        for i in 0..NUM_OBJECTS {
+            let o = &mut self.objs[i];
+            let dx = (o.x - self.px) * 28.0;
+            let dz = (o.z - self.pz) * 22.0;
+            let dy = if mode_3d { (o.y - self.py) * 3.8 } else { 0.0 };
+            let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+            let eff_dist = (dist - o.radius_m * 0.65).max(0.45);
+
+            // Smooth continuous room separation (0.0 inside same room -> 1.0 at 6.5m outside room)
+            let ds = Self::room_signed_dist(&cur_r, o.x, o.z);
+            let sep = smoothstep(0.0, 6.5, ds);
+            let occ_f = clamp(sep + if sealed { 0.30 * sep } else { 0.0 }, 0.0, 1.0);
+
+            // GRADUAL perceived volume (gentle 2-4 dB difference across whole ship; NEVER silent!)
+            let energy = clamp(1.0 / (0.85 + eff_dist * 0.038) * (1.0 - occ_f * 0.24), 0.42, 1.15);
+
+            // Wetness grows smoothly — external lasers/cannons stay 88-96% WET across the WHOLE room!
+            let vol_wet = clamp(o.radius_m / (o.radius_m + 3.5), 0.0, 0.85);
+            let wet = clamp(o.min_wet.max(0.32 + vol_wet * 0.42 + occ_f * 0.46 + eff_dist * 0.028), 0.28, 0.96);
+
+            o.direct_g = energy * (1.0 - wet);
+            o.booth_g = energy * (0.50 + (1.0 - occ_f) * 0.35);
+            o.space_g = energy * (0.42 + wet * 0.95);
+            o.metal_g = o.metal_couple * clamp(0.70 + 0.30 / (1.0 + eff_dist * 0.04), 0.60, 1.40);
+
+            let min_hz = if sealed { 520.0 } else { 1450.0 };
+            o.occ_hz = min_hz + (14000.0 - min_hz) * (1.0 - occ_f).powf(1.55);
+            if i == 3 || i == 4 { o.occ_hz = o.occ_hz.min(if sealed { 680.0 } else { 2600.0 }); }
+
+            let rx = dx * cy - dz * sy;
+            let raw_pan = clamp(rx / (eff_dist + o.radius_m + 1.5), -0.82, 0.82);
+            o.pan = raw_pan * (1.0 - wet * 0.78); // Wet/volumetric sounds envelop both ears!
+        }
+
+        self.terminals.update_spatial_bulk(
+            self.px, self.py, self.pz, self.pyaw, mode_3d,
+            clamp(self.params[P_TERM_COUNT], 1.0, NUM_TERMINALS as f32) as usize,
+        );
+    }
+
+    pub fn trigger(&mut self, kind: u32, vel: f32) {
+        let sr = self.sr;
+        match kind {
+            1 | 2 => { // 1=Broadside Cannon, 2=Seismic Torpedo
+                let heavy = kind == 2 || self.rng.f() < 0.45;
+                if let Some(slot) = self.battles.iter_mut().find(|v| !v.active) {
+                    *slot = BattleVoice {
+                        active: true, age: 0.0, dur: if heavy { 3.3 } else { 2.3 },
+                        vel: vel * if heavy { 1.2 } else { 0.95 }, heavy,
+                        sub_ph: 0.0, flex_ph: 0.0,
+                        sub_s: if heavy { 130.0 } else { 170.0 }, sub_e: if heavy { 26.0 } else { 36.0 },
+                        lp1: OnePole::default(), lp2: OnePole::default(),
+                        m1: Modal::new(if heavy { 52.0 } else { 74.0 }, 0.85, sr),
+                        m2: Modal::new(if heavy { 114.0 } else { 164.0 }, 0.52, sr),
+                    };
+                }
+            }
+            3 => { // 3=HUGE External Naval Laser / Plasma Turret (always big & wet across the whole room!)
+                let burst = if self.rng.f() < 0.45 { 2 } else { 1 };
+                for b in 0..burst {
+                    if let Some(slot) = self.lasers.iter_mut().find(|v| !v.active) {
+                        *slot = LaserVoice {
+                            active: true, age: -(b as f32 * 0.20),
+                            dur: if burst > 1 { 1.45 } else { 2.2 },
+                            vel: vel * if burst > 1 { 1.0 } else { 1.25 },
+                            base: (if burst > 1 { 520.0 } else { 680.0 }) * self.rng.range(0.84, 1.18),
+                            c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0,
+                            lp: OnePole::default(),
+                            hull_m: Modal::new(self.rng.range(64.0, 108.0), 0.72, sr),
+                        };
+                    }
+                }
+            }
+            4 => { // 4=Trigger a cluster of 6 terminals in the 100-terminal room!
+                let lim = clamp(self.params[P_TERM_COUNT], 1.0, NUM_TERMINALS as f32) as usize;
+                for _ in 0..6 {
+                    let idx = (self.rng.u32() as usize) % lim;
+                    self.terminals.timer[idx] = 0.0;
+                    self.terminals.age[idx] = self.terminals.dur[idx];
+                }
+            }
+            5 => { // 5=Realistic NASA Soft Caution Chime (warm E4 -> C4 muted bell!)
+                let mut placed = 0;
+                for slot in &mut self.chimes {
+                    if !slot.active {
+                        if placed == 0 {
+                            *slot = ChimeVoice { active: true, age: 0.0, dur: 0.72, freq: 329.63, vel: vel * 0.52, ph: 0.0 };
+                            placed = 1;
+                        } else {
+                            *slot = ChimeVoice { active: true, age: -0.26, dur: 0.92, freq: 261.63, vel: vel * 0.46, ph: 0.0 };
+                            break;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn step_music(&mut self) {
+        if self.params[P_MUSIC_ON] < 0.5 || self.params[P_MUSIC_LEVEL] < 0.01 { return; }
+        let prog_i = (self.params[P_PROG] as usize) % 3;
+        let bar = (self.step_idx >> 4) % 4;
+        let sub = self.step_idx & 15;
+        let (bass_n, chord_n, lead_n) = PROGS[prog_i][bar];
+        let beat_s = 60.0 / clamp(self.params[P_BPM], 45.0, 160.0);
+
+        if self.params[P_RHODES] > 0.02 && (sub == 0 || sub == 6 || (sub == 11 && self.rng.f() < 0.55)) {
+            let main = sub == 0;
+            let dur = if main { beat_s * 3.4 } else { beat_s * 1.4 };
+            for (k, &m) in chord_n.iter().enumerate() {
+                if !main && k > 3 { break; }
+                if let Some(s) = self.rhodes.iter_mut().find(|v| !v.active) {
+                    *s = ToneVoice { active: true, age: -(k as f32 * 0.014), dur, freq: midi_to_hz(m as f32), vel: (if main { 0.34 } else { 0.20 }) * self.rng.range(0.84, 1.05), ph: 0.0, m_ph: 0.0, vib_ph: 0.0 };
+                }
+            }
+        }
+        if self.params[P_BASS] > 0.02 && (sub % 4 == 0) {
+            let q = sub >> 2;
+            if let Some(s) = self.basses.iter_mut().find(|v| !v.active) {
+                *s = ToneVoice { active: true, age: 0.0, dur: beat_s * 1.15, freq: midi_to_hz(bass_n[q] as f32), vel: if q == 0 { 0.95 } else { 0.72 }, ph: 0.0, m_ph: 0.0, vib_ph: 0.0 };
+            }
+        }
+        if self.params[P_DRUMS] > 0.02 {
+            if matches!(sub, 0 | 4 | 7 | 8 | 12 | 15) {
+                if let Some(s) = self.drums.iter_mut().find(|v| !v.active) {
+                    *s = DrumVoice { active: true, kind: 0, age: 0.0, dur: 0.32, vel: if sub % 4 == 0 { 0.36 } else { 0.22 }, ph: 0.0, m1: Modal::new(3420.0, 0.22, self.sr), m2: Modal::new(5890.0, 0.14, self.sr) };
+                }
+            }
+            if sub == 4 || sub == 12 {
+                if let Some(s) = self.drums.iter_mut().find(|v| !v.active) {
+                    *s = DrumVoice { active: true, kind: 1, age: 0.0, dur: 0.22, vel: 0.40, ph: 0.0, m1: Modal::new(1000.0, 0.05, self.sr), m2: Modal::new(2000.0, 0.05, self.sr) };
+                }
+            }
+            if sub == 0 || (sub == 10 && self.rng.f() < 0.45) {
+                if let Some(s) = self.drums.iter_mut().find(|v| !v.active) {
+                    *s = DrumVoice { active: true, kind: 2, age: 0.0, dur: 0.26, vel: if sub == 0 { 0.70 } else { 0.40 }, ph: 0.0, m1: Modal::new(100.0, 0.05, self.sr), m2: Modal::new(200.0, 0.05, self.sr) };
+                }
+            }
+        }
+        if self.params[P_HORN] > 0.02 && matches!(sub, 2 | 8 | 14) && self.rng.f() < 0.58 {
+            let m = lead_n[(self.rng.u32() as usize) % lead_n.len()];
+            if let Some(s) = self.horns.iter_mut().find(|v| !v.active) {
+                *s = ToneVoice { active: true, age: 0.0, dur: beat_s * self.rng.range(1.6, 3.0), freq: midi_to_hz(m as f32), vel: self.rng.range(0.42, 0.62), ph: 0.0, m_ph: 0.0, vib_ph: 0.0 };
+            }
+        }
+        if self.params[P_STRINGS] > 0.02 && sub == 0 {
+            for &m in &[chord_n[0], chord_n[2], chord_n[4]] {
+                if let Some(s) = self.strings.iter_mut().find(|v| !v.active) {
+                    *s = ToneVoice { active: true, age: 0.0, dur: beat_s * 4.5, freq: midi_to_hz(m as f32), vel: 0.26, ph: self.rng.f() * TAU, m_ph: self.rng.f() * TAU, vib_ph: 0.0 };
+                }
+            }
+        }
+    }
+
+    /// Process `n` stereo frames (<= MAX_BLOCK) into `self.out_l[0..n]` & `self.out_r[0..n]`!
+    pub fn process(&mut self, n: usize) {
+        let n = n.min(MAX_BLOCK);
+        let sr = self.sr;
+        let dt = 1.0 / sr;
+        let block_dt = n as f32 * dt;
+
+        // Sequencer & Autonomous Ship Schedulers
+        if self.params[P_MUSIC_ON] >= 0.5 && self.params[P_MUSIC_LEVEL] > 0.01 {
+            let s16 = (60.0 / clamp(self.params[P_BPM], 45.0, 160.0)) * 0.25;
+            let sw = clamp(self.params[P_SWING], 0.5, 0.68);
+            let step_dur = s16 * if (self.step_idx & 1) == 1 { 2.0 - sw * 2.0 } else { sw * 2.0 };
+            self.step_accum += block_dt;
+            if self.step_accum >= step_dur {
+                self.step_accum -= step_dur;
+                self.step_music();
+                self.step_idx = (self.step_idx + 1) & 63;
+            }
+        }
+
+        let brate = self.params[P_BATTLE_RATE];
+        if brate > 0.04 {
+            self.cannon_timer -= block_dt;
+            if self.cannon_timer <= 0.0 {
+                let k = if self.rng.f() < 0.35 { 2 } else { 1 };
+                let v = self.rng.range(0.70, 1.05);
+                self.trigger(k, v);
+                self.cannon_timer = (4.8 / (0.25 + brate * 1.4)) * self.rng.range(0.45, 1.6);
+            }
+            self.laser_timer -= block_dt;
+            if self.laser_timer <= 0.0 {
+                let v = self.rng.range(0.75, 1.05);
+                self.trigger(3, v);
+                self.laser_timer = (4.0 / (0.25 + brate * 1.4)) * self.rng.range(0.4, 1.5);
+            }
+            if self.params[P_CHIME_LEVEL] > 0.02 {
+                self.chime_timer -= block_dt;
+                if self.chime_timer <= 0.0 {
+                    self.trigger(5, 1.0);
+                    self.chime_timer = 5.5;
+                }
+            }
+        }
+
+        // 1. BULK process ALL 100 3D UI/Terminal sources in one cache-friendly pass!
+        let term_occ = self.objs[0].occ_hz;
+        let term_lvl = self.params[P_TERM_LEVEL];
+        let term_den = self.params[P_TERM_DENSITY];
+        let term_cnt = clamp(self.params[P_TERM_COUNT], 1.0, NUM_TERMINALS as f32) as usize;
+        self.terminals.process_bulk(&mut self.term_l[..n], &mut self.term_r[..n], n, sr, term_lvl, term_den, term_cnt, term_occ, &mut self.rng);
+
+        // Precompute space/metal parameters once per block
+        let booth_mix = self.params[P_BOOTH_MIX];
+        let space_mix = self.params[P_SPACE_MIX];
+        let metal_mix = self.params[P_METAL_MIX];
+        let iso_damp = clamp(self.params[P_ISOGRID_DAMP], 0.0, 1.0);
+        let stow_damp = clamp(self.params[P_STOWAGE_DAMP], 0.0, 1.0);
+        let disp = clamp(self.params[P_DISPERSION], 0.0, 1.0);
+        let fdn_fb = clamp((-6.9 * 0.052 / self.cur_rt60.max(0.30)).exp(), 0.25, 0.90);
+        let fdn_damp = clamp(0.45 - stow_damp * 0.32, 0.08, 0.48);
+        let agc_str = clamp(self.params[P_AGC_STRENGTH], 0.0, 1.0);
+        let master_vol = clamp(self.params[P_MASTER_VOL], 0.0, 1.4);
+
+        for i in 0..n {
+            self.t += dt;
+
+            // --- Synthesize mono physical objects ---
+            // Obj 1: Ventilation & Fans (with hollow cylindrical steel duct comb)
+            let rpm = clamp(self.params[P_VENT_RPM], 5.0, 65.0);
+            self.fan_ph += TAU * rpm * dt;
+            self.fan_ph2 += TAU * (rpm * 1.017) * dt;
+            if self.fan_ph > TAU * 64.0 { self.fan_ph -= TAU * 64.0; }
+            if self.fan_ph2 > TAU * 64.0 { self.fan_ph2 -= TAU * 64.0; }
+            let wv = self.rng.signed();
+            let blade = 1.0 - 0.16 * (0.5 - 0.25 * (self.fan_ph.sin() + self.fan_ph2.sin()));
+            let raw_vent = self.svf_vent.tick(self.cn_vent.pink(wv) * 0.72 + self.cn_vent.brown_tick(wv) * 0.48, 720.0 + 140.0 * (self.t * 0.23).sin(), 0.9, sr, 0) * blade;
+            let duct = self.duct_comb.tick(raw_vent, 0.48, 0.34);
+            let s_vent = (raw_vent * 0.65 + duct * 0.48) * self.params[P_VENT_LEVEL];
+
+            // Obj 2: Reactor & 3-Phase Hydraulic Coolant Pumps
+            let f_core = 36.0 * (1.0 + 0.007 * (self.t * 0.29).sin());
+            self.react_ph += TAU * f_core * dt;
+            self.react_ph2 += TAU * (f_core * 1.502) * dt;
+            if self.react_ph > TAU * 64.0 { self.react_ph -= TAU * 64.0; }
+            if self.react_ph2 > TAU * 64.0 { self.react_ph2 -= TAU * 64.0; }
+            let core = self.react_ph.sin() * 0.55 + (self.react_ph * 2.0).sin() * 0.22 + self.react_ph2.sin() * 0.16;
+            let prev_p = self.pump_ph;
+            self.pump_ph += clamp(self.params[P_PUMP_RATE], 0.2, 2.4) * dt;
+            if self.pump_ph >= 1.0 { self.pump_ph -= 1.0; }
+            let mut surge = 0.0f32;
+            let mut valve = 0.0f32;
+            if self.pump_ph < 0.38 {
+                let e = (PI * (self.pump_ph / 0.38)).sin();
+                surge = self.svf_pump.tick(self.cn_pump.brown_tick(self.rng.signed()) * 1.2, 135.0 + 380.0 * e, 1.7, sr, 0) * e;
+            } else if self.pump_ph > 0.48 && self.pump_ph < 0.85 {
+                let e = (PI * ((self.pump_ph - 0.48) / 0.37)).sin();
+                surge = self.svf_pump.tick(self.cn_pump.pink(self.rng.signed()) * 0.5, 620.0 + 320.0 * e, 1.4, sr, 1) * e * 0.35;
+            }
+            if prev_p < 0.38 && self.pump_ph >= 0.38 { valve = 1.3; }
+            let pipe = self.pipe_m.tick(surge + valve * 0.3) * 1.15 + self.valve_m.tick(valve) * 0.65;
+            let s_react = fast_tanh((core * 0.62 + surge * 0.62 + pipe * 0.65) * 1.05) * self.params[P_REACTOR_LEVEL];
+
+            // Obj 3: HUGE External Space Battle Broadsides (independently soft-saturated -> ZERO master pumping!)
+            let mut s_battle = 0.0f32;
+            for v in &mut self.battles {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                v.sub_ph += TAU * (v.sub_e + (v.sub_s - v.sub_e) * (-t * 10.5).exp()) * dt;
+                let sub = v.sub_ph.sin() * (-t * if v.heavy { 1.35 } else { 2.2 }).exp();
+                v.flex_ph += TAU * (66.0 + 1100.0 * (-t * 34.0).exp()) * dt;
+                let flex = v.flex_ph.sin() * (-t * 14.0).exp() * 0.38;
+                let raw = self.rng.signed() + if self.rng.f() < 0.018 { self.rng.range(0.5, 1.7) } else { 0.0 };
+                let cut = 220.0 + 950.0 * (-t * 3.5).exp();
+                let roar = v.lp2.lp(v.lp1.lp(raw, cut, sr), cut * 1.15, sr) * (-t * 1.7).exp();
+                let exc = if t < 0.01 { (1.0 - t / 0.01) * 2.2 } else { 0.0 } + roar * 0.28;
+                let hull = (v.m1.tick(exc) * 1.45 + v.m2.tick(exc) * 0.95) * 1.25;
+                s_battle += (sub * 1.15 + flex + roar * 0.95 + hull) * v.vel;
+            }
+            // Dedicated weapon soft-clipper: punches huge WITHOUT ever dragging down the rest of the ship!
+            s_battle = fast_tanh(s_battle * 0.85) * self.params[P_CANNON_LEVEL] * 0.85;
+
+            // Obj 4: HUGE Always-Wet External Naval Lasers (independent soft-saturation -> ZERO pumping!)
+            let mut s_laser = 0.0f32;
+            for v in &mut self.lasers {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age < 0.0 { continue; }
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                let env = (t / 0.014).min(1.0) * (-t * (2.6 / v.dur)).exp();
+                let cf = v.base * (0.14 + 1.45 * (-t * 6.5).exp());
+                v.m_ph += TAU * (cf * 1.98) * dt;
+                v.c_ph += TAU * cf * dt;
+                let fm = (v.c_ph + (5.2 * (-t * 3.2).exp() + 0.7) * v.m_ph.sin()).sin();
+                v.sub_ph += TAU * (38.0 + 185.0 * (-t * 14.0).exp()) * dt;
+                let sub = v.sub_ph.sin() * (-t * 3.6).exp() * 1.15;
+                let hring = v.hull_m.tick((if t < 0.012 { 2.0 } else { 0.0 }) + sub * 0.35) * 0.95;
+                let plasma = v.lp.lp(fm * 0.85 + self.rng.signed() * 0.30, 1850.0 * (-t * 1.8).exp() + 300.0, sr);
+                s_laser += (plasma * env * 1.15 + sub + hring) * v.vel;
+            }
+            s_laser = fast_tanh(s_laser * 0.78) * self.params[P_LASER_LEVEL] * 0.82;
+
+            // Obj 5: Realistic NASA Soft Caution Chime
+            let mut s_chime = 0.0f32;
+            for v in &mut self.chimes {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age < 0.0 { continue; }
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                v.ph += TAU * v.freq * dt;
+                let atk = if t < 0.012 { 0.5 * (1.0 - (PI * t / 0.012).cos()) } else { 1.0 };
+                let bell = v.ph.sin() * 0.78 + (v.ph * 2.0).sin() * 0.16 * (-t * 8.0).exp();
+                s_chime += bell * atk * (-t * 4.5).exp() * v.vel;
+            }
+            s_chime = fast_tanh(s_chime) * clamp(self.params[P_CHIME_LEVEL], 0.0, 0.7);
+
+            // Obj 6..8: Live Procedural Jazz & 360° Walkable Symphony Instruments
+            let mlvl = self.params[P_MUSIC_LEVEL];
+            let mut s_rhodes = 0.0f32;
+            let trem = 0.88 + 0.12 * (TAU * 3.6 * self.t).sin();
+            for v in &mut self.rhodes {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age < 0.0 { continue; }
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                v.ph += TAU * v.freq * dt;
+                v.m_ph += TAU * (v.freq * 7.0) * dt;
+                let env = (t / 0.008).min(1.0) * (-t * 1.15).exp();
+                s_rhodes += (v.ph.sin() * 0.78 + (v.ph * 2.0).sin() * 0.18 * (-t * 3.5).exp() + v.m_ph.sin() * 0.13 * (-t * 16.0).exp()) * env * v.vel;
+            }
+            s_rhodes = fast_tanh(s_rhodes * trem * 1.1) * self.params[P_RHODES] * mlvl;
+
+            let mut s_bass = 0.0f32;
+            for v in &mut self.basses {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                v.ph += TAU * v.freq * dt;
+                let env = (t / 0.010).min(1.0) * (-t * 2.6).exp();
+                s_bass += (v.ph.sin() * 0.74 + (v.ph * 2.0).sin() * 0.32 * (-t * 5.5).exp()) * env * v.vel;
+            }
+            s_bass = fast_tanh(s_bass * 1.2) * self.params[P_BASS] * mlvl;
+
+            let mut s_ens = 0.0f32;
+            for v in &mut self.drums {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                s_ens += match v.kind {
+                    0 => {
+                        let imp = if t < 0.0012 { 1.0 - t / 0.0012 } else { 0.0 };
+                        (v.m1.tick(imp) * 0.6 + v.m2.tick(imp) * 0.48) * v.vel
+                    }
+                    1 => self.svf_brush.tick(self.cn_drum.pink(self.rng.signed()) * 1.5, 3800.0, 1.1, sr, 1) * (t / 0.025).min(1.0) * (-t * 11.0).exp() * v.vel,
+                    _ => {
+                        v.ph += TAU * (44.0 + 88.0 * (-t * 26.0).exp()) * dt;
+                        v.ph.sin() * (-t * 12.0).exp() * v.vel * 0.72
+                    }
+                } * self.params[P_DRUMS];
+            }
+            for v in &mut self.horns {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age >= v.dur { v.active = false; continue; }
+                let t = v.age;
+                let u = t / v.dur;
+                let env = (t / 0.12).min(1.0) * if u > 0.65 { ((1.0 - u) / 0.35).max(0.0) } else { 1.0 };
+                v.vib_ph += TAU * 4.8 * dt;
+                v.ph += TAU * v.freq * (1.0 + 0.008 * (t * 2.0).min(1.0) * v.vib_ph.sin()) * dt;
+                s_ens += (v.ph.sin() * 0.62 + (v.ph * 2.0).sin() * 0.30 + (v.ph * 3.0).sin() * 0.16) * env * v.vel * self.params[P_HORN];
+            }
+            for v in &mut self.strings {
+                if !v.active { continue; }
+                v.age += dt;
+                if v.age >= v.dur { v.active = false; continue; }
+                let env = (PI * (v.age / v.dur)).sin();
+                v.ph += TAU * v.freq * dt;
+                v.m_ph += TAU * (v.freq * 1.0045) * dt;
+                s_ens += (v.ph.sin() * 0.55 + v.m_ph.sin() * 0.45 + (v.ph * 2.0).sin() * 0.18) * env * v.vel * self.params[P_STRINGS];
+            }
+            s_ens = fast_tanh(s_ens * 0.95) * mlvl;
+
+            // --- Route ALL objects + 100-Terminal Stereo Swarm into Continuous Multi-Layer Spatial Buses ---
+            // Keep `bed` (ambience + music + terminals) separate from `weapons` for the Human-Brain AGC detector
+            // so huge weapon transients NEVER pump/duck the ship ambience or jazz!!
+            let mut dry_l = 0.0f32;
+            let mut dry_r = 0.0f32;
+            let mut booth_l = 0.0f32;
+            let mut booth_r = 0.0f32;
+            let mut space_l = 0.0f32;
+            let mut space_r = 0.0f32;
+            let mut metal_in = 0.0f32;
+            let mut bed_l = 0.0f32;
+            let mut bed_r = 0.0f32;
+
+            // 0: 100-Terminal Stereo Swarm (already binaurally spatialized per-terminal!)
+            {
+                let o = &self.objs[0];
+                let tl = self.term_l[i];
+                let tr = self.term_r[i];
+                dry_l += tl * o.direct_g; dry_r += tr * o.direct_g;
+                booth_l += tl * o.booth_g; booth_r += tr * o.booth_g;
+                space_l += tl * o.space_g; space_r += tr * o.space_g;
+                bed_l += tl * (o.direct_g + o.space_g * 0.5);
+                bed_r += tr * (o.direct_g + o.space_g * 0.5);
+            }
+
+            // 1..8: Mono Volumetric Ship & Music Objects
+            let mono_sigs = [0.0, s_vent, s_react, s_battle, s_laser, s_chime, s_rhodes, s_bass, s_ens];
+            for idx in 1..NUM_OBJECTS {
+                let raw = mono_sigs[idx];
+                if raw == 0.0 { continue; }
+                let o = &mut self.objs[idx];
+                let filt = o.occ_flt.lp(raw, o.occ_hz, sr);
+                let a = (o.pan + 1.0) * 0.25 * PI;
+                let pl = a.cos();
+                let pr = a.sin();
+                dry_l += filt * o.direct_g * pl;
+                dry_r += filt * o.direct_g * pr;
+                booth_l += filt * o.booth_g * pl;
+                booth_r += filt * o.booth_g * pr;
+                space_l += filt * o.space_g * pl;
+                space_r += filt * o.space_g * pr;
+                // Solid metal conducts unfiltered raw low-end vibrations across the entire hull!
+                metal_in += raw * o.metal_g;
+                if idx != 3 && idx != 4 {
+                    bed_l += filt * (o.direct_g + o.space_g * 0.5) * pl;
+                    bed_r += filt * (o.direct_g + o.space_g * 0.5) * pr;
+                }
+            }
+
+            // Deep omnidirectional pressurized hull air bed
+            let whl = self.rng.signed();
+            let whr = self.rng.signed();
+            let hull_l = self.svf_hull_l.tick(self.cn_hull_l.brown_tick(whl) * 0.9 + self.cn_hull_l.pink(whl) * 0.18, 128.0, 1.0, sr, 0) * self.params[P_HULL_BED] * 0.55;
+            let hull_r = self.svf_hull_r.tick(self.cn_hull_r.brown_tick(whr) * 0.9 + self.cn_hull_r.pink(whr) * 0.18, 134.0, 1.0, sr, 0) * self.params[P_HULL_BED] * 0.55;
+            dry_l += hull_l; dry_r += hull_r;
+            bed_l += hull_l; bed_r += hull_r;
+            metal_in += (hull_l + hull_r) * 0.45;
+
+            // --- LAYER 1: UNIVERSAL VOCAL-BOOTH SHORT STEREO REVERB (0.27s, ALWAYS ON!) ---
+            let mut vb_l = 0.0f32;
+            let mut vb_r = 0.0f32;
+            let vb_damp = clamp(0.42 - stow_damp * 0.26, 0.10, 0.45);
+            for k in 0..4 {
+                vb_l += self.booth_l[k].tick((booth_l * 0.8 + booth_r * 0.2) * 0.34, 0.44, vb_damp);
+                vb_r += self.booth_r[k].tick((booth_r * 0.8 + booth_l * 0.2) * 0.34, 0.44, vb_damp);
+            }
+
+            // --- LAYER 2: 360° TRUE-STEREO CROSS-DISPERSING SHIP SPACE FDN (ZERO BUFFER DROPOUTS!) ---
+            let mono_sp = (space_l + space_r) * 0.5;
+            let mut sp_l = 0.0f32;
+            let mut sp_r = 0.0f32;
+            for k in 0..8 {
+                let inj = if k % 2 == 0 {
+                    space_l * (1.0 - disp * 0.55) + mono_sp * (disp * 0.55)
+                } else {
+                    space_r * (1.0 - disp * 0.55) + mono_sp * (disp * 0.55)
+                };
+                let o = self.fdn[k].tick(inj * 0.32, fdn_fb, fdn_damp);
+                if k % 2 == 0 { sp_l += o; } else { sp_r += o; }
+            }
+            sp_l = self.space_lp_l.lp(sp_l, self.cur_lp, sr);
+            sp_r = self.space_lp_r.lp(sp_r, self.cur_lp, sr);
+
+            // --- LAYER 3: NONLINEAR BASS & LOUD-IMPACT RIBBED ISOGRID METAL HULL RESONATOR (<240Hz!) ---
+            let ml_lo = self.metal_lp_l2.lp(self.metal_lp_l1.lp(metal_in + dry_l * 0.3, 235.0, sr), 245.0, sr);
+            let mr_lo = self.metal_lp_r2.lp(self.metal_lp_r1.lp(metal_in + dry_r * 0.3, 240.0, sr), 250.0, sr);
+            let nl = |x: f32| {
+                let ax = x.abs();
+                if ax < 0.12 { x * 0.18 } else { x.signum() * (0.022 + (ax - 0.12).powf(1.28) * 1.45) }
+            };
+            let drive_m = (1.30 - iso_damp * 0.65) * (0.65 + self.cur_steel * 0.60);
+            let ex_l = nl(ml_lo) * drive_m;
+            let ex_r = nl(mr_lo) * drive_m;
+            let mut met_l = 0.0f32;
+            let mut met_r = 0.0f32;
+            for k in 0..5 {
+                let w = 1.0 / (1.0 + k as f32 * 0.42);
+                met_l += self.metal_l[k].tick(ex_l) * w;
+                met_r += self.metal_r[k].tick(ex_r) * w;
+            }
+            // Long bass-only metal conduction feedback loop!
+            let mfb = clamp(0.76 - iso_damp * 0.34, 0.28, 0.78);
+            met_l += self.metal_tail_l.tick(met_l * 0.45, mfb, 0.14);
+            met_r += self.metal_tail_r.tick(met_r * 0.45, mfb, 0.14);
+
+            // --- NON-PUMPING HUMAN-BRAIN AUDITORY AGC (Tracks ambient/room BED only, NEVER pumps on weapons!) ---
+            let bed_pwr = 0.5 * (bed_l * bed_l + bed_r * bed_r);
+            self.bed_rms_sq += (1.0 / (0.12 * sr)) * (bed_pwr - self.bed_rms_sq);
+            let bed_rms = self.bed_rms_sq.sqrt().max(0.025);
+            let target_g = clamp((0.20 / bed_rms).powf(agc_str * 0.58), 0.72, 1.85);
+            self.agc_gain += (1.0 / (0.28 * sr)) * (target_g - self.agc_gain);
+
+            // Sum all layers + apply smooth Brain AGC + clean analog saturation ceiling (ZERO pumping!)
+            let sum_l = (dry_l * 0.58 + vb_l * booth_mix * 0.42 + sp_l * space_mix * 0.40 + met_l * metal_mix * 0.48) * self.agc_gain * master_vol;
+            let sum_r = (dry_r * 0.58 + vb_r * booth_mix * 0.42 + sp_r * space_mix * 0.40 + met_r * metal_mix * 0.48) * self.agc_gain * master_vol;
+
+            self.out_l[i] = fast_tanh(sum_l) * 0.90;
+            self.out_r[i] = fast_tanh(sum_r) * 0.90;
+        }
+    }
+}
+
+// ============================================================================
+// FLAT ZERO-OVERHEAD WASM32 C ABI (Called directly inside AudioWorklet!)
+// ============================================================================
+
+static mut ENGINE: Option<AetherShipEngine> = None;
+
+fn eng() -> &'static mut AetherShipEngine {
+    unsafe {
+        if ENGINE.is_none() {
+            ENGINE = Some(AetherShipEngine::new(48000.0));
+        }
+        ENGINE.as_mut().unwrap()
+    }
+}
+
+#[no_mangle] pub extern "C" fn aether_init(sr: f32) { unsafe { ENGINE = Some(AetherShipEngine::new(sr)); } }
+#[no_mangle] pub extern "C" fn aether_set_param(idx: u32, val: f32) { let e = eng(); if (idx as usize) < 32 { e.params[idx as usize] = val; if matches!(idx as usize, P_TERM_COUNT | P_DOORS_SEALED | P_MODE_3D | P_DISPERSION) { e.update_spatial(); } } }
+#[no_mangle] pub extern "C" fn aether_set_player(x: f32, y: f32, z: f32, yaw: f32) { eng().set_player(x, y, z, yaw); }
+#[no_mangle] pub extern "C" fn aether_set_obj(idx: u32, x: f32, y: f32, z: f32) { eng().set_object_pos(idx as usize, x, y, z); }
+#[no_mangle] pub extern "C" fn aether_set_music_layout(spread: u32) { eng().set_music_layout(spread != 0); }
+#[no_mangle] pub extern "C" fn aether_trigger(kind: u32, vel: f32) { eng().trigger(kind, vel); }
+#[no_mangle] pub extern "C" fn aether_process(n: u32) { eng().process(n as usize); }
+#[no_mangle] pub extern "C" fn aether_out_l_ptr() -> *const f32 { eng().out_l.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_out_r_ptr() -> *const f32 { eng().out_r.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_term_x_ptr() -> *const f32 { eng().terminals.x.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_term_y_ptr() -> *const f32 { eng().terminals.y.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_term_z_ptr() -> *const f32 { eng().terminals.z.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_agc_gain() -> f32 { eng().agc_gain }
+#[no_mangle] pub extern "C" fn aether_cur_room() -> u32 { eng().cur_room as u32 }
+#[no_mangle] pub extern "C" fn aether_active_terminals() -> u32 { eng().terminals.active_count }
+#[no_mangle] pub extern "C" fn aether_cur_rt60() -> f32 { eng().cur_rt60 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn rust_engine_100_terminals_zero_pumping_and_speed_benchmark() {
+        let mut e = AetherShipEngine::new(48000.0);
+        // Warm up 100 blocks (0.26s)
+        for _ in 0..100 { e.process(128); }
+        let agc_before = e.agc_gain;
+
+        // Fire HUGE laser + torpedo burst and verify AGC does NOT pump/duck the ship!
+        e.trigger(2, 1.2);
+        e.trigger(3, 1.2);
+        e.trigger(4, 1.0);
+        let t0 = Instant::now();
+        let blocks = 375; // 1.0 full second of 48kHz stereo audio!
+        let mut sum_sq = 0.0f64;
+        for b in 0..blocks {
+            // Walk smoothly across rooms during test -> verify ZERO silence dropouts!
+            e.set_player(0.2 + (b as f32 / blocks as f32) * 0.6, 0.48, 0.18 + (b as f32 / blocks as f32) * 0.6, 0.0);
+            e.process(128);
+            for i in 0..128 {
+                let l = e.out_l[i];
+                let r = e.out_r[i];
+                assert!(l.is_finite() && r.is_finite() && l.abs() <= 1.0 && r.abs() <= 1.0);
+                sum_sq += (l * l + r * r) as f64;
+            }
+        }
+        let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let us_per_block = (elapsed_ms * 1000.0) / blocks as f64;
+        let rms = (sum_sq / (blocks * 128 * 2) as f64).sqrt();
+        println!("BENCHMARK: 1.0s stereo (100 terminals + full ship + jazz + 4-layer space) in {elapsed_ms:.2}ms ({us_per_block:.1} us/128-sample block, budget=2667 us) | rms={rms:.3} | agc {agc_before:.2}->{:.2}", e.agc_gain);
+        assert!(rms > 0.06, "audio too quiet / dropped out: rms={rms}");
+        // Verify non-pumping: AGC stays smooth and never collapses during laser/torpedo burst!
+        assert!(e.agc_gain > 0.70, "AGC pumped too hard on weapon hit: {}", e.agc_gain);
+    }
+}

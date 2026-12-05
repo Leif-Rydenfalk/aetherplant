@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aether Synth — Pure Rust/WASM Spaceship &amp; 100-Terminal 3D/2D Acoustic Studio</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --panel: #0e1522;
+    --panel2: #121c2e;
+    --border: #1e2d45;
+    --text: #e6eefb;
+    --muted: #8aa0c2;
+    --accent: #38bdf8;
+    --emerald: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 13px; overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 16px; background: #0a101b; border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+    background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.35);
+  }
+  .badge.rust {
+    background: rgba(251,146,60,0.16); color: #fdba74; border-color: rgba(251,146,60,0.4);
+  }
+  .badge.ok {
+    background: rgba(52,211,153,0.15); color: var(--emerald); border-color: rgba(52,211,153,0.4);
+  }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button {
+    cursor: pointer; font: inherit; font-weight: 600; color: var(--text);
+    background: var(--panel2); border: 1px solid var(--border);
+    padding: 6px 11px; border-radius: 7px; transition: all 0.12s ease;
+  }
+  button:hover { border-color: var(--accent); background: #16243b; }
+  button.primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: #38bdf8; color: #fff; padding: 6px 16px;
+  }
+  button.primary.running {
+    background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399;
+  }
+  button.active {
+    background: rgba(56,189,248,0.2); border-color: var(--accent); color: #fff;
+  }
+  button.trig { font-size: 12px; padding: 5px 9px; }
+  button.trig.warn { border-color: rgba(251,113,133,0.45); color: #fda4af; }
+  button.trig.cyan { border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
+  button.trig.amber { border-color: rgba(251,191,36,0.45); color: #fde68a; }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 410px;
+    height: calc(100vh - 52px);
+    overflow: hidden;
+  }
+  .stage-col {
+    display: grid;
+    grid-template-rows: auto 1fr auto 74px;
+    padding: 12px; gap: 10px; overflow: hidden;
+  }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  }
+  .pill-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .pill-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 4px; }
+
+  .canvas-wrap {
+    position: relative; background: radial-gradient(circle at 50% 42%, #0f1b2e 0%, #070c15 75%);
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  canvas#shipCanvas {
+    width: 100%; height: 100%; display: block; cursor: grab; user-select: none;
+  }
+  canvas#shipCanvas:active { cursor: grabbing; }
+
+  .hud-overlay {
+    position: absolute; top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; gap: 8px; flex-wrap: wrap;
+  }
+  .hud-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .hud-chip {
+    background: rgba(7,11,18,0.82); backdrop-filter: blur(8px);
+    border: 1px solid rgba(56,189,248,0.28); border-radius: 8px;
+    padding: 5px 9px; font-size: 11px; color: var(--muted);
+  }
+  .hud-chip strong { color: var(--text); font-weight: 700; }
+  .hud-chip.good strong { color: var(--emerald); }
+  .hud-chip.cyan strong { color: var(--accent); }
+  .hud-chip.amber strong { color: var(--amber); }
+
+  .hud-bottom {
+    position: absolute; left: 10px; bottom: 10px;
+    background: rgba(7,11,18,0.78); backdrop-filter: blur(6px);
+    border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px;
+    font-size: 11px; color: var(--muted); pointer-events: none;
+  }
+
+  .trigger-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  }
+  .scope-wrap {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; display: grid; grid-template-columns: 1fr 160px; gap: 10px; align-items: center;
+  }
+  canvas#scopeCanvas { width: 100%; height: 58px; display: block; border-radius: 6px; background: #060a11; }
+  .meter-box { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--muted); }
+  .bar-bg { height: 8px; background: #0a1220; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #34d399, #38bdf8 70%, #fbbf24 90%, #fb7185); transition: width 0.06s linear; }
+
+  .controls-col {
+    border-left: 1px solid var(--border); background: #0a101b;
+    overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .card h2 {
+    margin: 0 0 8px 0; font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--accent); display: flex; justify-content: space-between; align-items: center;
+  }
+  .card h2 span.sub { font-size: 10px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .row {
+    display: grid; grid-template-columns: 145px 1fr 48px; align-items: center; gap: 8px; margin-bottom: 6px;
+  }
+  .row:last-child { margin-bottom: 0; }
+  .row label { font-size: 12px; color: #c7d6ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .row .val { font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .preset-grid button { font-size: 11px; padding: 6px 8px; text-align: left; }
+  .inline-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .inline-btns button { flex: 1; font-size: 11px; padding: 5px 7px; }
+  select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; width: 100%;
+  }
+  @media (max-width: 1060px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: 58vh 1fr; overflow-y: auto; }
+    html, body { overflow: auto; }
+    .app { height: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>Aether Synth — Spaceship &amp; 100-Terminal Acoustic Engine</h1>
+      <span class="badge rust">100% Pure Rust / WASM (92 KB)</span>
+      <span class="badge" id="statusBadge">Click Start Audio</span>
+    </div>
+    <div class="hdr-actions">
+      <button id="btnView3D" class="active" title="Toggle 3D Isometric Cutaway">🧊 3D Isometric</button>
+      <button id="btnView2D" title="Toggle 2D Top-Down Floorplan">🗺 2D Floorplan</button>
+      <button id="btnStart" class="primary">▶ Start Pure-Rust Engine</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="stage-col">
+      <div class="toolbar">
+        <div class="pill-group">
+          <span class="pill-label">Jump Room:</span>
+          <button class="room-btn active" data-room="0">🖥 Bridge (100 Term)</button>
+          <button class="room-btn" data-room="1">🚪 Spine Corridor</button>
+          <button class="room-btn" data-room="2">🎷 Crew Quarters</button>
+          <button class="room-btn" data-room="3">🔫 Gun Deck</button>
+          <button class="room-btn" data-room="4">⚛️ Reactor Bay</button>
+        </div>
+        <div class="pill-group">
+          <button id="btnDoors">Bulkheads: OPEN</button>
+          <button id="btnLayout">Music: Crew Hi-Fi</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="shipCanvas"></canvas>
+        <div class="hud-overlay">
+          <div class="hud-chips">
+            <div class="hud-chip cyan">Room: <strong id="hudRoom">Command Bridge</strong></div>
+            <div class="hud-chip">RT60: <strong id="hudRt60">0.72s</strong></div>
+            <div class="hud-chip good">Active 3D Terminals: <strong id="hudTerms">100 / 100</strong></div>
+            <div class="hud-chip amber">Brain AGC: <strong id="hudAgc">+0.0 dB</strong></div>
+          </div>
+          <div class="hud-chips">
+            <div class="hud-chip good">WASM Block: <strong id="hudCpu">— µs</strong></div>
+            <div class="hud-chip">Space: <strong id="hudMode">3D Isometric</strong></div>
+          </div>
+        </div>
+        <div class="hud-bottom">
+          Drag 🧑‍🚀 or use <b>WASD / Arrows</b> to walk continuously across rooms · Drag any icon (🎹 🎻 🎷 💨 ⚛️ 💥 ⚡) to reposition in 3D/2D · Keys <b>1–5</b> fire live events
+        </div>
+      </div>
+
+      <div class="trigger-bar">
+        <div class="pill-group">
+          <span class="pill-label">Live Events (Zero Master Pumping!):</span>
+          <button class="trig warn" data-trig="1">[1] 💥 Broadside Cannon</button>
+          <button class="trig warn" data-trig="2">[2] ☄️ Seismic Torpedo</button>
+          <button class="trig cyan" data-trig="3">[3] ⚡ External Naval Laser</button>
+          <button class="trig" data-trig="4">[4] 🖥 6-Terminal Burst</button>
+          <button class="trig amber" data-trig="5">[5] 🔔 NASA Caution Chime</button>
+        </div>
+        <div class="pill-group">
+          <span class="pill-label">Ear Y:</span>
+          <input id="earY" type="range" min="0.12" max="0.88" step="0.01" value="0.48" style="width:76px" />
+          <span class="pill-label">Yaw:</span>
+          <input id="earYaw" type="range" min="-180" max="180" step="1" value="0" style="width:76px" />
+        </div>
+      </div>
+
+      <div class="scope-wrap">
+        <canvas id="scopeCanvas"></canvas>
+        <div class="meter-box">
+          <div style="display:flex;justify-content:space-between"><span>Stereo Output</span><span id="meterDb">-∞ dB</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="rmsBar"></div></div>
+          <div style="display:flex;justify-content:space-between"><span>Peak Safety</span><span id="peakDb">0.00</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="peakBar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-col">
+      <div class="card">
+        <h2>Acoustic Presets <span class="sub">instant live morph</span></h2>
+        <div class="preset-grid">
+          <button data-preset="bridge100">🖥 Bridge: 100 Term + Jazz</button>
+          <button data-preset="battle">⚔️ Deep Space Battle</button>
+          <button data-preset="symphony">🎻 360° Walkable Symphony</button>
+          <button data-preset="quarters">🛋 Quarters Lounge Hi-Fi</button>
+          <button data-preset="swarm">📡 Pure 100-Terminal Swarm</button>
+          <button data-preset="hull">🔩 Ribbed Metal Hull Demo</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>100 Procedural 3D UI Terminals <span class="sub">bulk Rust SoA</span></h2>
+        <div class="row"><label>Active Terminals</label><input type="range" data-p="2" min="1" max="100" step="1" value="100" /><span class="val" data-v="2">100</span></div>
+        <div class="row"><label>Terminal Level</label><input type="range" data-p="0" min="0" max="1.4" step="0.01" value="0.72" /><span class="val" data-v="0">0.72</span></div>
+        <div class="row"><label>Activity Density</label><input type="range" data-p="1" min="0.05" max="1.6" step="0.01" value="0.78" /><span class="val" data-v="1">0.78</span></div>
+      </div>
+
+      <div class="card">
+        <h2>4-Layer Space, Reverb &amp; Metal Hull <span class="sub">ISS physics</span></h2>
+        <div class="row"><label>Vocal Booth (0.27s)</label><input type="range" data-p="22" min="0" max="1.5" step="0.01" value="0.90" /><span class="val" data-v="22">0.90</span></div>
+        <div class="row"><label>360° Ship Space FDN</label><input type="range" data-p="23" min="0" max="1.5" step="0.01" value="0.78" /><span class="val" data-v="23">0.78</span></div>
+        <div class="row"><label>Metal Hull Resonance</label><input type="range" data-p="24" min="0" max="1.6" step="0.01" value="0.88" /><span class="val" data-v="24">0.88</span></div>
+        <div class="row"><label>Isogrid Rib Damping</label><input type="range" data-p="25" min="0" max="1" step="0.01" value="0.48" /><span class="val" data-v="25">0.48</span></div>
+        <div class="row"><label>Stowage Bag HF Damp</label><input type="range" data-p="26" min="0" max="1" step="0.01" value="0.62" /><span class="val" data-v="26">0.62</span></div>
+        <div class="row"><label>360° Dispersion</label><input type="range" data-p="27" min="0" max="1" step="0.01" value="0.88" /><span class="val" data-v="27">0.88</span></div>
+        <div class="row"><label>Human-Brain AGC</label><input type="range" data-p="28" min="0" max="1" step="0.01" value="0.82" /><span class="val" data-v="28">0.82</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Live Jazz &amp; 360° Symphony Composer <span class="sub">5 instruments</span></h2>
+        <div class="inline-btns">
+          <button id="btnMusicOn" class="active">🎵 Music: ON</button>
+          <select id="selProg">
+            <option value="0">Midnight Space Jazz</option>
+            <option value="1">Revelation Space Noir</option>
+            <option value="2">Symphonic Space Odyssey</option>
+          </select>
+        </div>
+        <div class="row"><label>Music Master</label><input type="range" data-p="13" min="0" max="1.4" step="0.01" value="0.80" /><span class="val" data-v="13">0.80</span></div>
+        <div class="row"><label>Tempo (BPM)</label><input type="range" data-p="15" min="52" max="138" step="1" value="84" /><span class="val" data-v="15">84</span></div>
+        <div class="row"><label>Jazz Swing</label><input type="range" data-p="16" min="0.50" max="0.68" step="0.01" value="0.58" /><span class="val" data-v="16">0.58</span></div>
+        <div class="row"><label>🎹 Rhodes Felt Piano</label><input type="range" data-p="17" min="0" max="1.3" step="0.01" value="0.85" /><span class="val" data-v="17">0.85</span></div>
+        <div class="row"><label>🎻 Upright Bass</label><input type="range" data-p="18" min="0" max="1.3" step="0.01" value="0.88" /><span class="val" data-v="18">0.88</span></div>
+        <div class="row"><label>🥁 Brush Drums</label><input type="range" data-p="19" min="0" max="1.3" step="0.01" value="0.65" /><span class="val" data-v="19">0.65</span></div>
+        <div class="row"><label>🎷 Muted Horn</label><input type="range" data-p="20" min="0" max="1.3" step="0.01" value="0.62" /><span class="val" data-v="20">0.62</span></div>
+        <div class="row"><label>🎼 Bowed Strings</label><input type="range" data-p="21" min="0" max="1.3" step="0.01" value="0.45" /><span class="val" data-v="21">0.45</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Spaceship Systems &amp; Space Battle <span class="sub">volumetric sources</span></h2>
+        <div class="row"><label>Battle Auto-Rate</label><input type="range" data-p="7" min="0" max="1.5" step="0.01" value="0.35" /><span class="val" data-v="7">0.35</span></div>
+        <div class="row"><label>Broadside Cannon</label><input type="range" data-p="8" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="8">0.92</span></div>
+        <div class="row"><label>External Naval Laser</label><input type="range" data-p="9" min="0" max="1.5" step="0.01" value="0.85" /><span class="val" data-v="9">0.85</span></div>
+        <div class="row"><label>HVAC Ducts &amp; Fans</label><input type="range" data-p="3" min="0" max="1.4" step="0.01" value="0.56" /><span class="val" data-v="3">0.56</span></div>
+        <div class="row"><label>Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
+        <div class="row"><label>Reactor &amp; Coolant</label><input type="range" data-p="5" min="0" max="1.4" step="0.01" value="0.68" /><span class="val" data-v="5">0.68</span></div>
+        <div class="row"><label>Pump Pulse Hz</label><input type="range" data-p="6" min="0.2" max="1.8" step="0.02" value="0.58" /><span class="val" data-v="6">0.58</span></div>
+        <div class="row"><label>Deep Hull Air Bed</label><input type="range" data-p="11" min="0" max="1.4" step="0.01" value="0.72" /><span class="val" data-v="11">0.72</span></div>
+        <div class="row"><label>Auto Caution Chime</label><input type="range" data-p="10" min="0" max="1.0" step="0.01" value="0.00" /><span class="val" data-v="10">0.00</span></div>
+        <div class="row"><label>Master Output Gain</label><input type="range" data-p="31" min="0" max="1.25" step="0.01" value="0.85" /><span class="val" data-v="31">0.85</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Exact 1-to-1 room layout matching crates/aether-ship-dsp/src/lib.rs
+  const ROOMS = [
+    { id: 0, name: 'Command Bridge (100 Terminals)', short: 'Bridge', x0: 0.25, z0: 0.04, x1: 0.75, z1: 0.30, color: '#38bdf8', h: 0.38 },
+    { id: 1, name: 'Armored Spine Corridor',         short: 'Corridor', x0: 0.36, z0: 0.30, x1: 0.64, z1: 0.68, color: '#94a3b8', h: 0.34 },
+    { id: 2, name: 'Crew Quarters & Jazz Lounge',    short: 'Quarters', x0: 0.04, z0: 0.32, x1: 0.36, z1: 0.68, color: '#fbbf24', h: 0.30 },
+    { id: 3, name: 'Armored Gun Deck',               short: 'Gun Deck', x0: 0.64, z0: 0.32, x1: 0.96, z1: 0.68, color: '#fb7185', h: 0.40 },
+    { id: 4, name: 'Reactor & Coolant Pump Bay',     short: 'Reactor Bay', x0: 0.14, z0: 0.68, x1: 0.86, z1: 0.96, color: '#34d399', h: 0.48 },
+  ];
+
+  // Exact 1-to-1 spatial object indices matching AetherShipEngine::objs[0..9]
+  const OBJS = [
+    { idx: 0, icon: '🖥', label: '100-Term Core', x: 0.50, y: 0.45, z: 0.17, r: 0.16, col: '#38bdf8' },
+    { idx: 1, icon: '💨', label: 'HVAC Ducts',    x: 0.45, y: 0.82, z: 0.46, r: 0.19, col: '#93c5fd' },
+    { idx: 2, icon: '⚛️', label: 'Reactor Bay',   x: 0.50, y: 0.40, z: 0.84, r: 0.22, col: '#34d399' },
+    { idx: 3, icon: '💥', label: 'Broadsides',    x: 0.90, y: 0.50, z: 0.48, r: 0.46, col: '#fb7185' },
+    { idx: 4, icon: '⚡', label: 'Naval Lasers',  x: 0.84, y: 0.62, z: 0.54, r: 0.42, col: '#22d3ee' },
+    { idx: 5, icon: '🔔', label: 'Caution PA',    x: 0.54, y: 0.78, z: 0.34, r: 0.12, col: '#fbbf24' },
+    { idx: 6, icon: '🎹', label: 'Rhodes Piano',  x: 0.19, y: 0.42, z: 0.48, r: 0.11, col: '#fcd34d' },
+    { idx: 7, icon: '🎻', label: 'Upright Bass',  x: 0.24, y: 0.30, z: 0.54, r: 0.13, col: '#f59e0b' },
+    { idx: 8, icon: '🎷', label: 'Drums/Horn/Str',x: 0.17, y: 0.48, z: 0.56, r: 0.12, col: '#c084fc' },
+  ];
+
+  // Fallback synthetic coordinates until WASM reports exact Rust memory coordinates
+  let termX = new Float32Array(100);
+  let termY = new Float32Array(100);
+  let termZ = new Float32Array(100);
+  for (let i = 0; i < 100; i++) {
+    const col = i % 20;
+    const row = Math.floor(i / 20);
+    termX[i] = 0.27 + (col / 19) * 0.46;
+    termZ[i] = 0.06 + (row / 4) * 0.21;
+    termY[i] = 0.28 + ((i * 37) % 100) / 100 * 0.42;
+  }
+
+  const state = {
+    running: false,
+    mode3D: true,
+    doorsSealed: false,
+    symphonySpread: false,
+    musicOn: true,
+    termCount: 100,
+    player: { x: 0.50, y: 0.48, z: 0.19, yaw: 0 },
+    telem: { agcGain: 1.0, curRoom: 0, activeTerminals: 100, curRt60: 0.72, rms: 0, peak: 0, blockUs: 0 },
+    pulses: [],
+    keys: {},
+    dragging: null,
+  };
+
+  let audioCtx = null;
+  let workletNode = null;
+  let analyser = null;
+  let timeBuf = null;
+
+  function sendWorklet(msg) {
+    if (workletNode) workletNode.port.postMessage(msg);
+  }
+
+  function setParam(idx, val, updateUi = true) {
+    const v = +val;
+    if (idx === 2) state.termCount = Math.round(v);
+    if (idx === 12) state.musicOn = v >= 0.5;
+    if (idx === 29) state.doorsSealed = v >= 0.5;
+    if (idx === 30) state.mode3D = v >= 0.5;
+    sendWorklet({ type: 'param', idx, val: v });
+    if (updateUi) {
+      const inp = document.querySelector(`input[data-p="${idx}"]`);
+      if (inp) inp.value = v;
+      const sp = document.querySelector(`.val[data-v="${idx}"]`);
+      if (sp) sp.textContent = (idx === 2 || idx === 4 || idx === 15) ? String(Math.round(v)) : v.toFixed(2);
+    }
+  }
+
+  function pushAllParams() {
+    const list = [];
+    document.querySelectorAll('input[data-p]').forEach((el) => {
+      list.push([parseInt(el.dataset.p, 10), parseFloat(el.value)]);
+    });
+    list.push([12, state.musicOn ? 1 : 0]);
+    list.push([14, parseFloat(document.getElementById('selProg').value)]);
+    list.push([29, state.doorsSealed ? 1 : 0]);
+    list.push([30, state.mode3D ? 1 : 0]);
+    sendWorklet({ type: 'params', list });
+    sendWorklet({ type: 'player', ...state.player });
+    sendWorklet({ type: 'layout', spread: state.symphonySpread });
+    for (const o of OBJS) sendWorklet({ type: 'obj', idx: o.idx, x: o.x, y: o.y, z: o.z });
+  }
+
+  async function startEngine() {
+    const badge = document.getElementById('statusBadge');
+    const btn = document.getElementById('btnStart');
+    if (audioCtx && audioCtx.state === 'running') {
+      await audioCtx.suspend();
+      state.running = false;
+      btn.textContent = '▶ Resume Rust Engine';
+      btn.classList.remove('running');
+      badge.textContent = 'Paused';
+      badge.className = 'badge';
+      return;
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+      state.running = true;
+      btn.textContent = '⏸ Pause Rust Engine';
+      btn.classList.add('running');
+      badge.textContent = 'LIVE · Pure Rust WASM';
+      badge.className = 'badge ok';
+      return;
+    }
+
+    try {
+      badge.textContent = 'Loading aether_ship.wasm…';
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      const [wasmResp] = await Promise.all([
+        fetch('aether_ship.wasm?v=' + Date.now()),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=' + Date.now()),
+      ]);
+      if (!wasmResp.ok) throw new Error('Failed to fetch aether_ship.wasm: HTTP ' + wasmResp.status);
+      const wasmBytes = await wasmResp.arrayBuffer();
+
+      workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      });
+
+      // Pure transparent routing: Rust/WASM -> AnalyserNode -> Speakers (ZERO WebAudio compressors!)
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      timeBuf = new Float32Array(analyser.fftSize);
+      workletNode.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      workletNode.port.onmessage = (ev) => {
+        const m = ev.data;
+        if (!m) return;
+        if (m.type === 'ready') {
+          termX = m.tx; termY = m.ty; termZ = m.tz;
+          badge.textContent = `LIVE · Rust WASM @ ${m.sampleRate} Hz`;
+          badge.className = 'badge ok';
+          pushAllParams();
+        } else if (m.type === 'telem') {
+          state.telem = m;
+          updateHud();
+        } else if (m.type === 'error') {
+          badge.textContent = 'WASM Error: ' + m.message;
+          console.error(m.message);
+        }
+      };
+
+      workletNode.port.postMessage({ type: 'wasm', bytes: wasmBytes }, [wasmBytes]);
+      await audioCtx.resume();
+      state.running = true;
+      btn.textContent = '⏸ Pause Rust Engine';
+      btn.classList.add('running');
+    } catch (err) {
+      badge.textContent = 'Error: ' + err.message;
+      console.error(err);
+    }
+  }
+
+  function updateHud() {
+    const t = state.telem;
+    const room = ROOMS[t.curRoom] || ROOMS[0];
+    document.getElementById('hudRoom').textContent = room.name;
+    document.getElementById('hudRt60').textContent = t.curRt60.toFixed(2) + 's';
+    document.getElementById('hudTerms').textContent = `${t.activeTerminals} / 100`;
+    const agcDb = 20 * Math.log10(Math.max(0.05, t.agcGain));
+    document.getElementById('hudAgc').textContent = (agcDb >= 0 ? '+' : '') + agcDb.toFixed(1) + ' dB';
+    document.getElementById('hudCpu').textContent = t.blockUs > 0 ? `${t.blockUs.toFixed(0)} µs / 2667 µs` : 'Native WASM';
+    document.getElementById('hudMode').textContent = state.mode3D ? '3D Isometric' : '2D Top-Down';
+
+    document.querySelectorAll('.room-btn').forEach((b) => {
+      b.classList.toggle('active', parseInt(b.dataset.room, 10) === t.curRoom);
+    });
+
+    const rmsDb = t.rms > 1e-5 ? 20 * Math.log10(t.rms) : -96;
+    document.getElementById('meterDb').textContent = rmsDb > -90 ? rmsDb.toFixed(1) + ' dB' : '-∞ dB';
+    document.getElementById('peakDb').textContent = t.peak.toFixed(2);
+    document.getElementById('rmsBar').style.width = Math.min(100, Math.max(0, (rmsDb + 48) / 48 * 100)) + '%';
+    document.getElementById('peakBar').style.width = Math.min(100, t.peak * 100) + '%';
+  }
+
+  // ---- Wire Controls ----
+  document.getElementById('btnStart').addEventListener('click', startEngine);
+
+  document.querySelectorAll('input[data-p]').forEach((inp) => {
+    const idx = parseInt(inp.dataset.p, 10);
+    inp.addEventListener('input', () => setParam(idx, parseFloat(inp.value), true));
+  });
+
+  document.getElementById('selProg').addEventListener('change', (e) => {
+    setParam(14, parseFloat(e.target.value), false);
+  });
+
+  document.getElementById('btnMusicOn').addEventListener('click', (e) => {
+    state.musicOn = !state.musicOn;
+    e.target.classList.toggle('active', state.musicOn);
+    e.target.textContent = state.musicOn ? '🎵 Music: ON' : '🎵 Music: OFF';
+    setParam(12, state.musicOn ? 1 : 0, false);
+  });
+
+  document.getElementById('btnDoors').addEventListener('click', (e) => {
+    state.doorsSealed = !state.doorsSealed;
+    e.target.classList.toggle('active', state.doorsSealed);
+    e.target.textContent = state.doorsSealed ? 'Bulkheads: SEALED' : 'Bulkheads: OPEN';
+    setParam(29, state.doorsSealed ? 1 : 0, false);
+  });
+
+  document.getElementById('btnLayout').addEventListener('click', (e) => {
+    state.symphonySpread = !state.symphonySpread;
+    e.target.classList.toggle('active', state.symphonySpread);
+    e.target.textContent = state.symphonySpread ? 'Music: 360° Symphony' : 'Music: Crew Hi-Fi';
+    if (state.symphonySpread) {
+      OBJS[6].x = 0.19; OBJS[6].y = 0.45; OBJS[6].z = 0.48;
+      OBJS[7].x = 0.42; OBJS[7].y = 0.32; OBJS[7].z = 0.84;
+      OBJS[8].x = 0.56; OBJS[8].y = 0.55; OBJS[8].z = 0.17;
+    } else {
+      OBJS[6].x = 0.19; OBJS[6].y = 0.42; OBJS[6].z = 0.48;
+      OBJS[7].x = 0.24; OBJS[7].y = 0.30; OBJS[7].z = 0.54;
+      OBJS[8].x = 0.17; OBJS[8].y = 0.48; OBJS[8].z = 0.56;
+    }
+    sendWorklet({ type: 'layout', spread: state.symphonySpread });
+  });
+
+  function setViewMode(is3D) {
+    state.mode3D = is3D;
+    document.getElementById('btnView3D').classList.toggle('active', is3D);
+    document.getElementById('btnView2D').classList.toggle('active', !is3D);
+    document.getElementById('hudMode').textContent = is3D ? '3D Isometric' : '2D Top-Down';
+    setParam(30, is3D ? 1 : 0, false);
+  }
+  document.getElementById('btnView3D').addEventListener('click', () => setViewMode(true));
+  document.getElementById('btnView2D').addEventListener('click', () => setViewMode(false));
+
+  document.getElementById('earY').addEventListener('input', (e) => {
+    state.player.y = parseFloat(e.target.value);
+    sendWorklet({ type: 'player', ...state.player });
+  });
+  document.getElementById('earYaw').addEventListener('input', (e) => {
+    state.player.yaw = parseFloat(e.target.value) * Math.PI / 180;
+    sendWorklet({ type: 'player', ...state.player });
+  });
+
+  document.querySelectorAll('.room-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const r = ROOMS[parseInt(btn.dataset.room, 10)];
+      state.player.x = (r.x0 + r.x1) * 0.5;
+      state.player.z = (r.z0 + r.z1) * 0.5;
+      sendWorklet({ type: 'player', ...state.player });
+    });
+  });
+
+  function fireTrigger(kind) {
+    if (!state.running) startEngine();
+    sendWorklet({ type: 'trigger', kind, vel: 1.0 });
+    const srcIdx = kind === 1 || kind === 2 ? 3 : kind === 3 ? 4 : kind === 4 ? 0 : 5;
+    const o = OBJS[srcIdx];
+    state.pulses.push({ x: o.x, y: o.y, z: o.z, col: o.col, t: 0, maxR: kind <= 3 ? 0.52 : 0.25 });
+  }
+  document.querySelectorAll('[data-trig]').forEach((btn) => {
+    btn.addEventListener('click', () => fireTrigger(parseInt(btn.dataset.trig, 10)));
+  });
+
+  // Presets
+  const PRESETS = {
+    bridge100: { room: 0, spread: false, p: { 0: 0.78, 1: 0.85, 2: 100, 7: 0.30, 8: 0.90, 9: 0.85, 13: 0.76, 14: 0, 22: 0.92, 23: 0.78, 24: 0.88, 25: 0.48, 26: 0.62, 28: 0.82 } },
+    battle:    { room: 3, spread: false, p: { 0: 0.55, 1: 0.70, 2: 100, 7: 1.15, 8: 1.25, 9: 1.18, 13: 0.52, 14: 1, 22: 0.95, 23: 0.92, 24: 1.28, 25: 0.32, 26: 0.52, 28: 0.85 } },
+    symphony:  { room: 1, spread: true,  p: { 0: 0.35, 1: 0.45, 2: 64,  7: 0.12, 8: 0.65, 9: 0.60, 13: 1.05, 14: 2, 15: 78, 17: 0.95, 18: 0.96, 19: 0.62, 20: 0.85, 21: 0.92, 22: 0.90, 23: 0.90, 24: 0.75, 28: 0.80 } },
+    quarters:  { room: 2, spread: false, p: { 0: 0.30, 1: 0.40, 2: 40,  7: 0.15, 8: 0.75, 9: 0.70, 13: 0.95, 14: 0, 15: 82, 22: 0.95, 23: 0.65, 24: 0.70, 25: 0.58, 26: 0.74, 28: 0.82 } },
+    swarm:     { room: 0, spread: false, p: { 0: 1.15, 1: 1.45, 2: 100, 7: 0.0,  8: 0.0,  9: 0.0,  13: 0.0,  22: 0.92, 23: 0.82, 24: 0.45, 28: 0.78 } },
+    hull:      { room: 4, spread: true,  p: { 0: 0.45, 1: 0.55, 2: 80,  5: 0.95, 7: 0.75, 8: 1.20, 9: 1.05, 13: 0.82, 18: 1.15, 22: 0.90, 23: 0.88, 24: 1.45, 25: 0.18, 26: 0.45, 28: 0.84 } },
+  };
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.running) startEngine();
+      const pr = PRESETS[btn.dataset.preset];
+      if (!pr) return;
+      const r = ROOMS[pr.room];
+      state.player.x = (r.x0 + r.x1) * 0.5;
+      state.player.z = (r.z0 + r.z1) * 0.5;
+      sendWorklet({ type: 'player', ...state.player });
+      if (state.symphonySpread !== pr.spread) document.getElementById('btnLayout').click();
+      for (const [k, v] of Object.entries(pr.p)) {
+        const ki = parseInt(k, 10);
+        if (ki === 14) document.getElementById('selProg').value = String(v);
+        setParam(ki, v, true);
+      }
+      if (btn.dataset.preset === 'battle' || btn.dataset.preset === 'hull') fireTrigger(3);
+    });
+  });
+
+  // Keyboard walking + 1-5 triggers
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    state.keys[e.key.toLowerCase()] = true;
+    if (e.key >= '1' && e.key <= '5') fireTrigger(parseInt(e.key, 10));
+    if (e.key === ' ') { e.preventDefault(); startEngine(); }
+  });
+  window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
+
+  // ---- 3D Isometric & 2D Top-Down Projection & Interactive Canvas ----
+  const canvas = document.getElementById('shipCanvas');
+  const ctx = canvas.getContext('2d');
+  const scopeCanvas = document.getElementById('scopeCanvas');
+  const sctx = scopeCanvas.getContext('2d');
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of [canvas, scopeCanvas]) {
+      const r = c.getBoundingClientRect();
+      c.width = Math.max(10, Math.round(r.width * dpr));
+      c.height = Math.max(10, Math.round(r.height * dpr));
+    }
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function project(x, y, z, w, h) {
+    if (!state.mode3D) {
+      const pad = Math.min(w, h) * 0.08;
+      const side = Math.min(w - pad * 2, h - pad * 2);
+      const ox = (w - side) * 0.5;
+      const oy = (h - side) * 0.5;
+      return { sx: ox + x * side, sy: oy + z * side, scale: side };
+    }
+    // Crisp 3D isometric projection centered in viewport
+    const u = x - 0.5;
+    const v = z - 0.5;
+    const scale = Math.min(w * 0.68, h * 0.88);
+    const sx = w * 0.5 + (u - v * 0.72) * scale * 0.82;
+    const sy = h * 0.55 + (u * 0.34 + v * 0.62) * scale * 0.78 - y * scale * 0.24;
+    return { sx, sy, scale };
+  }
+
+  function unprojectToXZ(sx, sy, yConst, w, h) {
+    if (!state.mode3D) {
+      const pad = Math.min(w, h) * 0.08;
+      const side = Math.min(w - pad * 2, h - pad * 2);
+      const ox = (w - side) * 0.5;
+      const oy = (h - side) * 0.5;
+      return {
+        x: Math.min(0.96, Math.max(0.04, (sx - ox) / side)),
+        z: Math.min(0.96, Math.max(0.04, (sy - oy) / side)),
+      };
+    }
+    // Exact inverse of 2x2 linear isometric projection at fixed yConst
+    const scale = Math.min(w * 0.68, h * 0.88);
+    const dx = (sx - w * 0.5) / (scale * 0.82);
+    const dy = (sy - h * 0.55 + yConst * scale * 0.24) / (scale * 0.78);
+    // dx = u - 0.72 v ; dy = 0.34 u + 0.62 v
+    const det = 1 * 0.62 - (-0.72) * 0.34;
+    const u = (dx * 0.62 + 0.72 * dy) / det;
+    const v = (-0.34 * dx + 1 * dy) / det;
+    return {
+      x: Math.min(0.96, Math.max(0.04, u + 0.5)),
+      z: Math.min(0.96, Math.max(0.04, v + 0.5)),
+    };
+  }
+
+  function pointerToCanvas(ev) {
+    const r = canvas.getBoundingClientRect();
+    const dpr = canvas.width / r.width;
+    return { mx: (ev.clientX - r.left) * dpr, my: (ev.clientY - r.top) * dpr };
+  }
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    const { mx, my } = pointerToCanvas(ev);
+    const w = canvas.width, h = canvas.height;
+    const pp = project(state.player.x, state.player.y, state.player.z, w, h);
+    if (Math.hypot(mx - pp.sx, my - pp.sy) < 34) {
+      state.dragging = { kind: 'player' };
+      canvas.setPointerCapture(ev.pointerId);
+      return;
+    }
+    for (const o of OBJS) {
+      const op = project(o.x, o.y, o.z, w, h);
+      if (Math.hypot(mx - op.sx, my - op.sy) < 28) {
+        state.dragging = { kind: 'obj', obj: o };
+        canvas.setPointerCapture(ev.pointerId);
+        return;
+      }
+    }
+    // Click anywhere on deck to walk listener there immediately!
+    const xz = unprojectToXZ(mx, my, state.player.y, w, h);
+    state.player.x = xz.x; state.player.z = xz.z;
+    sendWorklet({ type: 'player', ...state.player });
+    state.dragging = { kind: 'player' };
+    canvas.setPointerCapture(ev.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!state.dragging) return;
+    const { mx, my } = pointerToCanvas(ev);
+    const w = canvas.width, h = canvas.height;
+    if (state.dragging.kind === 'player') {
+      const xz = unprojectToXZ(mx, my, state.player.y, w, h);
+      state.player.x = xz.x; state.player.z = xz.z;
+      sendWorklet({ type: 'player', ...state.player });
+    } else if (state.dragging.kind === 'obj') {
+      const o = state.dragging.obj;
+      const xz = unprojectToXZ(mx, my, o.y, w, h);
+      o.x = xz.x; o.z = xz.z;
+      sendWorklet({ type: 'obj', idx: o.idx, x: o.x, y: o.y, z: o.z });
+    }
+  });
+  window.addEventListener('pointerup', () => { state.dragging = null; });
+
+  function drawRoom3D(r, w, h, active) {
+    const c00 = project(r.x0, 0, r.z0, w, h);
+    const c10 = project(r.x1, 0, r.z0, w, h);
+    const c11 = project(r.x1, 0, r.z1, w, h);
+    const c01 = project(r.x0, 0, r.z1, w, h);
+
+    // Floor polygon
+    ctx.beginPath();
+    ctx.moveTo(c00.sx, c00.sy); ctx.lineTo(c10.sx, c10.sy);
+    ctx.lineTo(c11.sx, c11.sy); ctx.lineTo(c01.sx, c01.sy); ctx.closePath();
+    ctx.fillStyle = active ? 'rgba(56,189,248,0.16)' : 'rgba(18,30,49,0.72)';
+    ctx.fill();
+    ctx.strokeStyle = active ? r.color : 'rgba(148,163,184,0.34)';
+    ctx.lineWidth = active ? 2.6 : 1.4;
+    ctx.stroke();
+
+    if (state.mode3D) {
+      // Back translucent cutaway walls + ceiling rim for unmistakable 3D spatial depth
+      const t00 = project(r.x0, r.h, r.z0, w, h);
+      const t10 = project(r.x1, r.h, r.z0, w, h);
+      const t11 = project(r.x1, r.h, r.z1, w, h);
+      const t01 = project(r.x0, r.h, r.z1, w, h);
+
+      // Back-left wall (z0)
+      ctx.beginPath();
+      ctx.moveTo(c00.sx, c00.sy); ctx.lineTo(c10.sx, c10.sy);
+      ctx.lineTo(t10.sx, t10.sy); ctx.lineTo(t00.sx, t00.sy); ctx.closePath();
+      ctx.fillStyle = active ? 'rgba(56,189,248,0.09)' : 'rgba(148,163,184,0.05)';
+      ctx.fill();
+
+      // Back-right wall (x0)
+      ctx.beginPath();
+      ctx.moveTo(c00.sx, c00.sy); ctx.lineTo(c01.sx, c01.sy);
+      ctx.lineTo(t01.sx, t01.sy); ctx.lineTo(t00.sx, t00.sy); ctx.closePath();
+      ctx.fillStyle = active ? 'rgba(56,189,248,0.06)' : 'rgba(148,163,184,0.035)';
+      ctx.fill();
+
+      // Vertical corner ribs + ceiling wireframe
+      ctx.strokeStyle = active ? 'rgba(125,211,252,0.45)' : 'rgba(148,163,184,0.18)';
+      ctx.lineWidth = 1.1;
+      for (const [b, t] of [[c00, t00], [c10, t10], [c11, t11], [c01, t01]]) {
+        ctx.beginPath(); ctx.moveTo(b.sx, b.sy); ctx.lineTo(t.sx, t.sy); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(t00.sx, t00.sy); ctx.lineTo(t10.sx, t10.sy);
+      ctx.lineTo(t11.sx, t11.sy); ctx.lineTo(t01.sx, t01.sy); ctx.closePath();
+      ctx.stroke();
+    }
+
+    const mid = project((r.x0 + r.x1) * 0.5, 0.02, r.z0 + 0.035, w, h);
+    ctx.fillStyle = active ? '#fff' : 'rgba(203,213,225,0.72)';
+    ctx.font = `700 ${Math.round(Math.max(12, w * 0.012))}px -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(r.short.toUpperCase(), mid.sx, mid.sy);
+  }
+
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) * 0.001);
+    lastTs = ts;
+
+    // Smooth WASD / Arrow walking
+    let dx = 0, dz = 0;
+    if (state.keys['w'] || state.keys['arrowup']) dz -= 1;
+    if (state.keys['s'] || state.keys['arrowdown']) dz += 1;
+    if (state.keys['a'] || state.keys['arrowleft']) dx -= 1;
+    if (state.keys['d'] || state.keys['arrowright']) dx += 1;
+    if (dx !== 0 || dz !== 0) {
+      const len = Math.hypot(dx, dz);
+      const spd = 0.28 * dt;
+      state.player.x = Math.min(0.96, Math.max(0.04, state.player.x + (dx / len) * spd));
+      state.player.z = Math.min(0.96, Math.max(0.04, state.player.z + (dz / len) * spd));
+      sendWorklet({ type: 'player', ...state.player });
+    }
+
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle exterior starfield / hull grid
+    ctx.strokeStyle = 'rgba(56,189,248,0.05)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 10; g++) {
+      const a = project(g / 10, 0, 0, w, h), b = project(g / 10, 0, 1, w, h);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      const c = project(0, 0, g / 10, w, h), d = project(1, 0, g / 10, w, h);
+      ctx.beginPath(); ctx.moveTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.stroke();
+    }
+
+    // Draw all 5 pressurized ship modules
+    for (const r of ROOMS) drawRoom3D(r, w, h, state.telem.curRoom === r.id);
+
+    // Draw volumetric radiation halos (showing external lasers/broadsides envelop the whole hull!)
+    for (const o of OBJS) {
+      const p = project(o.x, o.y, o.z, w, h);
+      const rad = o.r * p.scale * (state.mode3D ? 0.62 : 0.72);
+      const grad = ctx.createRadialGradient(p.sx, p.sy, 4, p.sx, p.sy, rad);
+      grad.addColorStop(0, o.col + '30');
+      grad.addColorStop(0.55, o.col + '12');
+      grad.addColorStop(1, o.col + '00');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, rad, state.mode3D ? rad * 0.65 : rad, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw ALL 100 real 3D procedural UI terminals inside Command Bridge from Rust memory!
+    const tSec = ts * 0.001;
+    const lim = Math.max(1, Math.min(100, state.termCount));
+    for (let i = 0; i < 100; i++) {
+      const active = i < lim;
+      const tp = project(termX[i], state.mode3D ? termY[i] * 0.42 : 0, termZ[i], w, h);
+      const pulse = 0.5 + 0.5 * Math.sin(tSec * (2.5 + (i % 7) * 0.8) + i * 1.37);
+      if (state.mode3D && active) {
+        const base = project(termX[i], 0, termZ[i], w, h);
+        ctx.strokeStyle = 'rgba(56,189,248,0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(base.sx, base.sy); ctx.lineTo(tp.sx, tp.sy); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(tp.sx, tp.sy, active ? (2.3 + pulse * 1.9) : 1.5, 0, Math.PI * 2);
+      const hue = 185 + (i % 10) * 14;
+      ctx.fillStyle = active ? `hsla(${hue}, 95%, ${58 + pulse * 24}%, ${0.55 + pulse * 0.45})` : 'rgba(100,116,139,0.22)';
+      ctx.fill();
+    }
+
+    // Expanding acoustic pulses when events trigger
+    for (let i = state.pulses.length - 1; i >= 0; i--) {
+      const pl = state.pulses[i];
+      pl.t += dt * 1.1;
+      if (pl.t >= 1) { state.pulses.splice(i, 1); continue; }
+      const pp = project(pl.x, pl.y, pl.z, w, h);
+      const rr = pl.t * pl.maxR * pp.scale;
+      ctx.strokeStyle = pl.col;
+      ctx.globalAlpha = 1 - pl.t;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(pp.sx, pp.sy, rr, state.mode3D ? rr * 0.62 : rr, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Draw draggable spatial objects
+    for (const o of OBJS) {
+      const p = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
+      if (state.mode3D) {
+        const floor = project(o.x, 0, o.z, w, h);
+        ctx.strokeStyle = o.col + '55';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(floor.sx, floor.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 15, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(10,16,28,0.88)';
+      ctx.fill();
+      ctx.strokeStyle = o.col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.font = '15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(o.icon, p.sx, p.sy + 1);
+      ctx.font = '600 10px -apple-system, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(o.label, p.sx, p.sy + 23);
+    }
+
+    // Draw walkable listener 🧑‍🚀 with head-yaw cone
+    const plPos = project(state.player.x, state.mode3D ? state.player.y * 0.45 : 0, state.player.z, w, h);
+    if (state.mode3D) {
+      const pf = project(state.player.x, 0, state.player.z, w, h);
+      ctx.strokeStyle = 'rgba(52,211,153,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pf.sx, pf.sy); ctx.lineTo(plPos.sx, plPos.sy); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pf.sx, pf.sy, 5, 0, Math.PI * 2); ctx.fillStyle = '#34d399'; ctx.fill();
+    }
+    // Facing direction indicator
+    const yaw = state.player.yaw - Math.PI * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(plPos.sx, plPos.sy);
+    ctx.arc(plPos.sx, plPos.sy, 38, yaw - 0.45, yaw + 0.45);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(52,211,153,0.18)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(plPos.sx, plPos.sy, 18, 0, Math.PI * 2);
+    ctx.fillStyle = '#064e3b';
+    ctx.fill();
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.font = '19px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🧑‍🚀', plPos.sx, plPos.sy + 1);
+
+    // Draw live stereo waveform scope
+    const sw = scopeCanvas.width, sh = scopeCanvas.height;
+    sctx.fillStyle = '#060a11';
+    sctx.fillRect(0, 0, sw, sh);
+    sctx.strokeStyle = 'rgba(56,189,248,0.16)';
+    sctx.beginPath(); sctx.moveTo(0, sh * 0.5); sctx.lineTo(sw, sh * 0.5); sctx.stroke();
+    if (analyser && timeBuf && state.running) {
+      analyser.getFloatTimeDomainData(timeBuf);
+      sctx.strokeStyle = '#38bdf8';
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      for (let i = 0; i < timeBuf.length; i++) {
+        const x = (i / (timeBuf.length - 1)) * sw;
+        const y = sh * 0.5 - timeBuf[i] * sh * 0.44;
+        if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

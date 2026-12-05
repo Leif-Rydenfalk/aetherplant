@@ -1,0 +1,18 @@
+[package]
+name = "aether-ship-dsp"
+version = "0.1.0"
+edition = "2021"
+description = "Ultra-optimized pure-Rust/WASM modular spaceship acoustic engine: 100 bulk 3D UI/terminal sources, continuous 3D/2D multi-room acoustics, universal vocal-booth short reverb, nonlinear ISS isogrid metal hull resonance, live Jazz/Symphony composer, and non-pumping human-ear AGC"
+
+[lib]
+name = "aether_ship"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
