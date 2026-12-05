@@ -303,7 +303,7 @@
         <div class="hud-top">
           <div class="hud-group">
             <div class="chip amber">SECTOR: <b id="hudRoom">COMMAND BRIDGE</b></div>
-            <div class="chip ice">RAY RT60: <b id="hudRay">0.68s · 6.5m</b></div>
+            <div class="chip ice">64×6 CONE RT60: <b id="hudRay">0.68s · 6.5m</b></div>
             <div class="chip">NEAR/FAR: <b id="hudNear">72% / 28%</b></div>
           </div>
           <div class="hud-group">
@@ -834,8 +834,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=65_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=65_' + ts),
+        fetch('aether_ship.wasm?v=66_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=66_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();

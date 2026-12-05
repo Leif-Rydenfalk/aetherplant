@@ -1100,7 +1100,7 @@ impl AetherShipEngine {
 
         for i in 0..NUM_OBJECTS {
             let o = &mut self.objs[i];
-            let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, room_scale, o.spl_db, o.bass_weight, o.size_m);
+            let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, room_scale, o.spl_db, o.bass_weight, o.size_m, &self.ray_field);
 
             let dx = (rp.eff_x - self.px) * 28.0 * room_scale;
             let dz = (rp.eff_z - self.pz) * 22.0 * room_scale;
@@ -1522,7 +1522,7 @@ impl AetherShipEngine {
             let mut bed_r = 0.0f32;
 
             // Smooth per-sample spatial slew (~18ms -> ZERO zipper crackling when walking or dragging!)
-            let slew = 1.0 - (-1.0 / (0.018 * sr)).exp();
+            let slew = 1.0 - (-1.0 / (0.022 * sr)).exp();
 
             // 0: Bridge 20-Panel Console Array (governed by the EXACT SAME emergent 65 dB acoustic law!)
             {
@@ -2108,5 +2108,36 @@ mod tests {
         }
         println!("EMERGENT LAW TEST OK | console wet: Bridge {term_bridge_wet:.2} ({term_bridge_hz:.0}Hz) -> Reactor {term_reactor_wet:.2} ({term_reactor_hz:.0}Hz) | max_sample_step={max_step:.3}");
         assert!(max_step < 0.35, "Zipper click/crackle detected: max_sample_step={max_step:.3}");
+    }
+
+    #[test]
+    fn real_64x6_dual_band_cone_raytracing_open_vs_sealed_doors() {
+        let mut e = AetherShipEngine::new(48000.0);
+        // Listener in Spine Corridor (Room 1), measuring Quarters Rhodes (idx 6) & Armory Factory (idx 20)
+        e.params[P_DOORS_SEALED] = 0.0;
+        e.set_player(0.50, 0.48, 0.48, 0.0);
+        for o in &mut e.objs { o.smooth_step(1.0); }
+        let rhodes_open_hz = e.objs[6].occ_hz;
+        let armory_open_hz = e.objs[20].occ_hz;
+        let segs_open = e.ray_field.num_segs;
+
+        // Seal bulkhead doors -> bounced cones can NO LONGER pour through open doorways!
+        e.params[P_DOORS_SEALED] = 1.0;
+        e.set_player(0.50, 0.48, 0.48, 0.0);
+        for o in &mut e.objs { o.smooth_step(1.0); }
+        let rhodes_sealed_hz = e.objs[6].occ_hz;
+        let armory_sealed_hz = e.objs[20].occ_hz;
+
+        // Benchmark 100 full 64x6 cone-raytrace + 35-source updates
+        let t0 = Instant::now();
+        for k in 0..100 {
+            e.set_player(0.20 + (k as f32 * 0.006), 0.48, 0.15 + (k as f32 * 0.006), 0.0);
+        }
+        let us_per_trace = (t0.elapsed().as_secs_f64() * 1e6) / 100.0;
+        println!("CONE RAYTRACER OK | segs={segs_open} | Rhodes Hz open={rhodes_open_hz:.0} -> sealed={rhodes_sealed_hz:.0} | Armory Hz open={armory_open_hz:.0} -> sealed={armory_sealed_hz:.0} | {us_per_trace:.1} us/update");
+        assert!(segs_open >= 250, "Expected 64x6 bounce segments: {segs_open}");
+        assert!(rhodes_open_hz > rhodes_sealed_hz * 1.45, "Open doorway cones did not brighten Rhodes! open={rhodes_open_hz:.0} sealed={rhodes_sealed_hz:.0}");
+        assert!(armory_open_hz > armory_sealed_hz * 1.30, "Open doorway cones did not brighten Armory! open={armory_open_hz:.0} sealed={armory_sealed_hz:.0}");
+        assert!(us_per_trace < 1200.0, "Cone raytracer too slow: {us_per_trace:.1} us");
     }
 }
