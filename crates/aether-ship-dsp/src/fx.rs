@@ -604,12 +604,13 @@ impl CleanMasterDynamics {
 
         let mut ol = del_l * self.lim_gain;
         let mut or = del_r * self.lim_gain;
-        let max_o = ol.abs().max(or.abs());
-        if max_o > 0.94 {
-            let s = 0.94 / max_o;
-            ol *= s;
-            or *= s;
-        }
+        // Real-world smooth exponential loudness ceiling (1 - e^-x above 0.55): NEVER harsh brick-clip!
+        let exp_ceil = |x: f32| -> f32 {
+            let ax = x.abs();
+            if ax <= 0.55 { x } else { x.signum() * (0.55 + 0.35 * (1.0 - (-(ax - 0.55) / 0.35).exp())) }
+        };
+        ol = exp_ceil(ol);
+        or = exp_ceil(or);
         (ol, or)
     }
 }

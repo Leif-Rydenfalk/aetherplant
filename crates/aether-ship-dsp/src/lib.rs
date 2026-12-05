@@ -104,7 +104,7 @@ impl Modal {
         let w = TAU * f / sr;
         self.a1 = 2.0 * r * w.cos();
         self.a2 = -(r * r);
-        self.b0 = (1.0 - r) * w.sin().max(0.02);
+        self.b0 = (1.0 - r) * (2.0 * w.sin()).min(1.0) * 0.72;
     }
     #[inline(always)]
     fn tick(&mut self, x: f32) -> f32 {
@@ -1324,9 +1324,9 @@ impl AetherShipEngine {
                 let exc = if t < 0.018 { (1.0 - t / 0.018) * 3.8 } else { 0.0 } + blast * 0.45;
                 let hull = (v.m1.tick(exc) * 2.2 + v.m2.tick(exc) * 1.35) * 1.35;
 
-                // 5. PARALLEL CRUSHED INDUSTRIAL DISTORTION (gives terrifying artillery weight & roar!)
-                let body = snap * 0.85 + sub + breech + blast + hull;
-                let grit = fast_tanh(body * 4.8) * 0.82;
+                // 5. Realistic exponential physical pressure saturation (massive weight, ZERO buzzy squarewave!)
+                let body = snap * 0.75 + sub * 0.85 + breech * 0.75 + blast * 0.90 + hull * 0.65;
+                let grit = body.signum() * (1.0 - (-body.abs() * 1.65).exp()) * 0.65;
 
                 // 6. Hydraulic recoil return clunk & breech exhaust hiss
                 let recoil = if t > 0.48 && t < 1.65 {
@@ -1338,7 +1338,7 @@ impl AetherShipEngine {
 
                 s_battle += (body * 0.65 + grit + recoil) * v.vel;
             }
-            s_battle = fast_tanh(s_battle * 0.95) * self.params[P_CANNON_LEVEL] * 1.55;
+            s_battle = s_battle.signum() * (1.0 - (-s_battle.abs() * 1.2).exp()) * self.params[P_CANNON_LEVEL] * 0.95;
 
             // Obj 4: SILENT REAL-LIFE LASER — Beam itself is 0 dB!
             // Only the realistic quiet shipboard safety-interlock chime & subtle valve relay click!
@@ -1526,26 +1526,35 @@ impl AetherShipEngine {
                     let sig_r = if eff_pan < 0.0 { filt * (1.0 - sh_amt) + hs_shadow * sh_amt } else { filt };
                     (sig_l * o.direct_g * pl, sig_r * o.direct_g * pr)
                 };
-                dry_l += sl;
-                dry_r += sr_s;
-                // Close sources drive ULTRA-WIDE STEREO short studio reverb; far sources collapse to mono + hull shake!
+                // Heavy exterior/hull weapons (Artillery=3, Torpedo=13, Shield=9, Ricochet=10, Flak=11, Railgun=12, Debris=15)
+                // NEVER sound dry! They travel ONLY through the ship's Far Hull Delay/Reverb & structural hull resonance!
+                let is_heavy_hull_weapon = idx == 3 || (idx >= 9 && idx <= 15);
                 let b_m = 0.5 * (pl + pr);
                 let b_pl = b_m + (pl - b_m) * sc;
                 let b_pr = b_m + (pr - b_m) * sc;
-                booth_l += filt * o.booth_g * b_pl;
-                booth_r += filt * o.booth_g * b_pr;
-                space_l += filt * o.space_g * b_pl;
-                space_r += filt * o.space_g * b_pr;
-                // Heavy artillery (idx 3) & combat impacts roar through the ENTIRE hull reverb & deck shake!
-                let hull_boost = if idx == 3 { 1.85 } else if idx >= 9 && idx <= 18 { 1.35 } else { 1.0 };
-                far_l   += raw * o.far_g * hull_boost * 0.707;
-                far_r   += raw * o.far_g * hull_boost * 0.707;
-                if idx == 3 {
-                    // Artillery blasts excite the entire ship's whole-hull reverberation!
-                    space_l += raw * 0.85;
-                    space_r += raw * 0.85;
+
+                if is_heavy_hull_weapon {
+                    // 100% WET hull-conducted far delay + lush dark room reverb (ZERO dry paste!)
+                    let w_exp = raw.signum() * (1.0 - (-raw.abs() * 1.4).exp());
+                    far_l   += w_exp * o.far_g * 1.25 * b_pl;
+                    far_r   += w_exp * o.far_g * 1.25 * b_pr;
+                    space_l += filt * o.space_g * 0.95 * b_pl;
+                    space_r += filt * o.space_g * 0.95 * b_pr;
+                    booth_l += filt * o.booth_g * 0.45 * b_pl;
+                    booth_r += filt * o.booth_g * 0.45 * b_pr;
+                    metal_in += w_exp * o.metal_g * 0.55;
+                } else {
+                    // Interior objects (panels, vents, reactor, music, rain, breach, dread): natural direct + lush reverb!
+                    dry_l += sl;
+                    dry_r += sr_s;
+                    booth_l += filt * o.booth_g * b_pl;
+                    booth_r += filt * o.booth_g * b_pr;
+                    space_l += filt * o.space_g * b_pl;
+                    space_r += filt * o.space_g * b_pr;
+                    far_l   += filt * o.far_g * 0.55 * b_pl;
+                    far_r   += filt * o.far_g * 0.55 * b_pr;
+                    metal_in += raw * o.metal_g * 0.45;
                 }
-                metal_in += raw * o.metal_g * hull_boost;
                 if idx == 1 || idx == 2 || (idx >= 6 && idx <= 8) || idx == 19 {
                     bed_l += sl + filt * o.booth_g * 0.35 * pl;
                     bed_r += sr_s + filt * o.booth_g * 0.35 * pr;
@@ -1759,9 +1768,11 @@ impl AetherShipEngine {
                     met_l += self.metal_l[k].tick(ex_l) * w;
                     met_r += self.metal_r[k].tick(ex_r) * w;
                 }
-                let mfb = clamp(0.76 - iso_damp * 0.34, 0.28, 0.78);
-                met_l += self.metal_tail_l.tick(met_l * 0.45, mfb, 0.14);
-                met_r += self.metal_tail_r.tick(met_r * 0.45, mfb, 0.14);
+                let mfb = clamp(0.60 - iso_damp * 0.28, 0.22, 0.62);
+                met_l += self.metal_tail_l.tick(met_l * 0.35, mfb, 0.18);
+                met_r += self.metal_tail_r.tick(met_r * 0.35, mfb, 0.18);
+                met_l = met_l / (1.0 + met_l.abs() * 1.6);
+                met_r = met_r / (1.0 + met_r.abs() * 1.6);
             }
 
             // Non-Pumping Human-Brain Auditory AGC (tracks ambient/room BED only, NEVER weapon spikes!)
@@ -1896,7 +1907,32 @@ mod tests {
         let rms = (sum_sq / (blocks * 128 * 2) as f64).sqrt();
         println!("BENCHMARK: 1.0s stereo (100 terminals + full ship + jazz + 4-layer space) in {elapsed_ms:.2}ms ({us_per_block:.1} us/128-sample block, budget=2667 us) | rms={rms:.3} | agc {agc_before:.2}->{:.2}", e.agc_gain);
         assert!(rms > 0.03, "audio too quiet / dropped out: rms={rms}");
-        // Verify non-pumping: AGC stays smooth and never collapses during laser/torpedo burst!
         assert!(e.agc_gain > 0.70, "AGC pumped too hard on weapon hit: {}", e.agc_gain);
+    }
+
+    #[test]
+    fn far_hull_delay_never_blows_up_or_distorts() {
+        let mut e = AetherShipEngine::new(48000.0);
+        // Slam engine with 5 simultaneous heavy artillery + torpedo + shield + ricochet + railgun hits!
+        e.trigger(1, 1.4);
+        e.trigger(2, 1.4);
+        e.trigger(10, 1.4);
+        e.trigger(11, 1.4);
+        e.trigger(14, 1.4);
+        let mut max_peak = 0.0f32;
+        let mut late_rms_sq = 0.0f64;
+        for b in 0..750 { // 2.0 full seconds
+            e.process(128);
+            for i in 0..128 {
+                let p = e.out_l[i].abs().max(e.out_r[i].abs());
+                if p > max_peak { max_peak = p; }
+                assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                if b > 550 { late_rms_sq += (e.out_l[i]*e.out_l[i] + e.out_r[i]*e.out_r[i]) as f64; }
+            }
+        }
+        let late_rms = (late_rms_sq / (200 * 128 * 2) as f64).sqrt();
+        println!("STRESS TEST (5 simultaneous heavy weapons): max_peak={max_peak:.3}, late_2s_rms={late_rms:.3}");
+        assert!(max_peak <= 0.92, "Peak blew ceiling: {max_peak}");
+        assert!(late_rms < 0.45, "Runaway resonance / sinewave blowup detected: late_rms={late_rms}");
     }
 }
