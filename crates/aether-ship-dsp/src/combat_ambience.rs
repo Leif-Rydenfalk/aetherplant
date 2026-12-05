@@ -1110,23 +1110,29 @@ impl ShipThrusterArray {
             let turb = 0.72 + 0.22 * self.turb_ph[k].sin() + 0.12 * (self.turb_ph[k] * 2.37).sin();
 
             if k < 2 {
-                // MAIN AFT FUSION ENGINES: deep broadband 24-110 Hz plasma roar + magnetic nozzle sub-throb!
-                let f_sub = self.base_hz[k] * (0.88 + 0.28 * lv);
+                // REALISTIC SPACECRAFT FUSION / ROCKET DRIVE (Saturn-V / Raptor / Expanse Epstein Drive through steel hull!):
+                let f_sub = self.base_hz[k] * (0.85 + 0.32 * lv);
                 self.ph1[k] += TAU * f_sub * dt;
+                self.ph2[k] += TAU * (165.0 + 290.0 * lv + (k as f32) * 14.0) * dt;
                 if self.ph1[k] > TAU * 64.0 { self.ph1[k] -= TAU * 64.0; }
-                let roar1 = self.lp1[k].tick(raw_n, 145.0 + 160.0 * lv * turb, sr);
-                let roar2 = self.lp2[k].tick(roar1, 95.0 + 85.0 * lv, sr) * 2.25;
-                let nozzle = self.body_m[k].tick(roar1 * 0.65) * 0.95;
-                let sub_rumble = self.ph1[k].sin() * 0.34 * turb;
-                let sig = (roar2 + nozzle + sub_rumble) * turb;
-                out[k] = material_clash(sig * (0.85 + 0.75 * lv), 1.35) * lv * 0.95;
+                if self.ph2[k] > TAU * 64.0 { self.ph2[k] -= TAU * 64.0; }
+                let shock_pop = if raw_n.abs() > (0.94 - 0.08 * lv) { raw_n * 2.4 } else { raw_n };
+                let roar1 = self.lp1[k].tick(shock_pop, 125.0 + 195.0 * lv * turb, sr);
+                let roar2 = self.lp2[k].tick(roar1, 78.0 + 95.0 * lv, sr) * 2.45;
+                let nozzle = self.body_m[k].tick(roar1 * 0.72) * 1.05;
+                let mach_wave = (self.ph1[k].sin() * 0.42 + (self.ph1[k] * 0.5).sin() * 0.28) * turb;
+                let turbopump = self.ph2[k].sin() * 0.11 * lv * lv;
+                let sig = (roar2 + nozzle + mach_wave) * turb + turbopump;
+                out[k] = material_clash(sig * (0.85 + 0.85 * lv), 1.42) * lv * 1.08;
             } else {
-                // LATERAL & BOW RCS THRUSTERS: realistic pulsed high-pressure gas/plasma attitude jets!
-                let pulse_env = 0.45 + 0.55 * (0.5 + 0.5 * (self.turb_ph[k] * 1.15).sin()).powf(1.8);
-                let jet1 = self.lp1[k].tick(raw_n, 240.0 + 320.0 * lv * pulse_env, sr);
-                let jet2 = self.lp2[k].tick(jet1, 165.0 + 120.0 * lv, sr) * 1.95;
-                let mount = self.body_m[k].tick(jet1 * 0.55) * 0.80;
-                out[k] = material_clash((jet2 + mount) * pulse_env * 1.15, 1.30) * lv * 0.82;
+                // REALISTIC COLD-GAS / PLASMA RCS ATTITUDE JETS: crisp solenoid valve thump + high-pressure gas blast!
+                let cyc = (self.turb_ph[k] * 0.42).fract();
+                let valve_open = if cyc < 0.48 { (cyc / 0.03).min(1.0) * ((0.48 - cyc) / 0.06).min(1.0) } else { 0.0 };
+                let solenoid = if cyc < 0.015 { (1.0 - cyc / 0.015) * 0.65 } else { 0.0 };
+                let jet1 = self.lp1[k].tick(raw_n, 280.0 + 460.0 * lv * valve_open, sr);
+                let jet2 = self.lp2[k].tick(jet1, 180.0 + 150.0 * lv, sr) * 2.15;
+                let mount = self.body_m[k].tick(jet1 * 0.62 + solenoid) * 0.95;
+                out[k] = material_clash((jet2 * valve_open + mount) * 1.15, 1.35) * lv * 0.90;
             }
         }
     }

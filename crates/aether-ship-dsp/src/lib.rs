@@ -13,6 +13,10 @@ pub mod fx;
 pub mod raytrace;
 pub mod combat_ambience;
 pub mod weapons_entities;
+pub mod instruments;
+pub mod forest_scene;
+use instruments::{BowedMetalRack, Instrument};
+use forest_scene::ForestSoundscape;
 use weapons_entities::{HeavyWeaponExtras, MetalCollisionEngine, RoamingDroidEngine, SingularityChoirEngine, StalkingAlienEngine};
 use conv::{CONV_BLOCK, BODY_PARTS, BOOTH_PARTS, ROOM_PARTS, NUM_SPACE_BANKS, StereoIrBank, StereoUpols, synth_physical_ir};
 use fx::{Binaural3D, CinemaEqWidth, CleanMasterDynamics, HullLife, ShimmerHalo, SpaceChorus, StereoStudioStack, warm_tape_sat};
@@ -642,7 +646,20 @@ pub const P_COL_SUB: usize = 68;
 pub const P_COL_BEND: usize = 69;
 pub const P_COL_RING: usize = 70;
 pub const P_COL_RAND: usize = 71;
-pub const NUM_PARAMS: usize = 72;
+// Multi-Environment Scene Selector + Alien Magical/Dark Forest Params + Typed Bowed-Metal Rack Controls (72..83)
+pub const P_SCENE_MODE: usize = 72;       // 0 = Spacegame Dreadnought (default), 1 = Alien Magical & Dark Forest!
+pub const P_FOREST_WIND: usize = 73;      // Forest Canopy Wind & Glass-Leaf Gusts
+pub const P_FOREST_RIVER: usize = 74;     // Singing River & Waterfall Basin
+pub const P_FOREST_MAGIC: usize = 75;     // Bioluminescent Magic, Chimes & Ley-Lines
+pub const P_FOREST_DARK: usize = 76;      // Dark Shadow-Bog Creepy Forest Ambience
+pub const P_FOREST_ANIMALS: usize = 77;   // Alien Forest Animals (Sky-Moths, Astral Stag, Frogs, Night-Beast)
+pub const P_INST_SPEED: usize = 78;       // Typed Instrument Rack Speed / Rate (0.25..2.5x)
+pub const P_INST_MASS_HZ: usize = 79;     // Typed Instrument Rack Mass Pitch (35..180 Hz)
+pub const P_INST_GRIT: usize = 80;        // Typed Instrument Rack Shear Grit
+pub const P_INST_DISS: usize = 81;        // Typed Instrument Rack Dissonance
+pub const P_INST_BOW: usize = 82;         // Typed Instrument Rack Bow Pressure
+pub const P_INST_SUB: usize = 83;         // Typed Instrument Rack Sub-Keel Wobble
+pub const NUM_PARAMS: usize = 84;
 
 pub struct AetherShipEngine {
     sr: f32,
@@ -777,6 +794,8 @@ pub struct AetherShipEngine {
     alien: StalkingAlienEngine,
     metal_col: MetalCollisionEngine,
     gravity_fold: SingularityChoirEngine,
+    bowed_rack: BowedMetalRack,
+    forest: ForestSoundscape,
     entity_sync_t: f32,
 
     // Scratch buffers (flat WASM memory -> zero alloc!)
@@ -881,6 +900,18 @@ impl AetherShipEngine {
         p[P_COL_BEND] = 0.58;
         p[P_COL_RING] = 0.76;
         p[P_COL_RAND] = 0.55;
+        p[P_SCENE_MODE] = 0.0;
+        p[P_FOREST_WIND] = 0.85;
+        p[P_FOREST_RIVER] = 0.90;
+        p[P_FOREST_MAGIC] = 0.88;
+        p[P_FOREST_DARK] = 0.55;
+        p[P_FOREST_ANIMALS] = 0.90;
+        p[P_INST_SPEED] = 1.00;
+        p[P_INST_MASS_HZ] = 76.0;
+        p[P_INST_GRIT] = 0.68;
+        p[P_INST_DISS] = 0.58;
+        p[P_INST_BOW] = 0.72;
+        p[P_INST_SUB] = 0.76;
 
         let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
         let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
@@ -915,7 +946,7 @@ impl AetherShipEngine {
             ObjSpatial::new(0.62, 0.82, 0.03, 8.0,  130.0, 0.72, 1.10), // 15: Debris Hail (Outside Forward Canopy)
             ObjSpatial::new(0.11, 0.48, 0.40, 6.0,  112.0, 0.75, 0.95), // 16: Hull Breach Seam (Port Interior Wall)
             ObjSpatial::new(0.72, 0.36, 0.96, 12.0, 136.0, 0.96, 1.40), // 17: Thruster Burst Event (Outside Aft Stern)
-            ObjSpatial::new(0.50, 0.50, 0.50, 14.0, 116.0, 0.78, 1.35), // 18: Sub-Space Dread Wave (Ship Core Interior)
+            ObjSpatial::new(0.50, 0.50, 0.50, 45.0, 144.0, 0.96, 1.75), // 18: WHOLE-SHIP Metal Collision & Bowed-Metal Rack (shakes entire 68m hull!)
             // 19: Movable Rain-on-Canopy Player
             ObjSpatial::new(0.50, 0.88, 0.07, 7.0,  82.0, 0.25, 0.30),
             // 20: NEW Armory & Munitions Factory (Room 4 — continuous LOUD 107 dB bullet manufacturing!)
@@ -940,7 +971,7 @@ impl AetherShipEngine {
             ObjSpatial::mono_duct(0.84, 0.86, 0.62, 5.5,  88.0, 0.62, 0.48), // 33: Armory Industrial Fume Hood & Air Tank
             ObjSpatial::mono_duct(0.76, 0.84, 0.82, 6.0,  89.0, 0.66, 0.52), // 34: Reactor Stbd Turbine Cooling Blower
             // 35..40: Breech Reload, External Plasma Lance, Continuous Heavy MG, Roaming Droid, Stalking Alien, Gravity Fold!
-            ObjSpatial::new(0.84, 0.45, 0.40, 4.0,  98.0, 0.58, 0.75), // 35: Gun Deck Armored Breech Autoloader & Chamber Reload
+            ObjSpatial::new(0.84, 0.45, 0.40, 6.0, 114.0, 0.72, 1.05), // 35: LOUD Gun Deck Armored Breech Autoloader & Chamber Reload!
             ObjSpatial::new(0.97, 0.52, 0.34, 12.0, 142.0, 0.94, 1.45), // 36: External Plasma Lance Cannon (Outside Hull!)
             ObjSpatial::new(0.97, 0.54, 0.48, 9.0,  138.0, 0.90, 1.35), // 37: External Continuous 30mm Heavy MG (Outside Hull!)
             ObjSpatial::new(0.50, 0.32, 0.34, 1.6,  84.0, 0.22, 0.25), // 38: Autonomous Roaming Maintenance Droid (DROID-7!)
@@ -1030,6 +1061,8 @@ impl AetherShipEngine {
             alien: StalkingAlienEngine::new(s),
             metal_col: MetalCollisionEngine::new(s),
             gravity_fold: SingularityChoirEngine::new(s),
+            bowed_rack: BowedMetalRack::new(s),
+            forest: ForestSoundscape::new(s),
             entity_sync_t: 0.0,
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
@@ -1286,6 +1319,17 @@ impl AetherShipEngine {
                 let cp = self.collision_params10();
                 self.metal_col.trigger(vel, Some(dmg), &cp);
             }
+            30..=39 => { // 30..39: 10 Signature Typed Bowed-Metal / Low-Stroke / Machine Instruments!
+                let pid = (kind - 30) as usize;
+                self.bowed_rack.apply_preset(pid);
+                // Apply user live speed multiplier on top of preset!
+                let base_spd = self.bowed_rack.get_param(0);
+                self.bowed_rack.set_param(0, base_spd * self.params[P_INST_SPEED]);
+                self.bowed_rack.trigger(vel, self.params[P_COL_DAMAGE].max(0.45));
+            }
+            40..=47 => { // 40..47: Alien Magical & Dark Forest Events!
+                self.forest.trigger((kind - 40) as u8, vel);
+            }
             _ => {}
         }
     }
@@ -1369,6 +1413,57 @@ impl AetherShipEngine {
         let dt = 1.0 / sr;
         let block_dt = n as f32 * dt;
 
+        let is_forest = self.params[P_SCENE_MODE] >= 0.5;
+        let booth_mix = self.params[P_BOOTH_MIX];
+        let space_mix = self.params[P_SPACE_MIX];
+        let metal_mix = if is_forest { self.params[P_METAL_MIX] * 0.28 } else { self.params[P_METAL_MIX] };
+        let iso_damp = clamp(self.params[P_ISOGRID_DAMP], 0.0, 1.0);
+        let stow_damp = clamp(self.params[P_STOWAGE_DAMP], 0.0, 1.0);
+        let disp = clamp(self.params[P_DISPERSION], 0.0, 1.0);
+        let agc_str = clamp(self.params[P_AGC_STRENGTH], 0.0, 1.0);
+        let master_vol = clamp(self.params[P_MASTER_VOL], 0.0, 1.4);
+
+        let fdn_fb = if is_forest {
+            let blk_slew = 1.0 - (-block_dt / 0.14).exp();
+            self.forest.process_block(
+                n, self.px, self.pz, self.pyaw,
+                self.params[P_FOREST_WIND], self.params[P_FOREST_RIVER],
+                self.params[P_FOREST_MAGIC], self.params[P_FOREST_DARK], self.params[P_FOREST_ANIMALS],
+                self.params[P_MUSIC_ON] >= 0.5, self.params[P_MUSIC_LEVEL],
+                self.params[P_PROG].round() as usize, self.params[P_BPM],
+                &mut self.dry_buf_l[..n], &mut self.dry_buf_r[..n],
+                &mut self.booth_in_l[..n], &mut self.booth_in_r[..n],
+                &mut self.room_in_l[..n], &mut self.room_in_r[..n],
+                &mut self.far_in_l[..n], &mut self.far_in_r[..n],
+                &mut self.bed_buf_l[..n], &mut self.bed_buf_r[..n],
+            );
+            // Also allow triggering the 10 Bowed-Metal / World-Tree instruments & Gravity Fold inside Forest!
+            for i in 0..n {
+                let extra = self.bowed_rack.tick(sr) * 1.1 + self.gravity_fold.tick() * 1.25;
+                if extra != 0.0 {
+                    self.booth_in_l[i] += extra * 0.45;
+                    self.booth_in_r[i] += extra * 0.45;
+                    self.room_in_l[i]  += extra * 0.85;
+                    self.room_in_r[i]  += extra * 0.85;
+                    self.far_in_l[i]   += extra * 0.75;
+                    self.far_in_r[i]   += extra * 0.75;
+                }
+                self.body_in_l[i] = self.booth_in_l[i] * 0.35;
+                self.body_in_r[i] = self.booth_in_r[i] * 0.35;
+                self.metal_in_buf[i] = (self.far_in_l[i] + self.far_in_r[i]) * 0.25;
+            }
+            self.cur_room = self.forest.cur_biome;
+            self.entity_xy = self.forest.creature_xy;
+            for k in 0..NUM_SPACE_BANKS {
+                self.room_weights[k] = self.forest.biome_weights[k];
+                self.sm_room_weights[k] += blk_slew * (self.room_weights[k] - self.sm_room_weights[k]);
+            }
+            // Lush enchanted woodland RT60 (1.55s open glade .. 2.45s hollow cavern & monolith!)
+            let tgt_rt = 1.65 + self.forest.biome_weights[3] * 0.75 + self.forest.biome_weights[5] * 0.65;
+            self.cur_rt60 = tgt_rt;
+            self.sm_rt60 += blk_slew * (tgt_rt - self.sm_rt60);
+            clamp((-6.9 * 0.052 / self.sm_rt60.max(0.40)).exp(), 0.35, 0.88)
+        } else {
         // Sequencer & Autonomous Ship Schedulers
         if self.params[P_MUSIC_ON] >= 0.5 && self.params[P_MUSIC_LEVEL] > 0.01 {
             let s16 = (60.0 / clamp(self.params[P_BPM], 45.0, 160.0)) * 0.25;
@@ -1409,13 +1504,7 @@ impl AetherShipEngine {
         let term_cnt = clamp(self.params[P_TERM_COUNT], 1.0, NUM_TERMINALS as f32) as usize;
         self.terminals.process_bulk(&mut self.term_l[..n], &mut self.term_r[..n], n, sr, term_lvl, term_den, term_cnt, term_occ, &mut self.rng);
 
-        // Precompute space/metal parameters once per block
-        let booth_mix = self.params[P_BOOTH_MIX];
-        let space_mix = self.params[P_SPACE_MIX];
-        let metal_mix = self.params[P_METAL_MIX];
-        let iso_damp = clamp(self.params[P_ISOGRID_DAMP], 0.0, 1.0);
-        let stow_damp = clamp(self.params[P_STOWAGE_DAMP], 0.0, 1.0);
-        let disp = clamp(self.params[P_DISPERSION], 0.0, 1.0);
+        // Spacegame Ship block synthesis:
         // Smooth block-level RT60 & 6-room FFT IR weights -> ZERO walking/morphing artifacts!
         let blk_slew = 1.0 - (-block_dt / 0.12).exp();
         self.sm_rt60 += blk_slew * (self.cur_rt60 - self.sm_rt60);
@@ -1457,10 +1546,7 @@ impl AetherShipEngine {
                 o.t_pan = clamp(rx / (eff_dist + 1.1), -0.88, 0.88) * (0.35 + 0.65 * rp.stereo_width);
             }
         }
-        let fdn_fb = clamp((-6.9 * 0.052 / self.sm_rt60.max(0.30)).exp(), 0.25, 0.90);
-        let fdn_damp = clamp(0.45 - stow_damp * 0.32, 0.08, 0.48);
-        let agc_str = clamp(self.params[P_AGC_STRENGTH], 0.0, 1.0);
-        let master_vol = clamp(self.params[P_MASTER_VOL], 0.0, 1.4);
+        let ship_fdn_fb = clamp((-6.9 * 0.052 / self.sm_rt60.max(0.30)).exp(), 0.25, 0.90);
 
         for i in 0..n {
             self.t += dt;
@@ -1697,7 +1783,7 @@ impl AetherShipEngine {
             let (s_plasma, s_mg_ext, s_breech) = self.heavy_extras.tick(self.params[P_MG_FIRE] >= 0.5, self.params[P_MG_RPM], clvl);
             let s_droid = self.droid.tick(self.params[P_DROID_LEVEL]);
             let s_alien = self.alien.tick(self.params[P_ALIEN_LEVEL]);
-            let s_col = self.metal_col.tick();
+            let s_col = self.metal_col.tick() + self.bowed_rack.tick(sr) * 1.15;
             let s_grav = self.gravity_fold.tick();
 
             let mono_sigs: [f32; NUM_OBJECTS] = [
@@ -1870,6 +1956,10 @@ impl AetherShipEngine {
                 self.metal_in_buf[i] = metal_in;
             }
         }
+
+        ship_fdn_fb
+        };
+        let fdn_damp = clamp(0.45 - stow_damp * 0.32, 0.08, 0.48);
 
         for i in n..CONV_BLOCK {
             self.dry_buf_l[i] = 0.0; self.dry_buf_r[i] = 0.0;
@@ -2399,5 +2489,62 @@ mod tests {
         assert!(us_per_block < 2100.0, "Engine too slow for real-time: {us_per_block:.1} us/block");
         assert!(max_peak <= 0.92, "Peak exceeded ceiling: {max_peak}");
         assert!(max_step < 0.25, "Movement artifact detected: max_step={max_step:.3}");
+    }
+
+    #[test]
+    fn typed_instruments_recursive_composition_and_10_bowed_presets() {
+        let r1 = BowedMetalRack::new(48000.0);
+        let r2 = BowedMetalRack::new(48000.0);
+        let mut comp = instruments::CompositeInstrument::new("aether.armory_super_press", 1.35)
+            .add(Box::new(r1), 0.7)
+            .add(Box::new(r2), 0.5);
+        for p in 0..10 {
+            comp.apply_preset(p);
+            comp.trigger(1.0, 0.85);
+            let mut pk = 0.0f32;
+            for _ in 0..2400 {
+                let s = comp.tick(48000.0);
+                assert!(s.is_finite());
+                if s.abs() > pk { pk = s.abs(); }
+            }
+            assert!(pk > 0.05, "Bowed preset {p} silent! pk={pk}");
+        }
+        println!("TYPED INSTRUMENT & RECURSIVE COMPOSITE TEST OK (all 10 bowed-metal presets verified!)");
+    }
+
+    #[test]
+    fn alien_magical_and_dark_forest_scene_runs_cleanly_and_fast() {
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 1.0;
+        e.params[P_MUSIC_ON] = 1.0;
+        e.params[P_MUSIC_LEVEL] = 0.80;
+        e.params[P_FX_SHIMMER] = 0.38;
+        // Trigger all 8 forest magical/animal/dark events!
+        for k in 40..=47 { e.trigger(k, 1.0); }
+        let t0 = Instant::now();
+        let blocks = 375; // 1.0 second @ 48 kHz
+        let mut sum_sq = 0.0f64;
+        let mut max_peak = 0.0f32;
+        for b in 0..blocks {
+            if (b % 8) == 0 {
+                let u = b as f32 / blocks as f32;
+                e.set_player(0.20 + 0.65 * u, 0.48, 0.22 + 0.58 * u, 0.0);
+            }
+            e.process(128);
+            for i in 0..128 {
+                let l = e.out_l[i];
+                let r = e.out_r[i];
+                assert!(l.is_finite() && r.is_finite());
+                let p = l.abs().max(r.abs());
+                if p > max_peak { max_peak = p; }
+                sum_sq += (l * l + r * r) as f64;
+            }
+        }
+        let us_per_block = (t0.elapsed().as_secs_f64() * 1e6) / blocks as f64;
+        let rms = (sum_sq / (blocks * 128 * 2) as f64).sqrt();
+        println!("ALIEN FOREST SCENE PERF: {us_per_block:.1} us/block ({:.1}% CPU) | rms={rms:.3} | max_peak={max_peak:.3}", (us_per_block / 2666.67) * 100.0);
+        assert!(rms > 0.08, "Forest too quiet: rms={rms}");
+        assert!(max_peak <= 0.92, "Forest clipped: max_peak={max_peak}");
+        assert!(us_per_block < 1600.0, "Forest too slow: {us_per_block:.1} us/block");
     }
 }

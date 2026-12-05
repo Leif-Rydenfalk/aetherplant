@@ -267,7 +267,7 @@ impl HeavyWeaponExtras {
                         let bolt = (TAU * (64.0 + 85.0 * (-lt * 28.0).exp()) * lt).sin() * slam * 0.92;
                         acc += bolt + v.m1.tick(slam * n * 1.1) * 1.05;
                     }
-                    acc * 0.92
+                    acc * 1.38
                 }
                 1 => { // Heavy Railgun Tungsten Sabot Feeder + EM Clamp + Coolant Purge!
                     let mut acc = 0.0f32;
@@ -288,7 +288,7 @@ impl HeavyWeaponExtras {
                         let purge = v.lp.tick(n, 1150.0, sr) * (u * PI).sin().max(0.0) * 0.42;
                         acc += purge;
                     }
-                    acc * 0.88
+                    acc * 1.32
                 }
                 _ => { // Plasma Lance Thermal-Cell Eject & New Core Cylinder Lock!
                     let mut acc = 0.0f32;
@@ -305,7 +305,7 @@ impl HeavyWeaponExtras {
                         let mag = v.ph.sin() * (lt / 0.08).min(1.0) * (-lt * 2.4).exp() * 0.32;
                         acc += v.m1.tick(lock * 1.15) * 0.88 + mag;
                     }
-                    acc * 0.88
+                    acc * 1.32
                 }
             };
             s_breech += s * fade;
@@ -859,11 +859,13 @@ impl MetalCollisionEngine {
             } else { 0.0 };
             let rivet = v.rivet_m.tick(riv_exc) * (0.4 + 0.7 * v.rivet_prob);
 
-            // Deep structural keel shockwave underneath the scrape!
-            let sub_env = (t / 0.022).min(1.0) * (-t * (0.55 + (1.0 - v.damage) * 1.1)).exp();
-            let sub = (v.sub_ph.sin() * 0.85 + (v.sub_ph * 2.0).sin() * 0.24) * sub_env * v.sub_w * (0.65 + 0.55 * v.damage);
+            // Whole-ship elastic keel wobble & structural impact tremor (the ENTIRE 68m ship shakes & flexes from the hit!)
+            let sub_env = (t / 0.020).min(1.0) * (-t * (0.42 + (1.0 - v.damage) * 0.95)).exp();
+            let wobble_lfo = 0.72 + 0.28 * (TAU * (2.6 + 1.8 * v.damage) * t).sin();
+            let hull_flex = (TAU * (24.0 + 14.0 * (-t * 1.2).exp()) * t).sin() * wobble_lfo * 0.62;
+            let sub = (v.sub_ph.sin() * 0.95 + (v.sub_ph * 2.0).sin() * 0.30 + hull_flex) * sub_env * v.sub_w * (0.78 + 0.68 * v.damage);
 
-            out += ((filtered * 0.82 + res * 0.65 + rivet) * env + sub) * v.vel * click_free * 1.15;
+            out += ((filtered * 0.88 + res * 0.72 + rivet) * env + sub) * v.vel * click_free * 1.28;
         }
         out
     }

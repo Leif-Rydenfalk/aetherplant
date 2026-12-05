@@ -544,12 +544,12 @@ pub fn trace_source_to_listener(
         let spread_db = 8.5 * ((direct_m + sz_m * 0.55) / (1.4 + sz_m * 0.55)).max(1.0).log10();
         let hull_loss_db = 18.0 - bw * 15.0;
         let eff_db = spl - spread_db - hull_loss_db + 6.0 * (wall_t_low - 0.70);
-        let near_wall_boost = 1.0 + 0.72 * (1.0 - direct_m / 18.0).clamp(0.0, 1.0);
+        let near_wall_boost = 1.0 + 1.35 * (1.0 - direct_m / 19.0).clamp(0.0, 1.0).powf(1.25);
         let reach = clamp_safe((eff_db - 58.0) / 38.0, 0.0, 2.35) * near_wall_boost;
         return SourceRayPath {
             dry_g: 0.0,
-            wet_space_g: clamp_safe(reach * (0.72 + bw * 0.52), 0.0, 2.15),
-            far_hull_g: clamp_safe(reach * (1.28 + bw * 1.10), 0.0, 3.10),
+            wet_space_g: clamp_safe(reach * (0.80 + bw * 0.58), 0.0, 2.65),
+            far_hull_g: clamp_safe(reach * (1.35 + bw * 1.18), 0.0, 3.65),
             stereo_width: clamp_safe(0.14 - direct_m * 0.003, 0.06, 0.16),
             eff_x: sx,
             eff_z: sz,

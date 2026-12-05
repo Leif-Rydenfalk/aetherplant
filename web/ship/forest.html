@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AETHERPLANT // ALIEN MAGICAL &amp; DARK FOREST 3D SOUNDSCAPE</title>
+<style>
+  :root {
+    --void: #030706;
+    --canopy: #07110e;
+    --panel: #0b1714;
+    --panel2: #10211d;
+    --line: #19322c;
+    --line-hi: #295248;
+    --text: #dceee7;
+    --muted: #6e9488;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --gold: #fbbf24;
+    --danger: #f87171;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--void); color: var(--text);
+    font-family: var(--sans); font-size: 12.5px; overflow: hidden;
+  }
+  .app { display: grid; grid-template-rows: 50px 1fr; height: 100vh; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px;
+    background: linear-gradient(180deg, #0a1814, #040908); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: #2d4c43; }
+  .dot-live.on { background: var(--emerald); box-shadow: 0 0 12px rgba(52,211,153,0.9); }
+  .brand h1 { margin: 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.13em; text-transform: uppercase; color: #dcfce7; }
+  .sub-id { font-family: var(--mono); font-size: 10.5px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: #040a08; }
+  .sub-id.live { color: var(--emerald); border-color: rgba(52,211,153,0.5); background: rgba(52,211,153,0.08); }
+  .hdr-right { display: flex; align-items: center; gap: 8px; }
+  button, a.nav-btn {
+    cursor: pointer; font: inherit; font-weight: 600; color: var(--text); text-decoration: none;
+    background: var(--panel2); border: 1px solid var(--line); padding: 5px 11px; border-radius: 5px; transition: all 0.12s;
+  }
+  button:hover, a.nav-btn:hover { border-color: var(--line-hi); background: #142b25; }
+  button.primary { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.6); color: #a7f3d0; padding: 6px 16px; }
+  button.primary.running { background: rgba(167,139,250,0.18); border-color: rgba(167,139,250,0.65); color: #ddd6fe; }
+  button.active { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.6); color: #d1fae5; }
+
+  .main { display: grid; grid-template-columns: 1fr 410px; height: calc(100vh - 50px); overflow: hidden; }
+  .stage { display: grid; grid-template-rows: auto 1fr auto 80px; padding: 12px 14px; gap: 9px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #091713 0%, #030706 82%); }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .btn-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .biome-btn { font-family: var(--mono); font-size: 10.5px; padding: 5px 8px; text-transform: uppercase; }
+
+  .canvas-frame { position: relative; background: radial-gradient(circle at 46% 44%, #0b1d17 0%, #030806 82%); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 80px rgba(0,0,0,0.86); }
+  canvas#forestCanvas { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+  canvas#forestCanvas:active { cursor: grabbing; }
+  .hud-top { position: absolute; top: 10px; left: 12px; right: 12px; z-index: 2; display: flex; justify-content: space-between; pointer-events: none; gap: 6px; flex-wrap: wrap; }
+  .hud-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-family: var(--mono); font-size: 10.5px; background: rgba(3,9,7,0.86); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; color: var(--muted); }
+  .chip b { color: var(--text); }
+  .chip.em b { color: var(--emerald); }
+  .chip.vi b { color: var(--violet); }
+  .hud-bottom { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 2; display: flex; justify-content: space-between; pointer-events: none; gap: 8px; }
+  .hud-hint, .toast { font-family: var(--mono); font-size: 10.5px; background: rgba(3,9,7,0.85); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; color: var(--muted); }
+  .toast { color: #a7f3d0; border-color: rgba(52,211,153,0.35); }
+
+  .events-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: var(--canopy); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+  .trig { font-family: var(--mono); font-size: 10.5px; padding: 5px 8px; }
+  .trig.magic { border-color: rgba(167,139,250,0.5); color: #ddd6fe; }
+  .trig.nature { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
+  .trig.dark { border-color: rgba(248,113,113,0.45); color: #fecaca; }
+
+  .viz-strip { display: grid; grid-template-columns: 1fr 1fr 144px; gap: 10px; background: var(--canopy); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; align-items: center; }
+  .viz-col { display: flex; flex-direction: column; gap: 3px; }
+  .viz-head { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; }
+  canvas.mini { width: 100%; height: 48px; display: block; border-radius: 4px; background: #030706; border: 1px solid #142822; }
+  .meter-col { display: flex; flex-direction: column; gap: 5px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .bar-bg { height: 5px; background: #040908; border-radius: 2px; overflow: hidden; border: 1px solid var(--line); }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #34d399, #a78bfa 68%, #fbbf24); transition: width 0.06s linear; }
+
+  .dock { display: grid; grid-template-rows: 42px 1fr; border-left: 1px solid var(--line); background: var(--canopy); overflow: hidden; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); background: #040a08; }
+  .tab-btn { border: none; border-radius: 0; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 10px; text-transform: uppercase; border-bottom: 2px solid transparent; }
+  .tab-btn.active { color: var(--emerald); border-bottom-color: var(--emerald); background: rgba(52,211,153,0.07); }
+  .tab-body { overflow-y: auto; padding: 11px; display: none; flex-direction: column; gap: 10px; }
+  .tab-body.active { display: flex; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 11px; }
+  .card h3 { margin: 0 0 9px 0; font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--emerald); display: flex; justify-content: space-between; }
+  .card h3 span { font-size: 9.5px; color: var(--muted); text-transform: none; font-weight: 500; }
+  .card.vi h3 { color: var(--violet); }
+  .row { display: grid; grid-template-columns: 152px 1fr 42px; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .row:last-child { margin-bottom: 0; }
+  .row label { font-size: 11.5px; color: #bad8ce; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row input[type="range"] { width: 100%; accent-color: var(--emerald); cursor: pointer; }
+  .card.vi .row input[type="range"] { accent-color: var(--violet); }
+  .row .val { font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-align: right; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .preset-grid button { font-family: var(--mono); font-size: 10px; padding: 7px 8px; text-align: left; }
+  select { background: #050c0a; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; font-family: var(--mono); font-size: 11px; width: 100%; }
+  .inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="dot-live" id="liveDot"></span>
+      <h1>AETHERPLANT // ALIEN MAGICAL &amp; DARK FOREST (180×180m)</h1>
+      <span class="sub-id" id="statusBadge">STANDBY · RUST/WASM</span>
+    </div>
+    <div class="hdr-right">
+      <a class="nav-btn" href="ship.html?v=2">🚀 Spacegame Demo</a>
+      <button id="btnView3D" class="active">3D</button>
+      <button id="btnView2D">2D</button>
+      <button id="btnStart" class="primary">▶ ENTER FOREST</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="stage">
+      <div class="stage-bar">
+        <div class="btn-row">
+          <button class="biome-btn active" data-b="0">01 Glade</button>
+          <button class="biome-btn" data-b="1">02 Crystal Canopy</button>
+          <button class="biome-btn" data-b="2">03 Singing River</button>
+          <button class="biome-btn" data-b="3">04 Hollow Cavern</button>
+          <button class="biome-btn" data-b="4">05 Shadow-Bog</button>
+          <button class="biome-btn" data-b="5">06 Monolith</button>
+        </div>
+        <div class="btn-row">
+          <button id="btnMusicQuick" class="active">🎻 Forest Music: ON</button>
+        </div>
+      </div>
+
+      <div class="canvas-frame">
+        <canvas id="forestCanvas"></canvas>
+        <div class="hud-top">
+          <div class="hud-group">
+            <div class="chip em">BIOME: <b id="hudBiome">BIOLUMINESCENT GLADE</b></div>
+            <div class="chip vi">FOREST RT60: <b id="hudRt60">1.72s</b></div>
+          </div>
+          <div class="hud-group">
+            <div class="chip">WASM: <b id="hudCpu">SHARED ENGINE · 3×FFT</b></div>
+          </div>
+        </div>
+        <div class="hud-bottom">
+          <div class="hud-hint">WASD / DRAG 🧙 TO EXPLORE 180×180m ALIEN WOODLAND · KEYS 1–8 MAGICAL &amp; CREATURE SOUNDS</div>
+          <div class="toast" id="toast">ENCHANTED &amp; DARK FOREST STANDBY</div>
+        </div>
+      </div>
+
+      <div class="events-bar">
+        <div class="btn-row">
+          <button class="trig magic" data-trig="40">[1] ✨ Fairy Chimes</button>
+          <button class="trig magic" data-trig="41">[2] 🔮 Ley-Line Portal</button>
+          <button class="trig nature" data-trig="42">[3] 🌿 World-Tree Groan</button>
+          <button class="trig magic" data-trig="43">[4] ⚡ Biotic Thunder</button>
+          <button class="trig dark" data-trig="44">[5] 🌑 Shadow Terror</button>
+          <button class="trig nature" data-trig="45">[6] 🦋 Sky-Moth</button>
+          <button class="trig nature" data-trig="46">[7] 🦌 Astral Stag</button>
+          <button class="trig dark" data-trig="47">[8] 👾 Night-Beast</button>
+        </div>
+      </div>
+
+      <div class="viz-strip">
+        <div class="viz-col">
+          <div class="viz-head"><span>BIOME FFT REVERB MORPH</span><span id="irBlendLabel">GLADE 100%</span></div>
+          <canvas id="irCanvas" class="mini"></canvas>
+        </div>
+        <div class="viz-col">
+          <div class="viz-head"><span>STEREO FOREST SIGNAL</span><span id="meterDb">-∞ dB</span></div>
+          <canvas id="scopeCanvas" class="mini"></canvas>
+        </div>
+        <div class="meter-col">
+          <div style="display:flex;justify-content:space-between"><span>RMS / PEAK</span><span id="peakDb">0.00</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="rmsBar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="presets">Biomes</button>
+        <button class="tab-btn" data-tab="amb">Ambience</button>
+        <button class="tab-btn" data-tab="music">Music</button>
+        <button class="tab-btn" data-tab="space">Space/FX</button>
+      </div>
+
+      <div class="tab-body active" id="tab-presets">
+        <div class="card vi">
+          <h3>Enchanted &amp; Dark Forest Presets <span>instant scenes</span></h3>
+          <div class="preset-grid">
+            <button data-preset="dawn">✨ Bioluminescent Dawn</button>
+            <button data-preset="shadowBog">🌑 Dark Creepy Shadow-Bog</button>
+            <button data-preset="monolith">🔮 Astral Monolith Choir</button>
+            <button data-preset="river">🌊 Singing River &amp; Frogs</button>
+            <button data-preset="symphony">🎻 360° Forest Symphony</button>
+            <button data-preset="cavern">🌿 Ancient Hollow Cavern</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Signature Bowed-Wood &amp; Cosmic Instruments <span>shared typed rack</span></h3>
+          <div class="preset-grid">
+            <button data-trig="39">🌳 World-Tree Creak</button>
+            <button data-trig="21">🌌 Quantum Gravity Fold</button>
+            <button data-trig="36">🔔 Abyssal Forest Gong</button>
+            <button data-trig="33">❄️ Crystal Frost Fracture</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-body" id="tab-amb">
+        <div class="card">
+          <h3>3D Alien Forest Layers <span>180×180m continuous mix</span></h3>
+          <div class="row"><label>🍃 Canopy Wind &amp; Leaves</label><input type="range" data-p="73" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="73">0.92</span></div>
+          <div class="row"><label>🌊 Singing River &amp; Falls</label><input type="range" data-p="74" min="0" max="1.5" step="0.01" value="0.95" /><span class="val" data-v="74">0.95</span></div>
+          <div class="row"><label>✨ Magic Chimes &amp; Ley-Lines</label><input type="range" data-p="75" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="75">0.96</span></div>
+          <div class="row"><label>🌑 Dark Creepy Shadow-Bog</label><input type="range" data-p="76" min="0" max="1.5" step="0.01" value="0.62" /><span class="val" data-v="76">0.62</span></div>
+          <div class="row"><label>🦋 Alien Animals &amp; Frogs</label><input type="range" data-p="77" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="77">0.96</span></div>
+        </div>
+      </div>
+
+      <div class="tab-body" id="tab-music">
+        <div class="card vi">
+          <h3>Enchanted Forest Music Player <span>procedural Rust synth</span></h3>
+          <div class="inline-2">
+            <button id="btnMusicOn" class="active">Music: ON</button>
+            <select id="selStyle">
+              <option value="0">Ethereal Fairy-Harp &amp; Glass-Flute</option>
+              <option value="1">Dark Creepy Forest Nocturne</option>
+              <option value="2">Bioluminescent 360° Symphony</option>
+            </select>
+          </div>
+          <div class="row"><label>Forest Music Master</label><input type="range" data-p="13" min="0" max="1.4" step="0.01" value="0.82" /><span class="val" data-v="13">0.82</span></div>
+          <div class="row"><label>Tempo (BPM)</label><input type="range" data-p="15" min="50" max="126" step="1" value="76" /><span class="val" data-v="15">76</span></div>
+        </div>
+      </div>
+
+      <div class="tab-body" id="tab-space">
+        <div class="card">
+          <h3>Forest Acoustics, Shimmer &amp; 3-Band Auto-Mixer</h3>
+          <div class="row"><label>Ultra-Stereo Reverb</label><input type="range" data-p="22" min="0" max="1.8" step="0.01" value="1.32" /><span class="val" data-v="22">1.32</span></div>
+          <div class="row"><label>Woodland Space Tail</label><input type="range" data-p="23" min="0" max="1.8" step="0.01" value="1.36" /><span class="val" data-v="23">1.36</span></div>
+          <div class="row"><label>Astral Cosmic Shimmer</label><input type="range" data-p="37" min="0" max="1.0" step="0.01" value="0.42" /><span class="val" data-v="37">0.42</span></div>
+          <div class="row"><label>360° Air Chorus</label><input type="range" data-p="39" min="0" max="1.0" step="0.01" value="0.48" /><span class="val" data-v="39">0.48</span></div>
+          <div class="row"><label>Stereo M/S Width</label><input type="range" data-p="40" min="0.4" max="1.8" step="0.02" value="1.52" /><span class="val" data-v="40">1.52</span></div>
+          <div class="row"><label>Master Output</label><input type="range" data-p="31" min="0" max="1.25" step="0.01" value="0.88" /><span class="val" data-v="31">0.88</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const BIOMES = [
+    { id: 0, name: 'BIOLUMINESCENT GLADE', short: 'GLADE 45×45m',    x: 0.28, z: 0.28, r: 0.20, col: '#34d399', icon: '✨' },
+    { id: 1, name: 'CRYSTAL CANOPY',       short: 'CANOPY 50×55m',   x: 0.68, z: 0.26, r: 0.22, col: '#67e8f9', icon: '💎' },
+    { id: 2, name: 'SINGING RIVER BASIN',  short: 'RIVER 55×45m',    x: 0.28, z: 0.70, r: 0.22, col: '#38bdf8', icon: '🌊' },
+    { id: 3, name: 'HOLLOW-TREE CAVERN',   short: 'CAVERN 40×40m',   x: 0.60, z: 0.60, r: 0.16, col: '#fbbf24', icon: '🌿' },
+    { id: 4, name: 'DARK SHADOW-BOG',      short: 'SHADOW-BOG 55m',  x: 0.84, z: 0.74, r: 0.20, col: '#f87171', icon: '🌑' },
+    { id: 5, name: 'ASTRAL MONOLITH',      short: 'MONOLITH 45×45m', x: 0.60, z: 0.84, r: 0.17, col: '#a78bfa', icon: '🔮' },
+  ];
+  const BIOME_NAMES = ['GLADE', 'CANOPY', 'RIVER', 'CAVERN', 'SHADOW-BOG', 'MONOLITH'];
+
+  const state = {
+    running: false, mode3D: true, musicOn: true,
+    player: { x: 0.34, y: 0.48, z: 0.36, yaw: 0 },
+    moth: { x: 0.24, z: 0.24 }, beast: { x: 0.82, z: 0.62 },
+    telem: { curRoom: 0, curRt60: 1.72, rms: 0, peak: 0, irEnv: new Float32Array(64), roomWeights: new Float32Array([1,0,0,0,0,0]) },
+    pulses: [], keys: {}, dragging: false,
+  };
+
+  let audioCtx = null, workletNode = null, analyser = null, timeBuf = null, lastPostMs = 0;
+
+  function sendWorklet(msg) {
+    if (!workletNode) return;
+    if (msg.type === 'player') {
+      const now = performance.now();
+      if (now - lastPostMs < 28) return;
+      lastPostMs = now;
+    }
+    workletNode.port.postMessage(msg);
+  }
+
+  function setParam(idx, val, ui = true) {
+    const v = +val;
+    sendWorklet({ type: 'param', idx, val: v });
+    if (ui) {
+      const inp = document.querySelector(`input[data-p="${idx}"]`);
+      if (inp) inp.value = v;
+      const sp = document.querySelector(`.val[data-v="${idx}"]`);
+      if (sp) sp.textContent = idx === 15 ? String(Math.round(v)) : v.toFixed(2);
+    }
+  }
+
+  function syncMusicBtns() {
+    for (const id of ['btnMusicOn', 'btnMusicQuick']) {
+      const el = document.getElementById(id);
+      el.classList.toggle('active', state.musicOn);
+      el.textContent = (id === 'btnMusicQuick' ? '🎻 Forest ' : '') + (state.musicOn ? 'Music: ON' : 'Music: OFF');
+    }
+  }
+
+  function pushAllParams() {
+    const list = [
+      [72, 1.0], // P_SCENE_MODE = 1 -> ALIEN MAGICAL & DARK FOREST!
+      [12, state.musicOn ? 1 : 0],
+      [14, parseFloat(document.getElementById('selStyle').value)],
+      [30, state.mode3D ? 1 : 0],
+      [32, 0.34], [33, 0.18], [41, 0.62], [42, 0.68], [46, 1.25], [47, 1.18], [53, 0.60],
+    ];
+    document.querySelectorAll('input[data-p]').forEach((el) => list.push([parseInt(el.dataset.p, 10), parseFloat(el.value)]));
+    sendWorklet({ type: 'params', list });
+    sendWorklet({ type: 'player', ...state.player });
+  }
+
+  async function startEngine() {
+    const badge = document.getElementById('statusBadge'), dot = document.getElementById('liveDot'), btn = document.getElementById('btnStart');
+    if (audioCtx && audioCtx.state === 'running') {
+      await audioCtx.suspend(); state.running = false; btn.textContent = '▶ RESUME FOREST'; btn.classList.remove('running'); dot.classList.remove('on'); return;
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      await audioCtx.resume(); state.running = true; btn.textContent = '⏸ PAUSE FOREST'; btn.classList.add('running'); dot.classList.add('on'); return;
+    }
+    badge.textContent = 'LOADING WASM…';
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const ts = Date.now();
+    const [wasmResp] = await Promise.all([
+      fetch('aether_ship.wasm?v=69_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=69_' + ts),
+    ]);
+    const wasmBytes = await wasmResp.arrayBuffer();
+    workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024; timeBuf = new Float32Array(analyser.fftSize);
+    workletNode.connect(analyser); analyser.connect(audioCtx.destination);
+    workletNode.port.onmessage = (ev) => {
+      const m = ev.data;
+      if (!m) return;
+      if (m.type === 'ready') {
+        badge.textContent = `ONLINE · ${m.sampleRate} HZ`; badge.className = 'sub-id live'; dot.classList.add('on');
+        pushAllParams();
+      } else if (m.type === 'telem') {
+        state.telem = m;
+        if (m.entities && m.entities.length >= 4) {
+          state.moth.x = m.entities[0]; state.moth.z = m.entities[1];
+          state.beast.x = m.entities[2]; state.beast.z = m.entities[3];
+        }
+        updateHud();
+      }
+    };
+    workletNode.port.postMessage({ type: 'wasm', bytes: wasmBytes }, [wasmBytes]);
+    await audioCtx.resume();
+    state.running = true; btn.textContent = '⏸ PAUSE FOREST'; btn.classList.add('running');
+  }
+
+  function updateHud() {
+    const t = state.telem;
+    const b = BIOMES[t.curRoom] || BIOMES[0];
+    document.getElementById('hudBiome').textContent = b.name;
+    document.getElementById('hudRt60').textContent = (t.curRt60 || 1.72).toFixed(2) + 's';
+    document.querySelectorAll('.biome-btn').forEach((el) => el.classList.toggle('active', parseInt(el.dataset.b, 10) === t.curRoom));
+    if (t.roomWeights) {
+      const parts = [];
+      for (let i = 0; i < 6; i++) { const pct = Math.round(t.roomWeights[i] * 100); if (pct >= 10) parts.push(`${BIOME_NAMES[i]} ${pct}%`); }
+      document.getElementById('irBlendLabel').textContent = parts.slice(0, 3).join(' · ') || 'GLADE 100%';
+    }
+    const rmsDb = t.rms > 1e-5 ? 20 * Math.log10(t.rms) : -96;
+    document.getElementById('meterDb').textContent = rmsDb > -90 ? rmsDb.toFixed(1) + ' dB' : '-∞ dB';
+    document.getElementById('peakDb').textContent = (t.peak || 0).toFixed(2);
+    document.getElementById('rmsBar').style.width = Math.min(100, Math.max(0, Math.round((rmsDb + 48) / 48 * 100))) + '%';
+  }
+
+  function fireTrigger(kind) {
+    if (!state.running) startEngine();
+    sendWorklet({ type: 'trigger', kind, vel: 1.0 });
+    state.pulses.push({ x: state.player.x, z: state.player.z, col: kind === 44 || kind === 47 ? '#f87171' : '#a78bfa', t: 0 });
+    document.getElementById('toast').textContent = `TRIGGERED FOREST EFFECT #${kind} — 3D WOODLAND REVERB`;
+  }
+
+  document.getElementById('btnStart').addEventListener('click', startEngine);
+  document.querySelectorAll('.tab-btn').forEach((btn) => btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((x) => x.classList.remove('active'));
+    document.querySelectorAll('.tab-body').forEach((x) => x.classList.remove('active'));
+    btn.classList.add('active'); document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  }));
+  document.querySelectorAll('input[data-p]').forEach((inp) => inp.addEventListener('input', () => setParam(parseInt(inp.dataset.p, 10), parseFloat(inp.value), true)));
+  document.getElementById('selStyle').addEventListener('change', (e) => setParam(14, parseFloat(e.target.value), false));
+  const togM = () => { state.musicOn = !state.musicOn; syncMusicBtns(); setParam(12, state.musicOn ? 1 : 0, false); };
+  document.getElementById('btnMusicOn').addEventListener('click', togM);
+  document.getElementById('btnMusicQuick').addEventListener('click', togM);
+  document.getElementById('btnView3D').addEventListener('click', () => { state.mode3D = true; btnView3D.classList.add('active'); btnView2D.classList.remove('active'); setParam(30, 1, false); });
+  document.getElementById('btnView2D').addEventListener('click', () => { state.mode3D = false; btnView2D.classList.add('active'); btnView3D.classList.remove('active'); setParam(30, 0, false); });
+  document.querySelectorAll('[data-trig]').forEach((b) => b.addEventListener('click', () => fireTrigger(parseInt(b.dataset.trig, 10))));
+  document.querySelectorAll('.biome-btn').forEach((b) => b.addEventListener('click', () => {
+    const bm = BIOMES[parseInt(b.dataset.b, 10)];
+    state.player.x = bm.x; state.player.z = bm.z; sendWorklet({ type: 'player', ...state.player });
+  }));
+
+  const PRESETS = {
+    dawn:      { b: 0, style: 0, music: 1, p: { 73: 0.90, 74: 0.72, 75: 1.15, 76: 0.18, 77: 1.05, 13: 0.85, 15: 74, 37: 0.48 } },
+    shadowBog: { b: 4, style: 1, music: 1, p: { 73: 0.85, 74: 0.55, 75: 0.35, 76: 1.38, 77: 0.95, 13: 0.78, 15: 62, 37: 0.24 } },
+    monolith:  { b: 5, style: 0, music: 1, p: { 73: 0.70, 74: 0.50, 75: 1.35, 76: 0.55, 77: 0.65, 13: 0.75, 15: 66, 37: 0.65 } },
+    river:     { b: 2, style: 0, music: 0, p: { 73: 0.75, 74: 1.38, 75: 0.85, 76: 0.25, 77: 1.25, 13: 0.00, 15: 76, 37: 0.32 } },
+    symphony:  { b: 0, style: 2, music: 1, p: { 73: 0.70, 74: 0.80, 75: 1.00, 76: 0.30, 77: 0.85, 13: 1.08, 15: 86, 37: 0.52 } },
+    cavern:    { b: 3, style: 1, music: 1, p: { 73: 0.42, 74: 0.68, 75: 0.95, 76: 0.92, 77: 0.75, 13: 0.72, 15: 60, 37: 0.44 } },
+  };
+  document.querySelectorAll('[data-preset]').forEach((btn) => btn.addEventListener('click', () => {
+    if (!state.running) startEngine();
+    const pr = PRESETS[btn.dataset.preset];
+    const bm = BIOMES[pr.b];
+    state.player.x = bm.x; state.player.z = bm.z; sendWorklet({ type: 'player', ...state.player });
+    state.musicOn = !!pr.music; syncMusicBtns(); setParam(12, pr.music, false);
+    document.getElementById('selStyle').value = String(pr.style); setParam(14, pr.style, false);
+    for (const [k, v] of Object.entries(pr.p)) setParam(parseInt(k, 10), v, true);
+    if (btn.dataset.preset === 'shadowBog') fireTrigger(44);
+    if (btn.dataset.preset === 'monolith') fireTrigger(41);
+  }));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    state.keys[e.key.toLowerCase()] = true;
+    const km = { '1': 40, '2': 41, '3': 42, '4': 43, '5': 44, '6': 45, '7': 46, '8': 47 };
+    if (km[e.key]) fireTrigger(km[e.key]);
+    if (e.key === ' ') { e.preventDefault(); startEngine(); }
+  });
+  window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
+
+  const canvas = document.getElementById('forestCanvas'), ctx = canvas.getContext('2d');
+  const irCanvas = document.getElementById('irCanvas'), ictx = irCanvas.getContext('2d');
+  const scopeCanvas = document.getElementById('scopeCanvas'), sctx = scopeCanvas.getContext('2d');
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of [canvas, irCanvas, scopeCanvas]) { const r = c.getBoundingClientRect(); c.width = Math.max(10, Math.round(r.width * dpr)); c.height = Math.max(10, Math.round(r.height * dpr)); }
+  }
+  window.addEventListener('resize', resize); resize();
+
+  function proj(x, y, z, w, h) {
+    if (!state.mode3D) {
+      const pad = Math.min(w, h) * 0.08, side = Math.min(w - pad * 2, h - pad * 2);
+      return { sx: (w - side) * 0.5 + x * side, sy: (h - side) * 0.5 + z * side, sc: side };
+    }
+    const u = x - 0.5, v = z - 0.5, sc = Math.min(w * 0.68, h * 0.88);
+    return { sx: w * 0.5 + (u - v * 0.72) * sc * 0.82, sy: h * 0.55 + (u * 0.34 + v * 0.62) * sc * 0.78 - y * sc * 0.24, sc };
+  }
+  function unproj(sx, sy, w, h) {
+    if (!state.mode3D) {
+      const pad = Math.min(w, h) * 0.08, side = Math.min(w - pad * 2, h - pad * 2);
+      return { x: Math.min(0.95, Math.max(0.05, (sx - (w - side) * 0.5) / side)), z: Math.min(0.95, Math.max(0.05, (sy - (h - side) * 0.5) / side)) };
+    }
+    const sc = Math.min(w * 0.68, h * 0.88), dx = (sx - w * 0.5) / (sc * 0.82), dy = (sy - h * 0.55) / (sc * 0.78), det = 0.62 + 0.72 * 0.34;
+    return { x: Math.min(0.95, Math.max(0.05, (dx * 0.62 + 0.72 * dy) / det + 0.5)), z: Math.min(0.95, Math.max(0.05, (-0.34 * dx + dy) / det + 0.5)) };
+  }
+  canvas.addEventListener('pointerdown', (ev) => {
+    const r = canvas.getBoundingClientRect(), dpr = canvas.width / r.width;
+    const p = unproj((ev.clientX - r.left) * dpr, (ev.clientY - r.top) * dpr, canvas.width, canvas.height);
+    state.player.x = p.x; state.player.z = p.z; state.dragging = true; sendWorklet({ type: 'player', ...state.player });
+  });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!state.dragging) return;
+    const r = canvas.getBoundingClientRect(), dpr = canvas.width / r.width;
+    const p = unproj((ev.clientX - r.left) * dpr, (ev.clientY - r.top) * dpr, canvas.width, canvas.height);
+    state.player.x = p.x; state.player.z = p.z; sendWorklet({ type: 'player', ...state.player });
+  });
+  window.addEventListener('pointerup', () => { state.dragging = false; });
+
+  // Procedural glowing alien trees
+  const TREES = Array.from({ length: 42 }, (_, i) => ({
+    x: 0.08 + ((i * 73) % 84) / 100, z: 0.08 + ((i * 41 + 19) % 84) / 100,
+    h: 0.14 + (i % 5) * 0.04, col: i % 3 === 0 ? '#34d399' : i % 3 === 1 ? '#67e8f9' : '#a78bfa',
+  }));
+
+  let lastTs = performance.now();
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) * 0.001), tSec = ts * 0.001; lastTs = ts;
+    let dx = 0, dz = 0;
+    if (state.keys['w'] || state.keys['arrowup']) dz -= 1;
+    if (state.keys['s'] || state.keys['arrowdown']) dz += 1;
+    if (state.keys['a'] || state.keys['arrowleft']) dx -= 1;
+    if (state.keys['d'] || state.keys['arrowright']) dx += 1;
+    if (dx || dz) {
+      const len = Math.hypot(dx, dz), spd = 0.25 * dt;
+      state.player.x = Math.min(0.95, Math.max(0.05, state.player.x + (dx / len) * spd));
+      state.player.z = Math.min(0.95, Math.max(0.05, state.player.z + (dz / len) * spd));
+      sendWorklet({ type: 'player', ...state.player });
+    }
+
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Biome luminous zones
+    const rw = state.telem.roomWeights || [1,0,0,0,0,0];
+    for (const b of BIOMES) {
+      const p = proj(b.x, 0, b.z, w, h), rad = b.r * p.sc * (state.mode3D ? 0.65 : 0.72);
+      const grad = ctx.createRadialGradient(p.sx, p.sy, 6, p.sx, p.sy, rad);
+      grad.addColorStop(0, b.col + '32'); grad.addColorStop(0.6, b.col + '12'); grad.addColorStop(1, b.col + '00');
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.ellipse(p.sx, p.sy, rad, state.mode3D ? rad * 0.6 : rad, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 10px ui-monospace, Menlo, monospace'; ctx.fillStyle = b.col; ctx.textAlign = 'center';
+      const pct = Math.round((rw[b.id] || 0) * 100);
+      ctx.fillText(`${b.icon} ${b.short}${pct >= 8 ? ' · ' + pct + '%' : ''}`, p.sx, p.sy - 8);
+    }
+
+    // Glowing alien crystal-bark trees
+    for (const tr of TREES) {
+      const base = proj(tr.x, 0, tr.z, w, h), top = proj(tr.x, state.mode3D ? tr.h : 0, tr.z, w, h);
+      ctx.strokeStyle = 'rgba(110,148,136,0.28)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(base.sx, base.sy); ctx.lineTo(top.sx, top.sy); ctx.stroke();
+      const pulse = 0.65 + 0.35 * Math.sin(tSec * 1.8 + tr.x * 12);
+      ctx.beginPath(); ctx.arc(top.sx, top.sy, 3.5 + pulse * 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = tr.col + '55'; ctx.fill();
+    }
+
+    // Roaming magical Sky-Moth & Shadow-Bog Night-Beast
+    for (const cr of [{ ...state.moth, icon: '🦋', label: 'SKY-MOTHS', col: '#67e8f9' }, { ...state.beast, icon: '👾', label: 'NIGHT-BEAST', col: '#f87171' }]) {
+      const p = proj(cr.x, state.mode3D ? 0.14 : 0, cr.z, w, h);
+      ctx.beginPath(); ctx.arc(p.sx, p.sy, 13, 0, Math.PI * 2); ctx.fillStyle = 'rgba(4,10,8,0.9)'; ctx.fill();
+      ctx.strokeStyle = cr.col; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(cr.icon, p.sx, p.sy + 1);
+      ctx.font = '600 8.5px ui-monospace, Menlo, monospace'; ctx.fillStyle = cr.col; ctx.fillText(cr.label, p.sx, p.sy + 20);
+    }
+
+    // Pulses
+    for (let i = state.pulses.length - 1; i >= 0; i--) {
+      const pl = state.pulses[i]; pl.t += dt * 0.7; if (pl.t >= 1) { state.pulses.splice(i, 1); continue; }
+      const p = proj(pl.x, 0.08, pl.z, w, h), rr = pl.t * 0.42 * p.sc;
+      ctx.strokeStyle = pl.col; ctx.globalAlpha = 1 - pl.t; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(p.sx, p.sy, rr, state.mode3D ? rr * 0.6 : rr, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+
+    // Explorer 🧙
+    const pp = proj(state.player.x, state.mode3D ? 0.16 : 0, state.player.z, w, h);
+    ctx.beginPath(); ctx.arc(pp.sx, pp.sy, 16, 0, Math.PI * 2); ctx.fillStyle = '#071a14'; ctx.fill();
+    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🧙', pp.sx, pp.sy + 1);
+
+    // Mini visualizers
+    const iw = irCanvas.width, ih = irCanvas.height; ictx.fillStyle = '#030706'; ictx.fillRect(0, 0, iw, ih);
+    const env = state.telem.irEnv;
+    if (env && env.length === 64) {
+      const bw = iw / 64;
+      for (let i = 0; i < 64; i++) {
+        const bh = Math.max(0.03, env[i]) * (ih - 6);
+        ictx.fillStyle = i < 14 ? 'rgba(52,211,153,0.85)' : 'rgba(167,139,250,0.75)';
+        ictx.fillRect(i * bw + 1, ih - bh - 3, Math.max(1.5, bw - 2), bh);
+      }
+    }
+    const sw = scopeCanvas.width, sh = scopeCanvas.height; sctx.fillStyle = '#030706'; sctx.fillRect(0, 0, sw, sh);
+    if (analyser && timeBuf && state.running) {
+      analyser.getFloatTimeDomainData(timeBuf); sctx.strokeStyle = '#34d399'; sctx.lineWidth = 1.7; sctx.beginPath();
+      for (let i = 0; i < timeBuf.length; i++) {
+        const x = (i / (timeBuf.length - 1)) * sw, y = sh * 0.5 - timeBuf[i] * sh * 0.44;
+        if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+      }
+      sctx.stroke();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
