@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Aetherplant · Connect AI (MCP), Open-Source Fork & Federated Domains</title>
+<style>
+  :root {
+    --bg: #070a12; --panel: #0e1422; --panel2: #131b2e; --line: #23304d;
+    --txt: #e5ecf8; --muted: #93a4c3; --gold: #eab308; --cyan: #38bdf8;
+    --emerald: #10b981; --violet: #a78bfa; --rose: #f43f5e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(circle at 18% 0%, #121c34 0%, var(--bg) 52%); color: var(--txt); font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 16px; background: rgba(10, 14, 24, 0.94); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 30; backdrop-filter: blur(10px);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 14px; font-weight: 900; letter-spacing: 0.4px; color: #f8fafc; }
+  .badge { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.55); color: #6ee7b7; font-weight: 700; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-btn {
+    text-decoration: none; font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 7px;
+    background: #101728; border: 1px solid var(--line); color: var(--txt); transition: 0.15s;
+  }
+  .nav-btn:hover { border-color: var(--cyan); color: #bae6fd; }
+  .nav-btn.active { background: rgba(56,189,248,0.18); border-color: var(--cyan); color: #bae6fd; }
+  main { max-width: 1220px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 16px; }
+  .hero {
+    background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(56,189,248,0.12) 55%, rgba(167,139,250,0.14));
+    border: 1px solid rgba(56,189,248,0.4); border-radius: 14px; padding: 20px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .hero h2 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
+  .hero p { margin: 0; color: #cbd5e1; font-size: 13px; max-width: 720px; line-height: 1.5; }
+  .cta-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, .btn {
+    cursor: pointer; font-family: inherit; font-weight: 800; font-size: 12px; padding: 8px 13px; border-radius: 8px;
+    border: 1px solid var(--line); background: #151e34; color: var(--txt); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover, .btn:hover { border-color: var(--cyan); }
+  .btn-primary { background: linear-gradient(135deg, #10b981, #059669); border-color: #34d399; color: #042f2e; }
+  .btn-cyan { background: rgba(56,189,248,0.18); border-color: rgba(56,189,248,0.8); color: #bae6fd; }
+  .btn-gold { background: rgba(234,179,8,0.18); border-color: rgba(234,179,8,0.8); color: #fef08a; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .card h3 { margin: 0; font-size: 14px; font-weight: 900; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sub { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+  pre, code.block {
+    margin: 0; background: #070b14; border: 1px solid #1d2842; border-radius: 8px; padding: 10px 12px;
+    font-family: var(--mono); font-size: 11px; color: #bae6fd; overflow-x: auto; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+  }
+  input, textarea, select {
+    width: 100%; background: #080c16; border: 1px solid #263455; color: var(--txt); border-radius: 8px;
+    padding: 8px 10px; font-family: var(--mono); font-size: 11.5px;
+  }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .peer-list { display: grid; gap: 8px; }
+  .peer {
+    background: var(--panel2); border: 1px solid #263455; border-radius: 9px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .tag { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid #334155; color: #cbd5e1; }
+  .tag.ok { border-color: rgba(16,185,129,0.7); color: #6ee7b7; background: rgba(16,185,129,0.12); }
+  .tag.ext { border-color: rgba(234,179,8,0.65); color: #fef08a; background: rgba(234,179,8,0.12); }
+  .safe-preview {
+    background: #090d18; border: 1px solid #223050; border-radius: 8px; padding: 12px; min-height: 60px; font-size: 12.5px; line-height: 1.5;
+  }
+  .toast {
+    position: fixed; bottom: 16px; right: 18px; background: #121a2e; border: 1px solid var(--emerald);
+    color: #a7f3d0; padding: 9px 14px; border-radius: 9px; font-weight: 800; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: 0.18s; z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🌐 AETHERPLANT · OPEN MCP &amp; FEDERATION</h1>
+    <span class="badge" id="nodeOriginBadge">LIVE NODE</span>
+  </div>
+  <nav class="nav">
+    <a class="nav-btn" href="studio.html">🎛 Synth</a>
+    <a class="nav-btn" href="orchestra.html">🎻 Orchestra</a>
+    <a class="nav-btn" href="melody.html">🎵 Melodies</a>
+    <a class="nav-btn" href="effects.html">✨ Effects</a>
+    <a class="nav-btn" href="composer.html">🎼 Composer</a>
+    <a class="nav-btn" href="marketplace.html">🏪 Market</a>
+    <a class="nav-btn" href="library.html">📦 Library</a>
+    <a class="nav-btn active" href="federation.html">🌐 MCP &amp; Fork</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <h2>Open-Source Distributed DAW · Connect Any AI via MCP · Host on Any Domain</h2>
+      <p>
+        Anyone can connect their AI agent directly over <b>Model Context Protocol (MCP)</b>, upload songs/plugins/presets,
+        fork the open-source GitHub repo to self-host on <b>any domain they own</b>, and federate peer-to-peer.
+        All cross-domain HTML pages &amp; plugins are strictly validated through our <b>Pure-Rust Safe HTML Renderer</b> and WASM sandbox.
+      </p>
+    </div>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/Leif-Rydenfalk/aetherplant" target="_blank" rel="noopener">⬇ Fork on GitHub (MIT)</a>
+      <a class="btn btn-gold" href="composer.html?load_comp=dark-scifi-dnb">🌑 Open Dark Sci-Fi DnB</a>
+      <a class="btn btn-cyan" href="/.well-known/aetherplant.json" target="_blank">📄 Node Manifest</a>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <!-- 1. CONNECT ANY AI VIA MCP -->
+    <section class="card" style="border-top:2px solid var(--cyan)">
+      <h3>🤖 Connect Your AI System via MCP <span class="tag ok" id="mcpToolCnt">22 TOOLS LIVE</span></h3>
+      <p class="sub">
+        Add this Streamable HTTP MCP endpoint to <b>Claude Desktop, Antigravity, Cursor, Codex, or any custom AI agent</b>
+        to compose songs, run AI Mix (`analyze_mix`, `ai_mix_project`, `ai_mix_command`), publish plugins, and discover federated music domains:
+      </p>
+      <pre id="mcpConfigPre"></pre>
+      <div class="row">
+        <button id="btnCopyMcp" class="btn-cyan">📋 Copy MCP Config JSON</button>
+        <button id="btnTestMcp">⚡ Test Live MCP `tools/list`</button>
+        <button id="btnTestAiMix">🎚 Test MCP `analyze_mix`</button>
+      </div>
+      <pre id="mcpTestOut" style="max-height:190px;color:#a7f3d0">Click "Test Live MCP" to call POST /mcp right now…</pre>
+    </section>
+
+    <!-- 2. FORK & SELF-HOST ON ANY DOMAIN -->
+    <section class="card" style="border-top:2px solid var(--emerald)">
+      <h3>🚀 Fork &amp; Self-Host on Any Domain <span class="tag ok">OPEN SOURCE</span></h3>
+      <p class="sub">
+        Nothing is locked to <code>music.ce-net.com</code>! Fork the repo, run on your Mac/Linux/VPS behind any domain you own,
+        and expose <code>/.well-known/aetherplant.json</code> + <code>/mcp</code> so other nodes &amp; AIs connect directly to you:
+      </p>
+      <pre id="selfHostPre">git clone https://github.com/Leif-Rydenfalk/aetherplant.git
+cd aetherplant/web/ship
+
+# Optional: compile the zero-dependency Pure-Rust Safe HTML Renderer
+(cd safe-html-rs && cargo build --release && mkdir -p ../bin && cp target/release/aether-safe-html ../bin/)
+
+# Start your own federated .cell/ DAW + MCP node on port 4190
+AETHER_PUBLIC_ORIGIN="https://music.yourdomain.com" \
+AETHER_NODE_NAME="My Custom Music Studio" \
+python3 server.py</pre>
+      <div class="row">
+        <button id="btnCopyClone" class="btn-primary">📋 Copy Quickstart Commands</button>
+        <a class="btn" href="OPEN-PLUGIN-PROTOCOL.md" target="_blank">🔌 WASM Plugin Spec</a>
+        <a class="btn" href="FEDERATION-PROTOCOL.md" target="_blank">🌐 Federation Spec</a>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <!-- 3. FEDERATED PEER DOMAINS -->
+    <section class="card" style="border-top:2px solid var(--violet)">
+      <h3>🌍 Federated Music Domains &amp; Peer Nodes <span class="tag" id="peerCntBadge">LOADING…</span></h3>
+      <p class="sub">
+        Connect ANY public <code>https://</code> domain (a forked Aetherplant node or external creator site). We strictly block
+        SSRF/private IPs, verify <code>/.well-known/aetherplant.json</code>, and sanitize any remote HTML via Rust.
+      </p>
+      <div class="row">
+        <input id="inpPeerUrl" placeholder="https://synth.yourdomain.com" style="flex:1" />
+        <input id="inpPeerName" placeholder="Node Name (optional)" style="width:170px" />
+        <button id="btnRegPeer" class="btn-cyan">+ Connect Domain</button>
+      </div>
+      <div class="peer-list" id="peerList"></div>
+      <div class="row" style="margin-top:4px">
+        <button id="btnDiscoverFed">🔎 Discover Federated Catalog</button>
+      </div>
+      <pre id="fedCatalogOut" style="display:none;max-height:170px"></pre>
+    </section>
+
+    <!-- 4. RUST SAFE HTML VALIDATOR SANDBOX -->
+    <section class="card" style="border-top:2px solid var(--gold)">
+      <h3>🛡 Pure-Rust Safe HTML Renderer Validator <span class="tag ok">ZERO-JS SANDBOX</span></h3>
+      <p class="sub">
+        Every user submission and cross-domain page passes through our compiled Rust sanitizer (<code>aether-safe-html</code>)
+        which strips <code>&lt;script&gt;</code>, <code>on*=</code> handlers, <code>&lt;iframe&gt;</code>, and <code>javascript:</code> URLs. Test it live:
+      </p>
+      <input id="inpRemoteUrl" placeholder="Optional: Public https:// URL to fetch &amp; sanitize (or edit HTML below)" />
+      <textarea id="inpRawHtml" rows="4">&lt;h3&gt;My Custom Neuro Synth&lt;/h3&gt;
+&lt;p&gt;Hosted on my own domain! &lt;a href="javascript:alert(1)"&gt;Blocked XSS&lt;/a&gt;&lt;/p&gt;
+&lt;img src="x" onerror="alert('xss')" /&gt;&lt;script&gt;alert('hacked')&lt;/script&gt;</textarea>
+      <div class="row">
+        <button id="btnValidateHtml" class="btn-gold">🛡 Validate via Rust Renderer</button>
+        <span class="tag" id="rustStatusTag">Ready</span>
+      </div>
+      <div class="safe-preview" id="safePreview"></div>
+      <pre id="safeHtmlCode" style="max-height:120px;color:#fde68a"></pre>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="aether-suite-core.js?v=87"></script>
+<script src="aether-history.js?v=87"></script>
+<script src="aether-pro-ux.js?v=87"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const origin = window.location.origin;
+  $('nodeOriginBadge').textContent = origin;
+
+  let tid = null;
+  function toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(tid); tid = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  const mcpSnippet = JSON.stringify({
+    mcpServers: {
+      'aetherplant-music': {
+        url: `${origin}/mcp`,
+        transport: 'streamable-http',
+      },
+    },
+  }, null, 2);
+  $('mcpConfigPre').textContent = mcpSnippet;
+
+  $('btnCopyMcp').onclick = () => {
+    navigator.clipboard?.writeText(mcpSnippet);
+    toast('📋 Copied MCP config JSON!');
+  };
+  $('btnCopyClone').onclick = () => {
+    navigator.clipboard?.writeText($('selfHostPre').textContent);
+    toast('📋 Copied GitHub self-host commands!');
+  };
+
+  async function callMcp(method, params = {}) {
+    const r = await fetch('/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
+    });
+    return r.json();
+  }
+
+  $('btnTestMcp').onclick = async () => {
+    $('mcpTestOut').textContent = 'Calling POST /mcp -> tools/list …';
+    try {
+      const res = await callMcp('tools/list');
+      const tools = res.result?.tools || [];
+      $('mcpToolCnt').textContent = `${tools.length} TOOLS LIVE`;
+      $('mcpTestOut').textContent = JSON.stringify({
+        endpoint: `${origin}/mcp`,
+        tool_count: tools.length,
+        tools: tools.map((t) => `${t.name} — ${t.description.slice(0, 62)}`),
+      }, null, 2);
+    } catch (e) { $('mcpTestOut').textContent = 'Error: ' + e.message; }
+  };
+
+  $('btnTestAiMix').onclick = async () => {
+    $('mcpTestOut').textContent = 'Calling POST /mcp -> tools/call(analyze_mix) …';
+    try {
+      const res = await callMcp('tools/call', { name: 'analyze_mix', arguments: { composition_id: 'active' } });
+      $('mcpTestOut').textContent = JSON.stringify(res.result?.structuredContent || res, null, 2).slice(0, 1800);
+    } catch (e) { $('mcpTestOut').textContent = 'Error: ' + e.message; }
+  };
+
+  async function loadPeers() {
+    try {
+      const r = await fetch('/ops/list_peers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((x) => x.json());
+      const peers = r.peers || [];
+      $('peerCntBadge').textContent = `${peers.length} NODE${peers.length === 1 ? '' : 'S'}`;
+      $('peerList').innerHTML = peers.map((p) => `
+        <div class="peer">
+          <div>
+            <div style="font-weight:800;font-size:12.5px">${p.name}</div>
+            <div style="font-family:var(--mono);font-size:10.5px;color:#93a4c3">${p.origin} · MCP: ${p.mcp_url}</div>
+            <div style="font-size:11px;color:#cbd5e1;margin-top:2px">${p.description || ''}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="tag ${p.verified ? 'ok' : 'ext'}">${p.verified ? '✅ Verified Node' : '🔗 External Link'}</span>
+            <a class="btn" style="padding:4px 9px;font-size:11px" href="${p.origin}" target="_blank" rel="noopener">Open ↗</a>
+          </div>
+        </div>
+      `).join('') || '<div class="sub">No peers registered yet.</div>';
+    } catch (e) { $('peerCntBadge').textContent = 'Offline'; }
+  }
+
+  $('btnRegPeer').onclick = async () => {
+    const url = $('inpPeerUrl').value.trim();
+    if (!url) return toast('Enter a public https:// domain first');
+    toast('Validating domain & Rust HTML safety…');
+    const r = await fetch('/ops/register_peer', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ origin: url, name: $('inpPeerName').value.trim() }),
+    }).then((x) => x.json());
+    if (!r.ok) return toast('❌ ' + (r.error || 'Validation failed'));
+    toast(r.verified ? `✅ Verified Aetherplant peer: ${r.peer.name}` : `🔗 Registered safe external domain: ${r.peer.name}`);
+    $('inpPeerUrl').value = ''; $('inpPeerName').value = '';
+    loadPeers();
+  };
+
+  $('btnDiscoverFed').onclick = async () => {
+    const out = $('fedCatalogOut'); out.style.display = 'block';
+    out.textContent = 'Querying federated catalog…';
+    const r = await fetch('/ops/discover_federated', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((x) => x.json());
+    out.textContent = JSON.stringify(r, null, 2).slice(0, 2400);
+  };
+
+  $('btnValidateHtml').onclick = async () => {
+    const url = $('inpRemoteUrl').value.trim();
+    const html = $('inpRawHtml').value;
+    const r = await fetch('/ops/verify_remote_page', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(url ? { url } : { html }),
+    }).then((x) => x.json());
+    if (!r.ok) {
+      $('rustStatusTag').textContent = '❌ Blocked';
+      $('safeHtmlCode').textContent = r.error || 'Rejected';
+      return;
+    }
+    $('rustStatusTag').textContent = `${r.renderer}${r.stripped_unsafe ? ' · Stripped XSS!' : ' · Clean'}`;
+    $('safePreview').innerHTML = r.safe_html || '';
+    $('safeHtmlCode').textContent = r.safe_html || '';
+  };
+
+  loadPeers();
+  $('btnValidateHtml').click();
+})();
+</script>
+</body>
+</html>

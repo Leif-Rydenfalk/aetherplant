@@ -1073,3 +1073,19 @@ try:
 except Exception as _ai_exc:
     print(f"[daw-cell] warning: could not load ai_mix_ops: {_ai_exc}")
 
+# ==================== OPEN FEDERATION & MCP .CELL/ OPS ====================
+try:
+    import sys as _sys2
+    from pathlib import Path as _Path2
+    _cell_dir2 = str(_Path2(__file__).resolve().parent)
+    if _cell_dir2 not in _sys2.path:
+        _sys2.path.insert(0, _cell_dir2)
+    import federation_mcp as _federation_mcp
+
+    for _fop_name, _fop_fn in _federation_mcp.OPS_MAP.items():
+        globals()[_fop_name] = _fop_fn
+    handle_mcp_jsonrpc = _federation_mcp.handle_mcp_jsonrpc
+    MCP_TOOLS = _federation_mcp.MCP_TOOLS
+except Exception as _fed_exc:
+    print(f"[daw-cell] warning: could not load federation_mcp: {_fed_exc}")
+

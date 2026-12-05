@@ -123,7 +123,11 @@ class AetherHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store, must-revalidate")
+        p = getattr(self, "path", "")
+        if p.startswith("/samples/") or p.endswith(".wasm"):
+            self.send_header("Cache-Control", "public, max-age=3600")
+        else:
+            self.send_header("Cache-Control", "no-store, must-revalidate")
         self.send_header("Access-Control-Allow-Origin", "*")
         super().end_headers()
 
@@ -148,11 +152,47 @@ class AetherHandler(SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CE-Tenant, X-CE-User")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Mcp-Session-Id, X-CE-Tenant, X-CE-User")
         self.end_headers()
+
+    def _public_origin(self) -> str:
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "music.ce-net.com").strip()
+        proto = (self.headers.get("X-Forwarded-Proto") or ("http" if host.startswith(("127.0.0.1", "localhost")) else "https")).strip()
+        return f"{proto}://{host}"
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path in ("", "/"):
+            self.send_response(302)
+            self.send_header("Location", "/marketplace.html")
+            self.end_headers()
+            return
+        if parsed.path == "/.well-known/aetherplant.json":
+            tenant, user = self._caller_identity()
+            code, res = invoke_dotcell_op("node_manifest", {"origin": self._public_origin()}, tenant, user)
+            self._send_json(res, code)
+            return
+        if parsed.path == "/mcp":
+            origin = self._public_origin()
+            tools = getattr(DAW_CELL, "MCP_TOOLS", [])
+            self._send_json({
+                "ok": True,
+                "protocol": "Model Context Protocol (Streamable HTTP JSON-RPC 2.0)",
+                "endpoint": f"{origin}/mcp",
+                "manifest": f"{origin}/.well-known/aetherplant.json",
+                "github": "https://github.com/Leif-Rydenfalk/aetherplant",
+                "tool_count": len(tools),
+                "tools": [t["name"] for t in tools],
+                "connect_snippet": {
+                    "mcpServers": {
+                        "aetherplant-music": {
+                            "url": f"{origin}/mcp",
+                            "transport": "streamable-http",
+                        }
+                    }
+                },
+            })
+            return
         if parsed.path == "/health":
             tenant, user = self._caller_identity()
             _, info = invoke_dotcell_op("describe_daw_capabilities", {}, tenant, user)
@@ -178,11 +218,44 @@ class AetherHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         tenant, user = self._caller_identity()
 
+        # Live Open Streamable HTTP MCP Server (JSON-RPC 2.0): POST /mcp
+        if parsed.path in ("/mcp", "/mcp/"):
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(min(length, 16 * 1024 * 1024)) if length > 0 else b"{}"
+            try:
+                req_obj = json.loads(raw.decode("utf-8")) if raw else {}
+            except Exception as exc:
+                self._send_json({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}, 400)
+                return
+            mcp_handler = getattr(DAW_CELL, "handle_mcp_jsonrpc", None)
+            if not callable(mcp_handler):
+                self._send_json({"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": "MCP handler unavailable"}}, 500)
+                return
+            def _inv(op_n, op_p):
+                if op_n == "node_manifest" and "origin" not in op_p:
+                    op_p = {**op_p, "origin": self._public_origin()}
+                return invoke_dotcell_op(op_n, op_p, tenant, user)
+            if isinstance(req_obj, list):
+                outs = []
+                for item in req_obj[:20]:
+                    _c, r_out = mcp_handler(item, _inv)
+                    if r_out is not None:
+                        outs.append(r_out)
+                self._send_json(outs, 200)
+                return
+            code, res_obj = mcp_handler(req_obj, _inv)
+            if res_obj is None:
+                self.send_response(code)
+                self.end_headers()
+                return
+            self._send_json(res_obj, code)
+            return
+
         # Native ce-dot `.cell/` Typed Capability RPC: POST /ops/<op_name>
         if parsed.path.startswith("/ops/"):
             op_name = parsed.path[len("/ops/"):].strip("/")
             length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(min(length, 6 * 1024 * 1024)) if length > 0 else b"{}"
+            raw = self.rfile.read(min(length, 16 * 1024 * 1024)) if length > 0 else b"{}"
             try:
                 payload = json.loads(raw.decode("utf-8")) if raw else {}
             except Exception as exc:
