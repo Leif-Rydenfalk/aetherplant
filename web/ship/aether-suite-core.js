@@ -83,6 +83,17 @@
     return NOTE_NAMES[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1);
   }
 
+  // Proper MIDI Velocity (0..127) helpers — cleanly accepts integer 0..127 OR float 0..1!
+  function velTo127(v) {
+    if (v == null || !Number.isFinite(+v)) return 96;
+    const x = +v;
+    if (x <= 1.0 && x > 0) return Math.max(1, Math.min(127, Math.round(x * 127)));
+    return Math.max(0, Math.min(127, Math.round(x)));
+  }
+  function velToNorm(v) {
+    return velTo127(v) / 127;
+  }
+
   // ---------------- INSTRUMENT CATALOG (REAL STUDIO SAMPLES + SYNTHS!) ----------------
   const INSTRUMENT_CATALOG = [
     { id: 'piano',             name: 'Yamaha C5 Concert Grand',      icon: '🎹', type: 'sample', bank: 'studio',    key: 'piano',             col: '#e8c468', pan: -0.18, vol: 0.92, sustain: false, release: 1.5,  sx: 0.44, sy: 0.64 },
@@ -450,20 +461,30 @@
           if (v.nodes) v.nodes.forEach((nd) => { try { nd.stop(now + 0.03); } catch (_) {} });
         } catch (_) {}
       }
+      if (this.wasmBridge) this.wasmBridge.stopAll();
       this.activeVoices.clear();
     }
 
-    // Trigger ANY Real Studio Sample OR Built-In Synth Instrument (returns handle for live release!)
-    async triggerInstrument(inst, midi, vel = 0.85, durSec = null, when = null, opts = {}) {
+    // Trigger ANY Real Studio Sample OR Built-In Synth Instrument (vel accepts 0..127 MIDI velocity OR 0..1!)
+    async triggerInstrument(inst, midi, vel = 96, durSec = null, when = null, opts = {}) {
       await this.ensureReady();
       const ac = this.ac;
+      const v127 = velTo127(vel);
+      if (v127 <= 0) return null;
+      const vNorm = v127 / 127;
+      // Musical velocity curve: soft notes are genuinely whisper-soft & dark; vel 127 rings bright & bold!
+      const vDyn = Math.pow(vNorm, 1.48);
       const hum = (opts.humanize && this.spatial.humanizeMs > 0) ? (Math.random() * this.spatial.humanizeMs * 0.001) : 0;
       const t0 = (when != null ? Math.max(ac.currentTime + 0.004, when) : ac.currentTime + 0.004) + hum;
-      const vol = (inst.vol ?? 0.85) * vel;
+      const vol = (inst.vol ?? 0.85) * vDyn;
       const panVal = Math.max(-0.95, Math.min(0.95, inst.pan ?? 0));
 
+      if (inst.type === 'wasm_synth' && this.wasmBridge) {
+        return this.wasmBridge.triggerPatchNote(inst.synth_patch, midi, v127, durSec);
+      }
+
       if (inst.type === 'synth') {
-        return this._triggerSynthVoice(inst, midi, vol, panVal, durSec, t0);
+        return this._triggerSynthVoice(inst, midi, vol, panVal, durSec, t0, vNorm);
       }
 
       const z = this.findZone(inst.bank, inst.key, midi);
@@ -480,19 +501,21 @@
       ] : [{ det: 0, off: 0, pan: panVal, g: 1.0 }];
 
       const env = ac.createGain();
-      const peakGain = Math.max(0.02, vol * 0.56);
-      const atk = inst.sustain ? 0.045 : 0.004;
+      const peakGain = Math.max(0.01, vol * 0.64);
+      const atk = inst.sustain ? (0.075 - vNorm * 0.04) : 0.004;
       const rel = inst.release || 0.95;
       env.gain.setValueAtTime(0.0001, t0);
       env.gain.linearRampToValueAtTime(peakGain, t0 + atk);
 
+      // Velocity-coupled acoustic brightness (soft MIDI vel = warm/felt; high MIDI vel = sparkling bright!)
       const filt = ac.createBiquadFilter();
       filt.type = 'lowpass';
+      const velBrightHz = 1800 + Math.pow(vNorm, 1.35) * 15500;
       if (inst.sustain) {
-        filt.frequency.setValueAtTime(1950, t0);
-        filt.frequency.exponentialRampToValueAtTime(12500, t0 + 0.38);
+        filt.frequency.setValueAtTime(Math.max(950, velBrightHz * 0.35), t0);
+        filt.frequency.exponentialRampToValueAtTime(Math.min(16500, velBrightHz), t0 + 0.36);
       } else {
-        filt.frequency.value = 18000;
+        filt.frequency.value = Math.min(18000, velBrightHz);
       }
 
       const nodes = [];
@@ -534,7 +557,7 @@
       return this._registerVoice({ env, nodes, srcs, rootMidi: z.rootMidi, curMidi: midi, inst, release: rel }, 0);
     }
 
-    _triggerSynthVoice(inst, midi, vol, panVal, durSec, t0) {
+    _triggerSynthVoice(inst, midi, vol, panVal, durSec, t0, vNorm = 0.78) {
       const ac = this.ac;
       const sk = inst.synthKind || 'cs80';
       const freq = 440 * Math.pow(2, (midi - 69) / 12);
@@ -589,7 +612,7 @@
         });
         filt.type = 'lowpass';
         const cStart = sk === 'moog_sub' ? 280 : sk === 'cs80' ? 680 : sk === 'shimmer_pad' ? 950 : 1400;
-        const cPeak = inst.cutoff || (sk === 'moog_sub' ? 950 : sk === 'cs80' ? 5400 : sk === 'shimmer_pad' ? 6200 : 7800);
+        const cPeak = (inst.cutoff || (sk === 'moog_sub' ? 950 : sk === 'cs80' ? 5400 : sk === 'shimmer_pad' ? 6200 : 7800)) * (0.45 + 0.75 * vNorm);
         filt.Q.value = sk === 'moog_sub' || sk === 'analog_lead' ? 3.8 : 1.6;
         filt.frequency.setValueAtTime(cStart, t0);
         filt.frequency.exponentialRampToValueAtTime(cPeak, t0 + (sk === 'cs80' ? 0.55 : sk === 'shimmer_pad' ? 0.85 : 0.14));
@@ -764,9 +787,116 @@
     },
   };
 
+  // ---------------- RUST/WASM PHASE-PLANT BRIDGE (PLAYS EXACT SAVED .CELL SYNTHS IN MELODY & COMPOSER!) ----------------
+  class AetherWasmSynthBridge {
+    constructor(concertEngine) {
+      this.engine = concertEngine;
+      this.node = null;
+      this.ready = false;
+      this.loadedKey = '';
+      this.initPromise = null;
+    }
+    async ensureWasm() {
+      if (this.ready && this.node) return;
+      if (this.initPromise) return this.initPromise;
+      this.initPromise = (async () => {
+        await this.engine.ensureReady();
+        const ac = this.engine.ac;
+        const ts = Date.now();
+        const [wasmResp] = await Promise.all([
+          fetch('aether_ship.wasm?v=82_' + ts),
+          ac.audioWorklet.addModule('aether-ship-worklet.js?v=82_' + ts),
+        ]);
+        const bytes = await wasmResp.arrayBuffer();
+        this.node = new AudioWorkletNode(ac, 'aether-ship-worklet', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+        this.node.connect(this.engine.stageIn);
+        await new Promise((resolve) => {
+          this.node.port.onmessage = (ev) => {
+            if (ev.data && ev.data.type === 'ready') {
+              this.ready = true;
+              this.node.port.postMessage({ type: 'params', list: [[72, 2.0], [31, 0.90]] });
+              resolve();
+            }
+          };
+          this.node.port.postMessage({ type: 'wasm', bytes }, [bytes]);
+        });
+      })();
+      return this.initPromise;
+    }
+    async applySynthPatch(patch, keyId = '') {
+      await this.ensureWasm();
+      if (!patch || (keyId && this.loadedKey === keyId)) return;
+      const p = this.node.port;
+      if (Array.isArray(patch.sp)) p.postMessage({ type: 'synth_params', list: patch.sp.map((v, i) => [i, v]) });
+      if (patch.ep) p.postMessage({ type: 'params', list: Object.entries(patch.ep).map(([k, v]) => [parseInt(k, 10), v]) });
+      if (Array.isArray(patch.wt)) p.postMessage({ type: 'wt_update', frames: new Float32Array(patch.wt.slice(0, 2048)) });
+      if (Array.isArray(patch.mseg)) {
+        if (patch.mseg[0]) p.postMessage({ type: 'mseg_update', idx: 0, points: new Float32Array(patch.mseg[0].slice(0, 64)) });
+        if (patch.mseg[1]) p.postMessage({ type: 'mseg_update', idx: 1, points: new Float32Array(patch.mseg[1].slice(0, 64)) });
+      }
+      if (Array.isArray(patch.modSlots)) {
+        patch.modSlots.forEach((m, i) => p.postMessage({ type: 'mod_set', slot: i, active: !!m.active, src: m.src || 0, dst: m.dst || 0, amt: m.amt || 0 }));
+      }
+      if (Array.isArray(patch.lanes)) {
+        patch.lanes.forEach((ln, li) => {
+          p.postMessage({ type: 'lane_set', lane: li, gain: ln.gain ?? 1, pan: ln.pan ?? 0, mute: !!ln.mute, solo: !!ln.solo });
+          (ln.slots || []).forEach((sl, si) => p.postMessage({ type: 'snapin_set', lane: li, slot: si, kind: sl.kind || 0, enabled: sl.enabled !== false, p1: sl.p1 || 0, p2: sl.p2 || 0, p3: sl.p3 || 0, mix: sl.mix ?? 1 }));
+        });
+      }
+      this.loadedKey = keyId || 'custom';
+    }
+    async triggerPatchNote(patch, midi, v127 = 96, durSec = null) {
+      await this.applySynthPatch(patch, patch?._key || '');
+      const velNorm = velToNorm(v127);
+      this.node.port.postMessage({ type: 'note_on', midi, vel: velNorm });
+      if (durSec != null) {
+        setTimeout(() => { if (this.node) this.node.port.postMessage({ type: 'note_off', midi }); }, Math.max(50, durSec * 1000));
+      }
+      return { wasmMidi: midi, isWasm: true };
+    }
+    releaseNote(midi) {
+      if (this.node) this.node.port.postMessage({ type: 'note_off', midi });
+    }
+    stopAll() {
+      if (this.node) this.node.port.postMessage({ type: 'note_off' });
+    }
+  }
+
+  // ---------------- SHARED CE-NET DAW CLIENT (MELODIES + INSTRUMENTS + ACTIVE COMPOSER PROJECT!) ----------------
+  const DawClient = {
+    async getProject() {
+      const r = await fetch('/api/daw/project');
+      return r.json();
+    },
+    async saveProject(proj) {
+      const r = await fetch('/api/daw/save-project', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(proj),
+      });
+      return r.json();
+    },
+    async addTrackToComposer(payload) {
+      const r = await fetch('/api/daw/add-track', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return r.json();
+    },
+    async listMelodies() {
+      const r = await CellClient.list('melody');
+      const full = await Promise.all((r.cells || []).map((c) => CellClient.load(c.id).then((x) => x.ok ? x.cell : null).catch(() => null)));
+      return full.filter(Boolean);
+    },
+    async listInstruments() {
+      const r = await CellClient.list('instrument');
+      const full = await Promise.all((r.cells || []).map((c) => CellClient.load(c.id).then((x) => x.ok ? x.cell : null).catch(() => null)));
+      return full.filter(Boolean);
+    },
+  };
+
   global.AetherSuite = {
     NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, FX_CATALOG,
-    loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, scaleNote, midiToName,
-    AetherConcertEngine, CellClient,
+    loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, scaleNote, midiToName, velTo127, velToNorm,
+    AetherConcertEngine, AetherWasmSynthBridge, CellClient, DawClient,
   };
 })(window);

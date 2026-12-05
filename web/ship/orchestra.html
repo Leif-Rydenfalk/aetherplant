@@ -162,6 +162,7 @@
       <select id="selLoadCell" style="width:136px" title="Load .cell Instrument or Orchestra from leif@ce-net profile">
         <option value="">📂 ce-net .cell…</option>
       </select>
+      <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.6)">🎵 Melodies</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.6)">🎼 Composer</a>
       <a class="nav-btn" href="studio.html">🎛 Synth Lab</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
@@ -170,8 +171,18 @@
   </header>
 
   <div class="main">
-    <!-- LEFT: FREE INSTRUMENT & SYNTH ADDER + DYNAMIC ORCHESTRA MIXER -->
+    <!-- LEFT: MY CE-NET MELODIES (1-CLICK PLAY & SEND TO COMPOSER!) + DYNAMIC ORCHESTRA MIXER -->
     <div class="col">
+      <div class="card" style="border-top:2px solid var(--emerald)">
+        <h2 style="color:var(--emerald)">🎵 MY CE-NET MELODIES <span id="myMelCount">LOADING…</span></h2>
+        <div class="add-bar" style="margin-bottom:5px">
+          <select id="selMyMelody" style="flex:1"></select>
+          <button id="btnPlayMyMel" class="mini primary" style="padding:3px 7px">▶ Play</button>
+          <button id="btnSendOrchComposer" class="mini" style="border-color:rgba(52,211,153,0.7);background:rgba(52,211,153,0.18);color:#a7f3d0;padding:3px 7px" title="Add selected instrument + melody to Composer &amp; open Composer!">➕ Composer →</button>
+        </div>
+        <div style="font-family:var(--mono);font-size:8.4px;color:var(--muted)">1-click Play hears any melody on the selected instrument below · 1-click <b>➕ Composer →</b> adds it as a track!</div>
+      </div>
+
       <div class="card">
         <h2>ORCHESTRA &amp; SYNTH ENSEMBLE <span id="instCountBadge">10 PLAYERS</span></h2>
         <div class="add-bar">
@@ -251,6 +262,11 @@
           <button id="btnOctDown" class="mini">Z · Oct −</button>
           <span class="badge" id="octBadge">OCT 3</span>
           <button id="btnOctUp" class="mini">X · Oct +</button>
+        </div>
+        <div class="kbd-ctrl-row">
+          <span style="font-family:var(--mono);font-size:8.8px;color:var(--emerald)">MIDI VEL:</span>
+          <input type="range" id="pPlayVel" min="1" max="127" step="1" value="96" style="width:105px;accent-color:var(--emerald)" />
+          <span class="badge" id="vPlayVel" style="color:var(--emerald)">96/127</span>
         </div>
         <div class="kbd-hint"><b>Ableton Keys:</b> A S D F G H J K L ; (white) · W E T Y U O P (black) · Z/X Octave · C V B N M Chords · Esc Stop All</div>
       </div>
@@ -413,8 +429,74 @@
     tempoScale: 1.0,
     curBeat: 0,
     pulses: [],
+    playVel: 96, // 0..127 MIDI velocity
     cvbnm: S.loadCvbnmConfig(),
   };
+
+  let myMelodies = [], myMelTimer = null;
+  async function loadMyMelodies() {
+    try {
+      myMelodies = await S.DawClient.listMelodies();
+      const sel = document.getElementById('selMyMelody');
+      sel.innerHTML = myMelodies.map((m, i) => `<option value="${i}">🎵 ${m.name} (${(m.notes || []).length}n)</option>`).join('') || '<option value="">No melodies yet</option>';
+      document.getElementById('myMelCount').textContent = `${myMelodies.length} SAVED`;
+    } catch (_) {}
+  }
+  loadMyMelodies();
+
+  function stopMyMel() {
+    if (myMelTimer) { clearInterval(myMelTimer); myMelTimer = null; }
+    const b = document.getElementById('btnPlayMyMel');
+    if (b) { b.textContent = '▶ Play'; b.classList.remove('playing'); }
+  }
+
+  document.getElementById('btnPlayMyMel').addEventListener('click', async () => {
+    if (myMelTimer) { stopMyMel(); engine.stopAllNotes(); return; }
+    const mel = myMelodies[parseInt(document.getElementById('selMyMelody').value, 10) || 0];
+    if (!mel || !mel.notes || !mel.notes.length) return;
+    stopSymphonyOnly();
+    await engine.ensureReady();
+    const b = document.getElementById('btnPlayMyMel'); b.textContent = '⏹ Stop'; b.classList.add('playing');
+    const totalBeats = (mel.bars || 4) * 4, bpm = mel.bpm || 84, spb = 60 / bpm;
+    let curB = 0, lastT = performance.now();
+    const tick = () => {
+      const now = performance.now(), dt = Math.min(0.12, (now - lastT) * 0.001); lastT = now;
+      const prev = curB, next = prev + dt * (bpm / 60), wrap = next >= totalBeats, endB = wrap ? next - totalBeats : next;
+      const inst = getSelInst();
+      const acNow = engine.ac.currentTime;
+      for (const ev of mel.notes) {
+        const hit = !wrap ? (ev.b >= prev && ev.b < next) : (ev.b >= prev || ev.b < endB);
+        if (hit) {
+          const off = ev.b >= prev ? (ev.b - prev) : (totalBeats - prev + ev.b);
+          fireRosterNote(inst, ev.n, ev.vel != null ? ev.vel : (ev.v ?? 96), Math.max(0.08, (ev.d || 0.5) * spb), acNow + off * spb);
+        }
+      }
+      curB = endB;
+    };
+    tick();
+    myMelTimer = setInterval(tick, 24);
+  });
+
+  document.getElementById('btnSendOrchComposer').addEventListener('click', async () => {
+    const mel = myMelodies[parseInt(document.getElementById('selMyMelody').value, 10) || 0];
+    const inst = getSelInst();
+    const notes = mel && mel.notes ? mel.notes.map((n) => ({ b: +n.b, d: +n.d || 0.5, n: Math.round(n.n), vel: S.velTo127(n.vel != null ? n.vel : n.v) })) : [];
+    const tr = {
+      catId: inst.catId, name: `${inst.name}${mel ? ' · ' + mel.name.slice(0, 14) : ''}`,
+      icon: inst.icon, col: inst.col, type: inst.type, bank: inst.bank, key: inst.key, synthKind: inst.synthKind,
+      sustain: inst.sustain, release: inst.release, pan: inst.pan, vol: inst.vol,
+      glideMs: engine.spatial.glideMs, divisi: engine.spatial.divisi, vibrato: engine.spatial.vibrato,
+      notes,
+    };
+    await S.DawClient.addTrackToComposer({
+      track: tr, bpm: mel?.bpm || 84, bars: Math.max(4, mel?.bars || 4), rootKey: mel?.rootKey ?? state.rootKey, scale: mel?.scale || state.scale,
+      spatial: { ...engine.spatial }, fx_rack: engine.fxRack,
+    });
+    window.location.href = 'composer.html?added=1';
+  });
+
+  const setPlayVel = (v) => { state.playVel = Math.max(1, Math.min(127, Math.round(v))); document.getElementById('pPlayVel').value = state.playVel; document.getElementById('vPlayVel').textContent = `${state.playVel}/127`; };
+  document.getElementById('pPlayVel').addEventListener('input', (e) => setPlayVel(+e.target.value));
 
   let schedTimer = null, lastSchedMs = 0;
   const activeKeyVoices = new Map(); // midi -> voice handle
@@ -581,6 +663,7 @@
 
   function hardStopAllNotes() {
     stopSymphonyOnly();
+    stopMyMel();
     engine.stopAllNotes();
     activeKeyVoices.clear();
     activeChordVoices.clear();
@@ -873,12 +956,14 @@
     const k = e.key.toLowerCase();
     if (k === 'z') { octDown(); return; }
     if (k === 'x') { octUp(); return; }
+    if (k === '[') { setPlayVel(state.playVel - 12); return; }
+    if (k === ']') { setPlayVel(state.playVel + 12); return; }
     const cvIdx = S.CHORD_KEYS.indexOf(k);
     if (cvIdx >= 0) { triggerCvbnmSlot(cvIdx); return; }
     if (k in S.ABLETON_NOTE_KEYS) {
       const m = (state.octave + 1) * 12 + S.ABLETON_NOTE_KEYS[k];
       const el = keyEls.get(m); if (el) el.classList.add('down');
-      liveNoteOn(m, 0.90);
+      liveNoteOn(m, state.playVel);
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -900,7 +985,7 @@
           c++;
           inp.onmidimessage = (e) => {
             const [st, d1, d2] = e.data;
-            if ((st & 0xf0) === 0x90 && d2 > 0) liveNoteOn(d1, d2 / 127);
+            if ((st & 0xf0) === 0x90 && d2 > 0) liveNoteOn(d1, d2);
             else if ((st & 0xf0) === 0x80 || ((st & 0xf0) === 0x90 && d2 === 0)) liveNoteOff(d1);
           };
         });

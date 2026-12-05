@@ -160,6 +160,109 @@ def seed_default_cells():
             "scale": "minor",
             "chords": ["Dm9", "Dm9", "Bbmaj7", "Bbmaj7", "Fmaj7", "Csus4", "Gm9", "A7sus4"],
         },
+        # 6 Pre-Seeded Expressive .cell Melodies with True 0-127 MIDI Velocity Dynamics!
+        {
+            "id": "melody-nordic-violin",
+            "schema": "ce-net.music.cell/v1",
+            "kind": "melody",
+            "name": "Nordic Requiem Solo Violin Theme",
+            "author": "leif@ce-net",
+            "engine_version": "aetherplant-v82",
+            "source_app": "melody",
+            "bpm": 76, "bars": 4, "rootKey": 2, "scale": "minor",
+            "tags": ["violin", "melody", "emotional"],
+            "notes": [
+                {"b":0.0,"d":2.4,"n":69,"vel":88},{"b":2.5,"d":1.4,"n":70,"vel":96},
+                {"b":4.0,"d":2.4,"n":74,"vel":114},{"b":6.5,"d":1.4,"n":72,"vel":102},
+                {"b":8.0,"d":3.2,"n":70,"vel":92},{"b":11.5,"d":0.5,"n":69,"vel":76},
+                {"b":12.0,"d":1.8,"n":67,"vel":84},{"b":14.0,"d":1.9,"n":65,"vel":74},
+            ],
+        },
+        {
+            "id": "melody-interstellar-piano",
+            "schema": "ce-net.music.cell/v1",
+            "kind": "melody",
+            "name": "Interstellar Yamaha C5 Grand Arp",
+            "author": "leif@ce-net",
+            "engine_version": "aetherplant-v82",
+            "source_app": "melody",
+            "bpm": 88, "bars": 4, "rootKey": 1, "scale": "minor",
+            "tags": ["piano", "arpeggio", "cinema"],
+            "notes": [
+                {"b":0.0,"d":3.8,"n":45,"vel":94},{"b":0.0,"d":0.6,"n":69,"vel":86},{"b":0.5,"d":0.6,"n":76,"vel":64},{"b":1.0,"d":0.6,"n":69,"vel":82},{"b":1.5,"d":0.6,"n":76,"vel":62},{"b":2.0,"d":0.6,"n":69,"vel":90},{"b":2.5,"d":0.6,"n":76,"vel":68},{"b":3.0,"d":0.6,"n":69,"vel":84},{"b":3.5,"d":0.5,"n":76,"vel":60},
+                {"b":4.0,"d":3.8,"n":47,"vel":98},{"b":4.0,"d":0.6,"n":71,"vel":92},{"b":4.5,"d":0.6,"n":76,"vel":68},{"b":5.0,"d":0.6,"n":71,"vel":88},{"b":5.5,"d":0.6,"n":76,"vel":64},{"b":6.0,"d":0.6,"n":71,"vel":96},{"b":6.5,"d":0.6,"n":76,"vel":70},{"b":7.0,"d":0.6,"n":71,"vel":86},{"b":7.5,"d":0.5,"n":76,"vel":62},
+                {"b":8.0,"d":3.8,"n":49,"vel":108},{"b":8.0,"d":0.6,"n":73,"vel":104},{"b":8.5,"d":0.6,"n":76,"vel":74},{"b":9.0,"d":0.6,"n":73,"vel":96},{"b":9.5,"d":0.6,"n":76,"vel":70},{"b":10.0,"d":0.6,"n":73,"vel":102},{"b":10.5,"d":0.6,"n":76,"vel":72},{"b":11.0,"d":0.6,"n":73,"vel":92},{"b":11.5,"d":0.5,"n":76,"vel":66},
+                {"b":12.0,"d":3.8,"n":47,"vel":90},{"b":12.0,"d":0.6,"n":71,"vel":88},{"b":12.5,"d":0.6,"n":76,"vel":62},{"b":13.0,"d":0.6,"n":71,"vel":80},{"b":13.5,"d":0.6,"n":76,"vel":58},{"b":14.0,"d":0.6,"n":71,"vel":76},{"b":14.5,"d":0.6,"n":76,"vel":54},{"b":15.0,"d":0.9,"n":71,"vel":70},
+            ],
+        },
+        {
+            "id": "melody-spaceship-jazz",
+            "schema": "ce-net.music.cell/v1",
+            "kind": "melody",
+            "name": "Spaceship Lounge Jazz (Dm9-G13-Cmaj9)",
+            "author": "leif@ce-net",
+            "engine_version": "aetherplant-v82",
+            "source_app": "melody",
+            "bpm": 86, "bars": 4, "rootKey": 2, "scale": "dorian",
+            "tags": ["jazz", "rhodes", "chords"],
+            "notes": [
+                {"b":0.0,"d":1.8,"n":53,"vel":78},{"b":0.05,"d":1.8,"n":57,"vel":74},{"b":0.1,"d":1.8,"n":60,"vel":82},{"b":0.15,"d":1.8,"n":64,"vel":86},{"b":2.5,"d":1.2,"n":67,"vel":92},
+                {"b":4.0,"d":1.8,"n":53,"vel":80},{"b":4.05,"d":1.8,"n":57,"vel":76},{"b":4.1,"d":1.8,"n":59,"vel":84},{"b":4.15,"d":1.8,"n":64,"vel":90},{"b":6.5,"d":1.2,"n":69,"vel":96},
+                {"b":8.0,"d":1.8,"n":52,"vel":82},{"b":8.05,"d":1.8,"n":55,"vel":74},{"b":8.1,"d":1.8,"n":59,"vel":86},{"b":8.15,"d":1.8,"n":62,"vel":88},{"b":10.5,"d":1.2,"n":67,"vel":84},
+                {"b":12.0,"d":2.8,"n":55,"vel":76},{"b":12.05,"d":2.8,"n":58,"vel":72},{"b":12.1,"d":2.8,"n":61,"vel":82},{"b":12.15,"d":2.8,"n":64,"vel":88},
+            ],
+        },
+        {
+            "id": "melody-dark-cinema-bass",
+            "schema": "ce-net.music.cell/v1",
+            "kind": "melody",
+            "name": "Dark Cinema Sub & Bass Ostinato",
+            "author": "leif@ce-net",
+            "engine_version": "aetherplant-v82",
+            "source_app": "melody",
+            "bpm": 96, "bars": 4, "rootKey": 2, "scale": "minor",
+            "tags": ["bass", "synth", "sub", "ostinato"],
+            "notes": [
+                {"b":0.0,"d":1.4,"n":38,"vel":118},{"b":1.5,"d":0.5,"n":38,"vel":92},{"b":2.0,"d":1.0,"n":45,"vel":106},{"b":3.0,"d":0.9,"n":41,"vel":98},
+                {"b":4.0,"d":1.4,"n":34,"vel":120},{"b":5.5,"d":0.5,"n":34,"vel":90},{"b":6.0,"d":1.0,"n":41,"vel":104},{"b":7.0,"d":0.9,"n":38,"vel":96},
+                {"b":8.0,"d":1.4,"n":36,"vel":116},{"b":9.5,"d":0.5,"n":36,"vel":88},{"b":10.0,"d":1.0,"n":43,"vel":108},{"b":11.0,"d":0.9,"n":40,"vel":96},
+                {"b":12.0,"d":1.8,"n":33,"vel":122},{"b":14.0,"d":1.0,"n":36,"vel":104},{"b":15.0,"d":0.9,"n":37,"vel":112},
+            ],
+        },
+        {
+            "id": "melody-midnight-cello",
+            "schema": "ce-net.music.cell/v1",
+            "kind": "melody",
+            "name": "Midnight Singing Solo Cello Adagio",
+            "author": "leif@ce-net",
+            "engine_version": "aetherplant-v82",
+            "source_app": "melody",
+            "bpm": 68, "bars": 4, "rootKey": 9, "scale": "minor",
+            "tags": ["cello", "legato", "strings"],
+            "notes": [
+                {"b":0.0,"d":2.0,"n":45,"vel":82},{"b":2.0,"d":2.0,"n":48,"vel":96},
+                {"b":4.0,"d":2.5,"n":52,"vel":114},{"b":6.5,"d":1.5,"n":50,"vel":94},
+                {"b":8.0,"d":2.0,"n":48,"vel":88},{"b":10.0,"d":2.0,"n":45,"vel":76},
+                {"b":12.0,"d":2.0,"n":43,"vel":72},{"b":14.0,"d":2.0,"n":45,"vel":86},
+            ],
+        },
+        {
+            "id": "melody-gliding-lead-hook",
+            "schema": "ce-net.music.cell/v1",
+            "kind": "melody",
+            "name": "Blade Runner Gliding Synth Lead Hook",
+            "author": "leif@ce-net",
+            "engine_version": "aetherplant-v82",
+            "source_app": "melody",
+            "bpm": 84, "bars": 4, "rootKey": 2, "scale": "minor",
+            "tags": ["synth", "lead", "glide", "cs80"],
+            "notes": [
+                {"b":0.0,"d":1.8,"n":62,"vel":96},{"b":1.8,"d":0.7,"n":65,"vel":104},{"b":2.5,"d":1.5,"n":69,"vel":118},
+                {"b":4.0,"d":2.2,"n":67,"vel":102},{"b":6.2,"d":1.8,"n":65,"vel":88},
+                {"b":8.0,"d":1.5,"n":64,"vel":98},{"b":9.5,"d":1.5,"n":67,"vel":110},{"b":11.0,"d":1.0,"n":65,"vel":92},
+                {"b":12.0,"d":3.8,"n":62,"vel":84},
+            ],
+        },
     ]
     now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     for item in seeds:
@@ -202,6 +305,17 @@ class AetherHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/daw/project":
+            pf = CELL_DIR / "active-project.cell.json"
+            if pf.exists():
+                try:
+                    self._send_json({"ok": True, "project": json.loads(pf.read_text(encoding="utf-8"))})
+                    return
+                except Exception:
+                    pass
+            self._send_json({"ok": True, "project": None})
+            return
+
         if parsed.path == "/api/cell/list":
             qs = parse_qs(parsed.query)
             want_kind = qs.get("kind", [""])[0]
@@ -271,6 +385,67 @@ class AetherHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/daw/save-project":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(min(length, 6 * 1024 * 1024))
+            try:
+                proj = json.loads(raw.decode("utf-8"))
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+            proj["id"] = "active-project"
+            proj.setdefault("schema", "ce-net.music.cell/v1")
+            proj["kind"] = "project"
+            proj.setdefault("author", "leif@ce-net")
+            proj["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+            pf = CELL_DIR / "active-project.cell.json"
+            pf.write_text(json.dumps(proj, indent=2), encoding="utf-8")
+            self._send_json({"ok": True, "trackCount": len(proj.get("tracks", [])), "project": proj})
+            return
+
+        if parsed.path == "/api/daw/add-track":
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(min(length, 4 * 1024 * 1024))
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+            pf = CELL_DIR / "active-project.cell.json"
+            if pf.exists():
+                try:
+                    proj = json.loads(pf.read_text(encoding="utf-8"))
+                except Exception:
+                    proj = None
+            else:
+                proj = None
+            if not proj:
+                proj = {
+                    "id": "active-project",
+                    "schema": "ce-net.music.cell/v1",
+                    "kind": "project",
+                    "name": "ce-net Live DAW Project",
+                    "author": "leif@ce-net",
+                    "engine_version": "aetherplant-v82",
+                    "bpm": payload.get("bpm", 84),
+                    "bars": payload.get("bars", 8),
+                    "rootKey": payload.get("rootKey", 2),
+                    "scale": payload.get("scale", "minor"),
+                    "barDegrees": [0, 0, 5, 5, 2, 6, 3, 4],
+                    "tracks": [],
+                }
+            tr = payload.get("track") or payload
+            tr.setdefault("uid", f"tr_{int(time.time()*1000) % 1000000}")
+            proj.setdefault("tracks", []).append(tr)
+            if payload.get("spatial"):
+                proj["spatial"] = payload["spatial"]
+            if payload.get("fx_rack"):
+                proj["fx_rack"] = payload["fx_rack"]
+            proj["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+            pf.write_text(json.dumps(proj, indent=2), encoding="utf-8")
+            self._send_json({"ok": True, "trackCount": len(proj["tracks"]), "track": tr, "project": proj})
+            return
+
         if parsed.path == "/api/cell/save":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(min(length, 4 * 1024 * 1024))

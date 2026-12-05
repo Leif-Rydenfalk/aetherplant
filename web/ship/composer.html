@@ -171,6 +171,7 @@
       <button id="btnExportMidi" class="mini" style="border-color:rgba(167,139,250,0.65);color:#ddd6fe">⬇ .MID</button>
       <button id="btnImportMidi" class="mini">📂 .MID</button>
       <input type="file" id="midiFileIn" accept=".mid,.midi" style="display:none" />
+      <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.6)">🎵 Melodies</a>
       <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.6)">🎻 Orchestra</a>
       <a class="nav-btn" href="studio.html">🎛 Synth Lab</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
@@ -280,6 +281,9 @@
           <span class="badge" id="octBadge">OCT 3</span>
           <button id="btnOctUp" class="mini">X · Oct +</button>
           <span class="badge" id="midiBadge" style="color:var(--violet)">MIDI</span>
+          <span style="font-family:var(--mono);font-size:8.5px;color:var(--emerald)">VEL:</span>
+          <input type="range" id="pPlayVel" min="1" max="127" step="1" value="96" style="width:68px;accent-color:var(--emerald)" />
+          <span class="badge" id="vPlayVel" style="color:var(--emerald)">96</span>
         </div>
         <div class="kbd-hint">Click Piano Roll to draw · Drag to move · Drag right edge to resize · Right-click deletes · Z/X Oct · A-L/W-P Notes · C V B N M Chords</div>
       </div>
@@ -297,31 +301,51 @@
 (() => {
   const S = window.AetherSuite;
   const engine = new S.AetherConcertEngine();
+  engine.wasmBridge = new S.AetherWasmSynthBridge(engine);
 
   let uidSeq = 1;
   function makeTrack(catId, notes = [], overrides = {}) {
     const base = S.INSTRUMENT_CATALOG.find((x) => x.id === catId) || S.INSTRUMENT_CATALOG[0];
     return {
-      uid: `tr_${uidSeq++}`,
-      catId: base.id,
+      uid: overrides.uid || `tr_${uidSeq++}`,
+      catId: catId || base.id,
       name: overrides.name || base.name,
-      icon: base.icon,
-      type: base.type,
-      bank: base.bank,
-      key: base.key,
-      synthKind: base.synthKind,
-      col: base.col,
+      icon: overrides.icon || base.icon,
+      type: overrides.type || base.type,
+      bank: overrides.bank || base.bank,
+      key: overrides.key || base.key,
+      synthKind: overrides.synthKind || base.synthKind,
+      synth_patch: overrides.synth_patch || null,
+      cell_id: overrides.cell_id || '',
+      col: overrides.col || base.col,
       pan: overrides.pan != null ? overrides.pan : base.pan,
       vol: overrides.vol != null ? overrides.vol : base.vol,
-      sustain: base.sustain,
-      release: base.release,
+      sustain: overrides.sustain != null ? overrides.sustain : base.sustain,
+      release: overrides.release || base.release,
       glideMs: overrides.glideMs != null ? overrides.glideMs : (base.sustain ? 130 : 0),
       divisi: overrides.divisi != null ? overrides.divisi : (base.sustain ? 0.55 : 0),
       vibrato: overrides.vibrato != null ? overrides.vibrato : (base.sustain ? 0.32 : 0),
-      mute: false,
-      solo: false,
-      notes: notes.map((n) => ({ ...n })), // [{ b, d, n, v }]
+      mute: !!overrides.mute,
+      solo: !!overrides.solo,
+      notes: (notes || []).map((n) => ({ b: +n.b || 0, d: Math.max(0.12, +n.d || 0.5), n: Math.round(+n.n || 60), vel: S.velTo127(n.vel != null ? n.vel : n.v) })),
     };
+  }
+
+  let autoSaveTimer = null;
+  function scheduleProjectSync() {
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      S.DawClient.saveProject({
+        bpm: state.bpm, bars: state.bars, rootKey: state.rootKey, scale: state.scale, barDegrees: state.barDegrees,
+        spatial: { ...engine.spatial }, fx_rack: engine.fxRack,
+        tracks: state.tracks.map((t) => ({
+          uid: t.uid, catId: t.catId, name: t.name, icon: t.icon, col: t.col, type: t.type,
+          bank: t.bank, key: t.key, synthKind: t.synthKind, synth_patch: t.synth_patch, cell_id: t.cell_id,
+          sustain: t.sustain, release: t.release, pan: t.pan, vol: t.vol, glideMs: t.glideMs, divisi: t.divisi, vibrato: t.vibrato,
+          mute: t.mute, solo: t.solo, notes: t.notes,
+        })),
+      }).catch(() => {});
+    }, 600);
   }
 
   const state = {
@@ -339,8 +363,12 @@
     snap: 0.5,
     prLowMidi: 36,
     prHighMidi: 84,
+    playVel: 96,
     cvbnm: S.loadCvbnmConfig(),
   };
+
+  const setPlayVel = (v) => { state.playVel = Math.max(1, Math.min(127, Math.round(v))); document.getElementById('pPlayVel').value = state.playVel; document.getElementById('vPlayVel').textContent = String(state.playVel); };
+  document.getElementById('pPlayVel').addEventListener('input', (e) => setPlayVel(+e.target.value));
 
   const getSelTrack = () => state.tracks.find((t) => t.uid === state.selUid) || state.tracks[0];
 
@@ -440,7 +468,7 @@
         if (state.tracks.length <= 1) return;
         const idx = state.tracks.indexOf(tr); if (idx >= 0) state.tracks.splice(idx, 1);
         if (state.selUid === tr.uid) state.selUid = state.tracks[0].uid;
-        renderAll();
+        renderAll(); scheduleProjectSync();
       });
       row.addEventListener('click', () => { state.selUid = tr.uid; renderAll(); });
       list.appendChild(row);
@@ -522,7 +550,7 @@
           const hit = !wrap ? (ev.b >= prev && ev.b < next) : (ev.b >= prev || ev.b < curB);
           if (hit) {
             const offB = ev.b >= prev ? (ev.b - prev) : (totalBeats - prev + ev.b);
-            engine.triggerInstrument(tr, ev.n, ev.v ?? 0.85, Math.max(0.08, (ev.d || 0.5) * spb), acNow + offB * spb, { humanize: true });
+            engine.triggerInstrument(tr, ev.n, ev.vel != null ? ev.vel : (ev.v ?? 96), Math.max(0.08, (ev.d || 0.5) * spb), acNow + offB * spb, { humanize: true });
           }
         }
       }
@@ -567,7 +595,7 @@
   // Track controls & Score AI Helpers
   document.getElementById('btnAddTrack').addEventListener('click', () => {
     const tr = makeTrack(document.getElementById('selAddTrack').value, []);
-    state.tracks.push(tr); state.selUid = tr.uid; renderAll();
+    state.tracks.push(tr); state.selUid = tr.uid; renderAll(); scheduleProjectSync();
   });
   document.getElementById('trPan').addEventListener('input', (e) => { const t = getSelTrack(); if (t) { t.pan = +e.target.value; document.getElementById('vTrPan').textContent = t.pan.toFixed(2); } });
   document.getElementById('trGlide').addEventListener('input', (e) => { const t = getSelTrack(); if (t) { t.glideMs = +e.target.value; document.getElementById('vTrGlide').textContent = Math.round(t.glideMs) + 'ms'; } });
@@ -576,7 +604,8 @@
 
   document.getElementById('btnHumanize').addEventListener('click', () => {
     const t = getSelTrack(); if (!t) return;
-    t.notes.forEach((n) => { n.b = Math.max(0, n.b + (Math.random() - 0.5) * 0.04); n.v = Math.max(0.35, Math.min(1.0, (n.v ?? 0.8) + (Math.random() - 0.5) * 0.16)); });
+    t.notes.forEach((n) => { n.b = Math.max(0, n.b + (Math.random() - 0.5) * 0.04); n.vel = Math.max(20, Math.min(127, Math.round((n.vel ?? 96) + (Math.random() - 0.5) * 24))); });
+    scheduleProjectSync();
   });
   document.getElementById('btnLegatoNotes').addEventListener('click', () => {
     const t = getSelTrack(); if (!t || t.notes.length < 2) return;
@@ -770,12 +799,12 @@
       else { dragMode = 'move'; dragNote = hit; dragOffBeat = c.beat - hit.b; }
     } else {
       const b = Math.max(0, Math.floor(c.beat / state.snap) * state.snap);
-      const nn = { b, d: Math.max(0.25, state.snap), n: Math.max(24, Math.min(96, c.midi)), v: 0.84 };
+      const nn = { b, d: Math.max(0.25, state.snap), n: Math.max(24, Math.min(96, c.midi)), vel: state.playVel };
       tr.notes.push(nn);
       dragMode = 'resize'; dragNote = nn;
-      renderTracks();
+      renderTracks(); scheduleProjectSync();
       await engine.ensureReady();
-      engine.triggerInstrument(tr, nn.n, nn.v, 0.45);
+      engine.triggerInstrument(tr, nn.n, nn.vel, 0.45);
     }
   });
   prC.addEventListener('pointermove', (ev) => {
@@ -790,17 +819,17 @@
   });
   window.addEventListener('pointerup', () => { dragMode = null; dragNote = null; });
 
-  // Velocity Lane click/drag editing!
+  // Velocity Lane click/drag editing (TRUE 0-127 MIDI Velocity!)
   const editVel = (ev) => {
     const tr = getSelTrack(); if (!tr) return;
     const r = velC.getBoundingClientRect();
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
     if (x < KEY_W) return;
     const beat = ((x - KEY_W) / Math.max(1, r.width - KEY_W)) * (state.bars * 4);
-    const vel = Math.max(0.12, Math.min(1.0, 1 - y / r.height));
+    const vel127 = Math.max(1, Math.min(127, Math.round((1 - y / r.height) * 127)));
     let best = null, bd = 0.45;
     for (const n of tr.notes) { const d = Math.abs(n.b - beat); if (d < bd) { bd = d; best = n; } }
-    if (best) best.v = vel;
+    if (best) { best.vel = vel127; scheduleProjectSync(); }
   };
   velC.addEventListener('pointerdown', editVel);
   velC.addEventListener('pointermove', (e) => { if (e.buttons) editVel(e); });
@@ -929,9 +958,11 @@
     const k = e.key.toLowerCase();
     if (k === 'z') { octDn(); return; }
     if (k === 'x') { octUp(); return; }
+    if (k === '[') { setPlayVel(state.playVel - 12); return; }
+    if (k === ']') { setPlayVel(state.playVel + 12); return; }
     const cvi = S.CHORD_KEYS.indexOf(k);
     if (cvi >= 0) { triggerCvSlot(cvi); return; }
-    if (k in S.ABLETON_NOTE_KEYS) playLiveKey((state.octave + 1) * 12 + S.ABLETON_NOTE_KEYS[k], 0.90);
+    if (k in S.ABLETON_NOTE_KEYS) playLiveKey((state.octave + 1) * 12 + S.ABLETON_NOTE_KEYS[k], state.playVel);
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
@@ -948,7 +979,7 @@
           c++;
           inp.onmidimessage = (e) => {
             const [st, d1, d2] = e.data;
-            if ((st & 0xf0) === 0x90 && d2 > 0) playLiveKey(d1, d2 / 127);
+            if ((st & 0xf0) === 0x90 && d2 > 0) playLiveKey(d1, d2);
             else if ((st & 0xf0) === 0x80 || ((st & 0xf0) === 0x90 && d2 === 0)) releaseLiveKey(d1);
           };
         });
@@ -1030,24 +1061,31 @@
         if (n.n < state.prLowMidi || n.n > state.prHighMidi) continue;
         const x = kw + (n.b / totalBeats) * (pw - kw), nw = Math.max(5, (n.d / totalBeats) * (pw - kw));
         const y = (state.prHighMidi - n.n) * rh;
-        pctx.fillStyle = sel.col; pctx.globalAlpha = 0.45 + 0.55 * (n.v ?? 0.85);
+        const v127 = S.velTo127(n.vel != null ? n.vel : n.v);
+        pctx.fillStyle = sel.col; pctx.globalAlpha = 0.35 + 0.65 * (v127 / 127);
         pctx.fillRect(x, y + 1, nw, Math.max(3, rh - 2));
         pctx.globalAlpha = 1; pctx.strokeStyle = '#fff'; pctx.lineWidth = 1; pctx.strokeRect(x, y + 1, nw, Math.max(3, rh - 2));
+        if (nw > 22 * dpr) {
+          pctx.fillStyle = '#070a11'; pctx.font = `bold ${Math.max(6.5, Math.round(rh * 0.6))}px ui-monospace,monospace`;
+          pctx.fillText(`v${v127}`, x + 3 * dpr, y + rh * 0.74);
+        }
       }
     }
     const px = kw + (state.curBeat / totalBeats) * (pw - kw);
     pctx.strokeStyle = '#34d399'; pctx.lineWidth = 2; pctx.beginPath(); pctx.moveTo(px, 0); pctx.lineTo(px, ph); pctx.stroke();
 
-    // 3. Velocity Expression Lane!
+    // 3. Velocity Expression Lane (0-127)!
     const vw = velC.width, vh = velC.height;
     vctx.fillStyle = '#090d16'; vctx.fillRect(0, 0, vw, vh);
-    vctx.fillStyle = '#64748b'; vctx.font = `${Math.round(8.5 * dpr)}px ui-monospace,monospace`;
-    vctx.fillText('VEL', 6 * dpr, vh * 0.58);
+    vctx.fillStyle = '#64748b'; vctx.font = `${Math.round(8 * dpr)}px ui-monospace,monospace`;
+    vctx.fillText('0-127', 4 * dpr, vh * 0.56);
     if (sel) {
       for (const n of sel.notes) {
         const x = kw + (n.b / totalBeats) * (vw - kw);
-        const h = (n.v ?? 0.85) * (vh - 6);
-        vctx.fillStyle = sel.col; vctx.fillRect(x - 2 * dpr, vh - h, 4 * dpr, h);
+        const v127 = S.velTo127(n.vel != null ? n.vel : n.v);
+        const h = (v127 / 127) * (vh - 10);
+        vctx.fillStyle = v127 > 105 ? '#fb7185' : v127 > 75 ? '#34d399' : sel.col;
+        vctx.fillRect(x - 2 * dpr, vh - h, 4 * dpr, h);
         vctx.beginPath(); vctx.arc(x, vh - h, 3 * dpr, 0, Math.PI * 2); vctx.fill();
       }
     }
@@ -1055,7 +1093,29 @@
   }
 
   buildKbd();
-  loadStarterScore('nordic');
+  // Auto-load shared ce-net active DAW project (tracks sent from Orchestra, Synth Lab & Melody Studio!)
+  (async () => {
+    try {
+      const res = await S.DawClient.getProject();
+      if (res.ok && res.project && Array.isArray(res.project.tracks) && res.project.tracks.length > 0) {
+        const p = res.project;
+        state.bpm = p.bpm || 84; state.bars = p.bars || 8; state.rootKey = p.rootKey ?? 2; state.scale = p.scale || 'minor';
+        if (Array.isArray(p.barDegrees)) state.barDegrees = p.barDegrees;
+        state.tracks = p.tracks.map((t) => makeTrack(t.catId, t.notes || [], t));
+        state.selUid = state.tracks[state.tracks.length - 1].uid;
+        if (p.spatial) { Object.assign(engine.spatial, p.spatial); engine.applySpatial(); }
+        if (Array.isArray(p.fx_rack) && p.fx_rack.length) { engine.fxRack = p.fx_rack.map((x) => ({ ...x })); engine.rebuildFxRack(); }
+        document.getElementById('inpBpm').value = state.bpm;
+        document.getElementById('selRootKey').value = String(state.rootKey);
+        document.getElementById('selScale').value = state.scale;
+        renderAll();
+      } else {
+        loadStarterScore('nordic');
+      }
+    } catch (_) {
+      loadStarterScore('nordic');
+    }
+  })();
   requestAnimationFrame(draw);
 })();
 </script>

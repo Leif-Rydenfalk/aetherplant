@@ -244,6 +244,7 @@
     <div class="hdr-right">
       <a class="nav-btn" href="ship.html">🚀 Ship</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
+      <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.5)">🎵 Melodies</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
       <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
       <button id="btnMic" class="vi">🎙 Mic In: OFF</button>
@@ -643,6 +644,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
           <option value="7">⚡ Bach C-Major Prelude Arpeggio</option>
         </select>
         <button id="btnPlayMelody" class="mini primary" style="padding:3px 8px">▶ Play</button>
+        <button id="btnSendSynthComposer" class="mini" style="padding:3px 8px;border-color:rgba(52,211,153,0.75);background:rgba(52,211,153,0.18);color:#a7f3d0" title="Add this exact Rust/WASM Synth + selected Melody to Composer &amp; jump to Composer!">➕ Composer →</button>
         <button id="btnLoadMidi" class="mini vi" style="padding:3px 8px" title="Load &amp; play any Standard .MID MIDI file through the synth!">📂 .MID</button>
         <input type="file" id="midiFileInput" accept=".mid,.midi" style="display:none" />
         <span class="badge" id="midiPlayStatus" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">READY</span>
@@ -2185,11 +2187,77 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     melodyTimer = setInterval(tick, 28);
   }
 
+  // Load shared ce-net .cell Melodies right into studio.html's Melody selector + 1-Click Send Synth to Composer!
+  let ceMelodiesMap = new Map();
+  async function loadCeMelodiesIntoSynth() {
+    if (!Suite) return;
+    try {
+      const mels = await Suite.DawClient.listMelodies();
+      ceMelodiesMap.clear();
+      const sel = document.getElementById('selMelody');
+      sel.querySelectorAll('option[data-cemel]').forEach((o) => o.remove());
+      mels.forEach((m) => {
+        ceMelodiesMap.set(m.id, m);
+        const opt = document.createElement('option');
+        opt.value = `ce:${m.id}`; opt.dataset.cemel = '1';
+        opt.textContent = `⭐ .cell: ${m.name} (${(m.notes || []).length}n)`;
+        sel.prepend(opt);
+      });
+      if (mels.length) sel.value = `ce:${mels[0].id}`;
+    } catch (_) {}
+  }
+  loadCeMelodiesIntoSynth();
+
+  function getSelectedMelodySong() {
+    const selVal = document.getElementById('selMelody').value;
+    if (selVal === 'custom' && customMidiSong) return customMidiSong;
+    if (selVal.startsWith('ce:')) {
+      const m = ceMelodiesMap.get(selVal.slice(3));
+      if (m) return { name: m.name, bpm: m.bpm || 84, beats: (m.bars || 4) * 4, evs: (m.notes || []).map((n) => ({ b: +n.b, d: +n.d || 0.5, n: Math.round(n.n), v: Suite.velToNorm(n.vel != null ? n.vel : n.v), vel: Suite.velTo127(n.vel != null ? n.vel : n.v) })) };
+    }
+    return MELODIES[parseInt(selVal, 10) || 0];
+  }
+
   document.getElementById('btnPlayMelody').addEventListener('click', () => {
     if (melodyTimer) { cancelAllNotes(); return; }
-    const selVal = document.getElementById('selMelody').value;
-    if (selVal === 'custom' && customMidiSong) startMelodySong(customMidiSong);
-    else startMelodySong(MELODIES[parseInt(selVal, 10) || 0]);
+    const song = getSelectedMelodySong();
+    if (song) startMelodySong(song);
+  });
+
+  document.getElementById('btnSendSynthComposer').addEventListener('click', async () => {
+    if (!Suite) return;
+    const song = getSelectedMelodySong();
+    const notes = song ? song.evs.map((e) => ({ b: +e.b, d: +e.d || 0.5, n: Math.round(e.n), vel: Suite.velTo127(e.vel != null ? e.vel : e.v) })) : [];
+    const patchName = (document.getElementById('activePresetBadge')?.textContent || 'Phase-Plant Synth').trim();
+    const gen1 = Math.round(state.sp[0] || 0);
+    const bankKey = document.getElementById('selStudioBank')?.value || 'studio:piano';
+    const [bFolder, bKey] = bankKey.split(':');
+    const isReal = gen1 === 12;
+    const synthPatch = {
+      _key: `studio-${Date.now()}`,
+      studioBank: isReal ? bankKey : '',
+      sp: Array.from(state.sp), ep: state.ep, wt: Array.from(wtFrames),
+      mseg: [Array.from(msegCurves[0]), Array.from(msegCurves[1])],
+      modSlots: state.modSlots, lanes: state.lanes,
+    };
+    const tr = isReal ? {
+      catId: bKey === 'string_ensemble_1' ? 'string_ensemble_1' : bKey === 'french-horn' ? 'french_horn' : bKey,
+      name: `🎛 ${patchName} (${song ? song.name.slice(0, 12) : ''})`,
+      icon: '🎹', col: '#38bdf8', type: 'sample', bank: bFolder, key: bKey,
+      sustain: SUSTAIN_BANKS.has(bankKey), release: state.sp[23] || 1.2, pan: 0, vol: 0.90,
+      glideMs: state.sp[57] || 0, divisi: state.sp[80] || 0.45, vibrato: state.sp[79] || 0.25, notes,
+    } : {
+      catId: 'synth_wasm',
+      name: `⚡ ${patchName} (${song ? song.name.slice(0, 12) : ''})`,
+      icon: '🎛', col: '#34d399', type: 'wasm_synth', synth_patch: synthPatch,
+      sustain: true, release: state.sp[23] || 1.0, pan: 0, vol: 0.92,
+      glideMs: state.sp[57] || 0, divisi: 0.4, vibrato: state.sp[79] || 0.2, notes,
+    };
+    await Suite.DawClient.addTrackToComposer({
+      track: tr, bpm: song?.bpm || 84, bars: Math.max(4, Math.ceil((song?.beats || 16) / 4)),
+      rootKey: Math.round(state.sp[76] || 2), scale: 'minor',
+    });
+    window.location.href = 'composer.html?added=1';
   });
   const midiIn = document.getElementById('midiFileInput');
   document.getElementById('btnLoadMidi').addEventListener('click', () => midiIn.click());
