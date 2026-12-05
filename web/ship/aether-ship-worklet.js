@@ -1,10 +1,9 @@
-// Aether Synth v2 — Pure Rust/WASM AudioWorkletProcessor
-// Runs crates/aether-ship-dsp v2:
-//   - 3 Simultaneous Zero-Latency Partitioned FFT Stereo Convolvers (Body + Vocal Booth + 6-Bank Morphing Room FFT!)
-//   - 100 Bulk SoA 3D Procedural UI/Terminal Console Sources
-//   - 360° Cross-Dispersing FDN + Dual-Grain Cosmic Shimmer + 360° Space Chorus
-//   - Nonlinear <240Hz Ribbed Isogrid Metal Hull Resonator + Thermal Hull Creaks
-//   - 3D Binaural ITD & Floor/Ceiling Elevation + Warm Tape Sat + Cinema Tilt EQ + Non-Pumping Brain AGC
+// Aetherplant v2.1 — Pure Rust/WASM AudioWorkletProcessor
+// Runs crates/aether-ship-dsp:
+//   - 3x Zero-Latency Partitioned FFT Stereo Convolvers (Chassis Body + Vocal Booth + 6-Bank Morphing Room FFT)
+//   - 20 Real Named Purposeful Bridge Console Panels (with live per-panel activity glow + direct panel triggering)
+//   - Bassy Heavy Artillery Cannon + Realistic Quiet HEL Laser with Heavy Ventilation & Thermal Cooling
+//   - 6-Layer Space Physics, 3D Binaural ITD/Elevation, Modular FX Rack, Non-Pumping Human-Brain AGC
 
 class AetherShipWorklet extends AudioWorkletProcessor {
   constructor() {
@@ -16,6 +15,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.outRPtr = 0;
     this.irEnvPtr = 0;
     this.roomWPtr = 0;
+    this.panelActPtr = 0;
     this.pendingMsgs = [];
     this.telemCounter = 0;
     this.smoothedPeak = 0;
@@ -34,15 +34,16 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           this.outRPtr = this.wasm.aether_out_r_ptr();
           this.irEnvPtr = this.wasm.aether_ir_env_ptr ? this.wasm.aether_ir_env_ptr() : 0;
           this.roomWPtr = this.wasm.aether_room_weights_ptr ? this.wasm.aether_room_weights_ptr() : 0;
+          this.panelActPtr = this.wasm.aether_panel_activity_ptr ? this.wasm.aether_panel_activity_ptr() : 0;
           this.ready = true;
 
-          // Read the 100 real 3D terminal coordinates directly from Rust WASM memory!
+          // Read the 20 real 3D Bridge panel coordinates straight from Rust WASM memory!
           const txPtr = this.wasm.aether_term_x_ptr();
           const tyPtr = this.wasm.aether_term_y_ptr();
           const tzPtr = this.wasm.aether_term_z_ptr();
-          const tx = new Float32Array(this.mem.buffer, txPtr, 100).slice();
-          const ty = new Float32Array(this.mem.buffer, tyPtr, 100).slice();
-          const tz = new Float32Array(this.mem.buffer, tzPtr, 100).slice();
+          const tx = new Float32Array(this.mem.buffer, txPtr, 20).slice();
+          const ty = new Float32Array(this.mem.buffer, tyPtr, 20).slice();
+          const tz = new Float32Array(this.mem.buffer, tzPtr, 20).slice();
 
           for (const pm of this.pendingMsgs) this.applyMsg(pm);
           this.pendingMsgs.length = 0;
@@ -86,6 +87,9 @@ class AetherShipWorklet extends AudioWorkletProcessor {
       case 'trigger':
         w.aether_trigger(m.kind | 0, m.vel != null ? +m.vel : 1.0);
         break;
+      case 'panel':
+        if (w.aether_trigger_panel) w.aether_trigger_panel(m.idx | 0);
+        break;
     }
   }
 
@@ -127,10 +131,11 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     }
     this.smoothedPeak = Math.max(peak, this.smoothedPeak * 0.86);
 
-    if (++this.telemCounter >= 20) {
+    if (++this.telemCounter >= 16) {
       this.telemCounter = 0;
       const irEnv = this.irEnvPtr ? new Float32Array(buf, this.irEnvPtr, 64).slice() : null;
       const roomWeights = this.roomWPtr ? new Float32Array(buf, this.roomWPtr, 6).slice() : null;
+      const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
       this.port.postMessage({
         type: 'telem',
         agcGain: this.wasm.aether_agc_gain(),
@@ -142,6 +147,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         blockUs: this.blockUsAvg,
         irEnv,
         roomWeights,
+        panelAct,
       });
     }
     return true;
