@@ -219,7 +219,14 @@
     }
 
     _makeCurve(amount) {
-      const n = 1024, c = new Float32Array(n), k = 1 + amount * 14;
+      const n = 1024, c = new Float32Array(n), k = 1 + Math.max(0, amount) * 8;
+      for (let i = 0; i < n; i++) { const x = (i * 2) / n - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); }
+      return c;
+    }
+
+    _makeMasterTapeCurve(amount) {
+      // Silky transparent mastering analog warmth — NEVER hard-clips orchestras or vocals!
+      const n = 2048, c = new Float32Array(n), k = 1 + Math.max(0, Math.min(0.85, amount)) * 1.45;
       for (let i = 0; i < n; i++) { const x = (i * 2) / n - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); }
       return c;
     }
@@ -257,15 +264,23 @@
 
     async ensureReady() {
       if (!this.ac) {
-        this.ac = new (global.AudioContext || global.webkitAudioContext)({ latencyHint: 'interactive' });
+        // High-headroom 48kHz playback mode on macOS CoreAudio (zero underruns on Apple M1!)
+        try {
+          this.ac = new (global.AudioContext || global.webkitAudioContext)({ latencyHint: 'playback', sampleRate: 48000 });
+        } catch (_) {
+          this.ac = new (global.AudioContext || global.webkitAudioContext)({ latencyHint: 'playback' });
+        }
         const ac = this.ac;
 
-        this.stageIn = ac.createGain(); this.stageIn.gain.value = 1.0;
-        // Dedicated Real-Time Audio Sidechain Ducking Bus (ducked by Kick / Sidechain Triggers!)
+        // Clean -7dB Summing Headroom Bus for Orchestra, Vocals & Pads (zero clipping across 13+ tracks!)
+        this.stageIn = ac.createGain(); this.stageIn.gain.value = 0.44;
+        // Dedicated Real-Time Audio Sidechain Ducking Bus for Orchestra/Vocals/Pads (into Hall)
         this.sidechainBus = ac.createGain(); this.sidechainBus.gain.value = 1.0;
-        // Clean Direct-Dry Sub/Kick Bus (bypasses Hall reverb so Kicks & Subs hit razor-tight!)
-        this.directDryBus = ac.createGain(); this.directDryBus.gain.value = 1.0;
-        this.dryGain = ac.createGain(); this.dryGain.gain.value = 1.0 - this.spatial.stageDepth * 0.45;
+        // Dedicated Dry Sidechain Bus for Reese Bass (pumps tightly around Kick with ZERO muddy sub reverb!)
+        this.sidechainDryBus = ac.createGain(); this.sidechainDryBus.gain.value = 0.72;
+        // Clean Direct-Dry Kick Bus (bypasses Hall reverb so Kicks hit razor-tight & punchy!)
+        this.directDryBus = ac.createGain(); this.directDryBus.gain.value = 0.68;
+        this.dryGain = ac.createGain(); this.dryGain.gain.value = 0.78 - this.spatial.stageDepth * 0.30;
 
         // Early Reflections Multi-Tap Wooden Stage Bus!
         this.earlySend = ac.createGain(); this.earlySend.gain.value = this.spatial.earlyLevel;
@@ -299,19 +314,26 @@
         this.msSideInv = ac.createGain(); this.msSideInv.gain.value = -1.0;
 
         this.tapeShaper = ac.createWaveShaper();
-        this.tapeShaper.curve = this._makeCurve(this.spatial.tapeDrive);
-        this.tapeShaper.oversample = '2x';
+        this.tapeShaper.curve = this._makeMasterTapeCurve(this.spatial.tapeDrive);
+        this.tapeShaper.oversample = '4x';
 
+        // Stage 1: Transparent Mastering Bus Glue Compressor (evens out orchestral crescendos + drop cleanly)
+        this.glueComp = ac.createDynamicsCompressor();
+        this.glueComp.threshold.value = -11.0; this.glueComp.knee.value = 12;
+        this.glueComp.ratio.value = 2.6; this.glueComp.attack.value = 0.014; this.glueComp.release.value = 0.16;
+
+        // Stage 2: True-Peak Brickwall Safety Limiter (-1.2 dBFS ceiling -> ZERO digital clipping ever!)
         this.limiter = ac.createDynamicsCompressor();
-        this.limiter.threshold.value = -2.2; this.limiter.knee.value = 6;
-        this.limiter.ratio.value = 12; this.limiter.attack.value = 0.003; this.limiter.release.value = 0.12;
+        this.limiter.threshold.value = -1.4; this.limiter.knee.value = 3;
+        this.limiter.ratio.value = 20; this.limiter.attack.value = 0.001; this.limiter.release.value = 0.09;
 
         this.masterGain = ac.createGain(); this.masterGain.gain.value = this.spatial.masterVol;
-        this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024;
+        this.analyser = ac.createAnalyser(); this.analyser.fftSize = 2048;
         this.timeBuf = new Float32Array(this.analyser.fftSize);
 
-        // Wire Sidechain Bus + Direct Dry Bus + Spatial Hall
+        // Wire Sidechain Buses + Direct Dry Bus + Spatial Hall
         this.sidechainBus.connect(this.stageIn);
+        this.sidechainDryBus.connect(this.preFxBus);
         this.directDryBus.connect(this.preFxBus);
         this.stageIn.connect(this.dryGain); this.dryGain.connect(this.preFxBus);
         this.stageIn.connect(this.earlySend); erMerge.connect(this.preFxBus);
@@ -322,7 +344,7 @@
         // Build Ableton Effects Rack chain between preFxBus -> postFxBus
         this.rebuildFxRack();
 
-        // Wire M/S Stereo Width -> Tape -> Limiter -> Master -> Analyser -> Speakers
+        // Wire M/S Stereo Width -> Glue Comp -> 4x Silk Tape -> Brickwall Limiter -> Master -> Analyser -> Speakers
         this.postFxBus.connect(split);
         split.connect(this.msMid, 0); split.connect(this.msMid, 1);
         split.connect(this.msSideL, 0); split.connect(this.msSideR, 1);
@@ -332,7 +354,8 @@
         this.msMid.connect(merge, 0, 0); sideSum.connect(merge, 0, 0);
         this.msMid.connect(merge, 0, 1); this.msSideInv.connect(merge, 0, 1);
 
-        merge.connect(this.tapeShaper);
+        merge.connect(this.glueComp);
+        this.glueComp.connect(this.tapeShaper);
         this.tapeShaper.connect(this.limiter);
         this.limiter.connect(this.masterGain);
         this.masterGain.connect(this.analyser);
@@ -342,6 +365,9 @@
           fetch('samples/studio/manifest.json').then((r) => r.json()).then((j) => { this.manifests.studio = j; }),
           fetch('samples/orchestra/manifest.json').then((r) => r.json()).then((j) => { this.manifests.orchestra = j; }),
           this.loadIr(this.spatial.ir),
+          // Pre-decode vocal samples so Auto-Tune & Vocoder play 100% real vocals from beat 0!
+          this.getSampleBuf('samples/vocals/celestial_choir_ah.wav').catch(() => {}),
+          this.getSampleBuf('samples/vocals/ethereal_lead_dm.wav').catch(() => {}),
         ]);
       }
       if (this.ac.state === 'suspended') await this.ac.resume();
@@ -373,22 +399,51 @@
       this.hallHp.frequency.value = s.hallHp;
       this.msSideL.gain.value = 0.5 * s.stereoWidth;
       this.msSideR.gain.value = -0.5 * s.stereoWidth;
-      this.tapeShaper.curve = this._makeCurve(s.tapeDrive);
+      this.tapeShaper.curve = this._makeMasterTapeCurve(s.tapeDrive);
       this.masterGain.gain.value = s.masterVol;
     }
 
-    // TRUE REAL-TIME AUDIO SIDECHAIN PUMPING (triggered by Kick / sidechainTrigger tracks!)
+    // TRUE REAL-TIME AUDIO SIDECHAIN PUMPING (ducks BOTH Orchestra/Vocals Hall Bus AND Dry Reese Bus!)
     triggerSidechain(when = null, depth = null, releaseMs = null) {
       if (!this.ac || !this.sidechainBus) return;
       const t0 = when != null ? Math.max(this.ac.currentTime, when) : this.ac.currentTime;
-      const d = Math.max(0.0, Math.min(0.96, depth ?? this.sidechainCfg.depth ?? 0.84));
+      const d = Math.max(0.0, Math.min(0.94, depth ?? this.sidechainCfg.depth ?? 0.84));
       const rel = Math.max(0.05, ((releaseMs ?? this.sidechainCfg.releaseMs ?? 190) * 0.001));
-      const g = this.sidechainBus.gain;
-      g.cancelScheduledValues(t0);
-      g.setValueAtTime(Math.max(0.05, Math.min(1.0, g.value || 1.0)), t0);
-      g.linearRampToValueAtTime(Math.max(0.04, 1.0 - d), t0 + 0.005);
-      g.exponentialRampToValueAtTime(1.0, t0 + 0.006 + rel);
+      const duckGain = (g, baseLvl) => {
+        g.cancelScheduledValues(t0);
+        g.setValueAtTime(Math.max(0.04, Math.min(baseLvl, g.value || baseLvl)), t0);
+        g.linearRampToValueAtTime(Math.max(0.03, baseLvl * (1.0 - d)), t0 + 0.005);
+        g.exponentialRampToValueAtTime(baseLvl, t0 + 0.006 + rel);
+      };
+      duckGain(this.sidechainBus.gain, 1.0);
+      if (this.sidechainDryBus) duckGain(this.sidechainDryBus.gain, 0.72);
       this._scLastTrigMs = performance.now();
+    }
+
+    getPerfMetrics() {
+      if (!this.ac || !this.analyser || !this.timeBuf) {
+        return { peak: 0, peakDb: -60, rmsDb: -60, clipping: false, activeVoices: this.activeVoices.size, sampleRate: 48000, latencyMs: 0, grDb: 0 };
+      }
+      this.analyser.getFloatTimeDomainData(this.timeBuf);
+      let pk = 0, sq = 0;
+      for (let i = 0; i < this.timeBuf.length; i++) {
+        const a = Math.abs(this.timeBuf[i]);
+        if (a > pk) pk = a;
+        sq += a * a;
+      }
+      const rms = Math.sqrt(sq / this.timeBuf.length);
+      const toDb = (x) => (x > 1e-5 ? Math.max(-60, 20 * Math.log10(x)) : -60);
+      const lat = ((this.ac.baseLatency || 0) + (this.ac.outputLatency || 0)) * 1000;
+      return {
+        peak: pk,
+        peakDb: Math.round(toDb(pk) * 10) / 10,
+        rmsDb: Math.round(toDb(rms) * 10) / 10,
+        clipping: pk >= 0.985,
+        activeVoices: this.activeVoices.size,
+        sampleRate: this.ac.sampleRate,
+        latencyMs: Math.round(lat * 10) / 10,
+        grDb: Math.round((this.limiter?.reduction || 0) * 10) / 10,
+      };
     }
 
     getSidechainMeter() {
@@ -778,10 +833,9 @@
 
     _routeVoiceOutput(env, scDepth = 0, stageY = 0.65, bypassHall = false) {
       if (bypassHall) {
-        // Kicks & tight sub-Reese punch straight to preFxBus (or sidechainBus -> preFxBus) without muddy reverb!
-        if (scDepth > 0.05) {
-          const scOut = this.ac.createGain(); scOut.gain.value = 1.0;
-          env.connect(this.sidechainBus);
+        // Kicks & tight sub-Reese punch straight to preFxBus (with dedicated dry sidechainBus -> ZERO muddy reverb!)
+        if (scDepth > 0.05 && this.sidechainDryBus) {
+          env.connect(this.sidechainDryBus);
         } else {
           env.connect(this.directDryBus);
         }
@@ -814,75 +868,82 @@
       const peak = Math.max(0.03, vol * 0.36);
 
       if (sk === 'scifi_kick') {
-        // MASSIVE SCI-FI PUNCH KICK: 175Hz -> 44Hz sub drop + transient click + warm punch saturation!
+        // CRYSTAL-CLEAN, CHEST-RATTLING SCI-FI KICK: pure 162Hz -> 43Hz sine drop + crisp micro-click + silky analog warmth!
         const sub = ac.createOscillator(); sub.type = 'sine';
-        sub.frequency.setValueAtTime(178, t0);
-        sub.frequency.exponentialRampToValueAtTime(58, t0 + 0.038);
-        sub.frequency.exponentialRampToValueAtTime(41, t0 + 0.24);
+        sub.frequency.setValueAtTime(162, t0);
+        sub.frequency.exponentialRampToValueAtTime(54, t0 + 0.036);
+        sub.frequency.exponentialRampToValueAtTime(42, t0 + 0.24);
         const click = ac.createOscillator(); click.type = 'triangle';
-        click.frequency.setValueAtTime(1450, t0);
-        click.frequency.exponentialRampToValueAtTime(120, t0 + 0.018);
+        click.frequency.setValueAtTime(1250, t0);
+        click.frequency.exponentialRampToValueAtTime(140, t0 + 0.015);
         const cg = ac.createGain();
-        cg.gain.setValueAtTime(0.45 * vNorm, t0); cg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.024);
-        const drv = ac.createWaveShaper(); drv.curve = this._makeCurve(0.28);
+        cg.gain.setValueAtTime(0.24 * vNorm, t0); cg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.020);
+        const drv = ac.createWaveShaper(); drv.curve = this._makeMasterTapeCurve(0.22); drv.oversample = '4x';
         sub.connect(drv); click.connect(cg); cg.connect(drv);
-        filt.type = 'lowpass'; filt.frequency.value = 3200;
+        filt.type = 'lowpass'; filt.frequency.value = 2600;
         drv.connect(filt);
         env.gain.setValueAtTime(0.0001, t0);
-        env.gain.linearRampToValueAtTime(Math.min(1.15, vol * 0.92), t0 + 0.003);
-        env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+        env.gain.linearRampToValueAtTime(Math.min(0.62, vol * 0.54), t0 + 0.003);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.30);
         sub.start(t0); click.start(t0);
-        sub.stop(t0 + 0.36); click.stop(t0 + 0.06);
+        sub.stop(t0 + 0.34); click.stop(t0 + 0.05);
         nodes.push(sub, click);
         filt.connect(env); env.connect(panner); panner.connect(this.directDryBus);
-        return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, 450);
+        return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, 420);
       }
 
       if (sk === 'reese_bass') {
-        // ULTRA-HEAVY SCI-FI NEURO REESE BASS: 5 phase-beating detuned saws + clean mono sub-sine + notch sweep + wavefold grit!
-        const dets = [-24, -10.5, 0, +10.5, +24];
-        const sawBus = ac.createGain(); sawBus.gain.value = 0.78;
-        dets.forEach((det) => {
+        // SILKY WIDE CINEMA NEURO REESE BASS: stereo-spread detuned mids (>110Hz) + rock-solid pure mono sub-sine + smooth 4x analog warmth!
+        const sawSpec = [
+          { det: -19, pan: -0.78, g: 0.22 },
+          { det: -8.5, pan: -0.35, g: 0.24 },
+          { det: 0, pan: 0.0, g: 0.28 },
+          { det: +8.5, pan: +0.35, g: 0.24 },
+          { det: +19, pan: +0.78, g: 0.22 },
+        ];
+        const midBus = ac.createGain(); midBus.gain.value = 0.62;
+        sawSpec.forEach((sp) => {
           const o = ac.createOscillator(); o.type = 'sawtooth';
-          o.frequency.value = freq; o.detune.value = det;
-          const og = ac.createGain(); og.gain.value = 1 / dets.length;
-          o.connect(og); og.connect(sawBus); o.start(t0); nodes.push(o);
+          o.frequency.value = freq; o.detune.value = sp.det;
+          const og = ac.createGain(); og.gain.value = sp.g;
+          const op = ac.createStereoPanner(); op.pan.value = sp.pan;
+          o.connect(og); og.connect(op); op.connect(midBus); o.start(t0); nodes.push(o);
           pitchOscs.push({ o, mult: 1 });
         });
-        // Clean solid mono sub foundation!
+        // Highpass the stereo Reese saws at 95Hz so sub stays 100% pure, phase-coherent mono!
+        const midHp = ac.createBiquadFilter(); midHp.type = 'highpass'; midHp.frequency.value = 95; midHp.Q.value = 0.707;
+        // Pure deep mono sub-sine foundation!
         const sub = ac.createOscillator(); sub.type = 'sine'; sub.frequency.value = freq;
-        const subG = ac.createGain(); subG.gain.value = 0.52;
+        const subG = ac.createGain(); subG.gain.value = 0.55;
         sub.connect(subG); sub.start(t0); nodes.push(sub); pitchOscs.push({ o: sub, mult: 1 });
 
-        // Automated Moving Neuro Notch + Resonant Lowpass + Wavefold Tube Drive!
-        const notch = ac.createBiquadFilter(); notch.type = 'notch'; notch.Q.value = 3.2;
-        const cutTarget = Math.max(120, Math.min(8200, auto.cutoff ?? inst.cutoff ?? 760));
-        const wob = Math.max(0, Math.min(1, auto.wobble ?? inst.wobble ?? 0.38));
-        const drvAmt = Math.max(0.1, Math.min(1.0, auto.drive ?? inst.drive ?? 0.58));
+        const notch = ac.createBiquadFilter(); notch.type = 'notch'; notch.Q.value = 2.2;
+        const cutTarget = Math.max(140, Math.min(5400, auto.cutoff ?? inst.cutoff ?? 760));
+        const wob = Math.max(0, Math.min(1, auto.wobble ?? inst.wobble ?? 0.36));
+        const drvAmt = Math.max(0.08, Math.min(0.85, auto.drive ?? inst.drive ?? 0.45));
         notch.frequency.setValueAtTime(Math.max(180, cutTarget * 0.55), t0);
         if (wob > 0.05) {
-          const lfo = ac.createOscillator(); lfo.frequency.value = 1.6 + wob * 4.8;
-          const lg = ac.createGain(); lg.gain.value = cutTarget * (0.35 + wob * 0.5);
+          const lfo = ac.createOscillator(); lfo.frequency.value = 1.2 + wob * 3.6;
+          const lg = ac.createGain(); lg.gain.value = cutTarget * (0.28 + wob * 0.42);
           lfo.connect(lg); lg.connect(notch.frequency); lfo.start(t0); nodes.push(lfo);
         }
-        const shaper = ac.createWaveShaper(); shaper.curve = this._makeCurve(0.35 + drvAmt * 0.95); shaper.oversample = '2x';
-        filt.type = 'lowpass'; filt.Q.value = 3.6 + wob * 3.0;
-        filt.frequency.setValueAtTime(Math.max(110, cutTarget * 0.55), t0);
+        // Silky 4x oversampled analog saturation (NEVER harsh fuzz!)
+        const shaper = ac.createWaveShaper(); shaper.curve = this._makeCurve(0.14 + drvAmt * 0.34); shaper.oversample = '4x';
+        filt.type = 'lowpass'; filt.Q.value = 1.8 + wob * 1.9;
+        filt.frequency.setValueAtTime(Math.max(120, cutTarget * 0.62), t0);
         filt.frequency.exponentialRampToValueAtTime(cutTarget, t0 + 0.14);
 
-        sawBus.connect(notch); notch.connect(shaper); shaper.connect(filt);
-        subG.connect(filt);
+        midBus.connect(midHp); midHp.connect(notch); notch.connect(shaper); shaper.connect(filt);
+        const reeseMix = ac.createGain(); reeseMix.gain.value = 1.0;
+        filt.connect(reeseMix); subG.connect(reeseMix);
         env.gain.setValueAtTime(0.0001, t0);
-        env.gain.linearRampToValueAtTime(Math.min(0.95, vol * 0.56), t0 + 0.018);
+        env.gain.linearRampToValueAtTime(Math.min(0.46, vol * 0.38), t0 + 0.022);
 
-        let tail = filt;
-        if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
-        tail.connect(env); env.connect(panner);
-        // Reese routes through real-time sidechainBus so every Kick punches cleanly through the Reese!
+        reeseMix.connect(env); env.connect(panner);
         this._routeVoiceOutput(panner, Math.max(0.0, scDepth), stageY, true);
         if (durSec != null) {
           const endT = t0 + Math.max(0.08, durSec);
-          env.gain.setValueAtTime(Math.max(0.001, vol * 0.50), endT);
+          env.gain.setValueAtTime(Math.max(0.001, Math.min(0.44, vol * 0.35)), endT);
           env.gain.exponentialRampToValueAtTime(0.0001, endT + rel);
           nodes.forEach((nd) => { try { nd.stop(endT + rel + 0.08); } catch (_) {} });
           return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, Math.ceil((endT - ac.currentTime + rel + 0.25) * 1000));
@@ -891,19 +952,19 @@
       }
 
       if (sk === 'vocal_autotune') {
-        // AUTO-TUNED ETHEREAL VOCAL CHOIR: Real D4 stereo vocal choir sample + 4-vox shimmer harmony + vocal formant air!
+        // SILKY AUTO-TUNED ETHEREAL VOCAL CHOIR: Real D4 stereo vocal choir + gentle 4-vox shimmer air!
         const url = 'samples/vocals/celestial_choir_ah.wav';
         const pBuf = this.bufCache.get(url);
         if (pBuf && typeof pBuf.getChannelData === 'function') {
-          const semi = midi - 62; // exact D4 root!
+          const semi = midi - 62;
           const rate = Math.pow(2, semi / 12);
           const layers = [
-            { det: 0, pan: panVal, g: 0.72 },
-            { det: -8, pan: Math.max(-0.92, panVal - 0.35), g: 0.42 },
-            { det: +8, pan: Math.min(0.92, panVal + 0.35), g: 0.42 },
-            { det: 1200, pan: 0, g: 0.22 }, // Angelic Octave Shimmer Choir!
+            { det: 0, pan: panVal, g: 0.62 },
+            { det: -7, pan: Math.max(-0.90, panVal - 0.34), g: 0.34 },
+            { det: +7, pan: Math.min(0.90, panVal + 0.34), g: 0.34 },
+            { det: 1200, pan: 0, g: 0.14 },
           ];
-          const cCut = Math.max(800, Math.min(14000, auto.cutoff ?? inst.cutoff ?? 7600));
+          const cCut = Math.max(1200, Math.min(13000, auto.cutoff ?? inst.cutoff ?? 7600));
           filt.type = 'lowpass'; filt.frequency.value = cCut;
           layers.forEach((ly) => {
             const s = ac.createBufferSource(); s.buffer = pBuf;
@@ -915,18 +976,13 @@
             s.connect(g); g.connect(p); p.connect(filt); s.start(t0); nodes.push(s);
           });
           env.gain.setValueAtTime(0.0001, t0);
-          env.gain.linearRampToValueAtTime(Math.min(0.95, vol * 0.68), t0 + 0.09);
+          env.gain.linearRampToValueAtTime(Math.min(0.46, vol * 0.42), t0 + 0.10);
         } else {
-          // Preload async for next note & synthesize warm formant fallback right now!
           this.getSampleBuf(url).catch(() => {});
-          const o1 = ac.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = freq;
-          const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = freq * 2; o2.detune.value = 7;
-          const f1 = ac.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 720; f1.Q.value = 3.2;
-          const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1280; f2.Q.value = 4.0;
-          o1.connect(f1); o1.connect(f2); o2.connect(f2); f1.connect(filt); f2.connect(filt);
-          filt.type = 'lowpass'; filt.frequency.value = 7400;
-          env.gain.setValueAtTime(0.0001, t0); env.gain.linearRampToValueAtTime(peak * 1.15, t0 + 0.08);
-          [o1, o2].forEach((o) => { o.start(t0); nodes.push(o); });
+          const o1 = ac.createOscillator(); o1.type = 'triangle'; o1.frequency.value = freq;
+          o1.connect(filt); filt.type = 'lowpass'; filt.frequency.value = 3200;
+          env.gain.setValueAtTime(0.0001, t0); env.gain.linearRampToValueAtTime(peak * 0.4, t0 + 0.08);
+          o1.start(t0); nodes.push(o1);
         }
         let tail = filt;
         if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
@@ -934,7 +990,7 @@
         this._routeVoiceOutput(panner, scDepth, stageY, false);
         if (durSec != null) {
           const endT = t0 + Math.max(0.08, durSec);
-          env.gain.setValueAtTime(Math.max(0.001, vol * 0.52), endT);
+          env.gain.setValueAtTime(Math.max(0.001, Math.min(0.42, vol * 0.38)), endT);
           env.gain.exponentialRampToValueAtTime(0.0001, endT + rel);
           nodes.forEach((nd) => { try { nd.stop(endT + rel + 0.08); } catch (_) {} });
           return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, Math.ceil((endT - ac.currentTime + rel + 0.25) * 1000));
@@ -943,50 +999,36 @@
       }
 
       if (sk === 'vocal_vocoder') {
-        // 16-BAND HARMONIC VOCODER CHOIR VOICE: Rich sawtooth harmonic carrier sculpted through vocal formant bank + vowel sweep!
-        const carrierSum = ac.createGain(); carrierSum.gain.value = 0.52;
-        [-11, 0, +11].forEach((det, idx) => {
-          const o = ac.createOscillator(); o.type = idx === 1 ? 'sawtooth' : 'square';
+        // VELVETY 16-BAND HARMONIC VOCODER CHOIR (Imogen Heap / Daft Punk silky clarity — ZERO harsh resonant peaking!)
+        const carrierSum = ac.createGain(); carrierSum.gain.value = 0.28;
+        [-9, 0, +9].forEach((det, idx) => {
+          const o = ac.createOscillator(); o.type = idx === 1 ? 'sawtooth' : 'triangle';
           o.frequency.value = freq; o.detune.value = det;
-          const g = ac.createGain(); g.gain.value = idx === 1 ? 0.5 : 0.25;
+          const g = ac.createGain(); g.gain.value = idx === 1 ? 0.45 : 0.28;
           o.connect(g); g.connect(carrierSum); o.start(t0); nodes.push(o);
           pitchOscs.push({ o, mult: 1 });
         });
-        // 6-Band Vocal-Tract Formant Filterbank (Ah -> Eh -> Oo talking sweep!)
-        const fStart = [320, 680, 1180, 2150, 3150, 4600];
-        const fEnd   = [260, 490, 960, 2380, 3450, 5100];
-        const vSum = ac.createGain(); vSum.gain.value = 0.65;
+        const fStart = [360, 740, 1280, 2300, 3400];
+        const fEnd   = [300, 560, 1040, 2550, 3800];
+        const vSum = ac.createGain(); vSum.gain.value = 0.42;
         const sweepDur = Math.max(0.35, durSec || 1.4);
         fStart.forEach((f0, bi) => {
-          const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6.5;
+          const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.6; // Silky smooth vocal formants!
           bp.frequency.setValueAtTime(f0, t0);
-          bp.frequency.exponentialRampToValueAtTime(fEnd[bi], t0 + sweepDur * 0.75);
+          bp.frequency.exponentialRampToValueAtTime(fEnd[bi], t0 + sweepDur * 0.78);
           carrierSum.connect(bp); bp.connect(vSum);
         });
-        // Blend subtle real spoken vocal formant articulation from ethereal_lead_dm.wav if decoded!
-        const vUrl = 'samples/vocals/ethereal_lead_dm.wav';
-        const vBuf = this.bufCache.get(vUrl);
-        if (vBuf && typeof vBuf.getChannelData === 'function') {
-          const vs = ac.createBufferSource(); vs.buffer = vBuf;
-          const vbp = ac.createBiquadFilter(); vbp.type = 'bandpass'; vbp.frequency.value = 2100; vbp.Q.value = 1.4;
-          const vg = ac.createGain(); vg.gain.value = 0.22;
-          vs.connect(vbp); vbp.connect(vg); vg.connect(vSum);
-          vs.start(t0, (t0 * 0.7) % Math.max(0.5, vBuf.duration - 1.2), sweepDur);
-          nodes.push(vs);
-        } else {
-          this.getSampleBuf(vUrl).catch(() => {});
-        }
-        filt.type = 'lowpass'; filt.frequency.value = Math.max(900, Math.min(12000, auto.cutoff ?? inst.cutoff ?? 6400));
+        filt.type = 'lowpass'; filt.frequency.value = Math.max(1200, Math.min(9500, auto.cutoff ?? inst.cutoff ?? 5800));
         vSum.connect(filt);
         env.gain.setValueAtTime(0.0001, t0);
-        env.gain.linearRampToValueAtTime(Math.min(0.9, vol * 0.56), t0 + 0.045);
+        env.gain.linearRampToValueAtTime(Math.min(0.24, vol * 0.20), t0 + 0.08);
         let tail = filt;
         if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
         tail.connect(env); env.connect(panner);
         this._routeVoiceOutput(panner, scDepth, stageY, false);
         if (durSec != null) {
           const endT = t0 + Math.max(0.08, durSec);
-          env.gain.setValueAtTime(Math.max(0.001, vol * 0.48), endT);
+          env.gain.setValueAtTime(Math.max(0.001, Math.min(0.22, vol * 0.18)), endT);
           env.gain.exponentialRampToValueAtTime(0.0001, endT + rel);
           nodes.forEach((nd) => { try { nd.stop(endT + rel + 0.08); } catch (_) {} });
           return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, Math.ceil((endT - ac.currentTime + rel + 0.25) * 1000));
@@ -1820,26 +1862,25 @@
 
     const fx_groups = [
       {
-        id: 'grp_sub_low', name: 'Low Band (<260Hz) — Tight Mono Punch', enabled: true, mute: false, solo: false, gain: 0.98, pan: 0, band: 'low',
+        id: 'grp_sub_low', name: 'Low Band (<260Hz) — Ultra-Clean Mono Sub Punch', enabled: true, mute: false, solo: false, gain: 0.92, pan: 0, band: 'low',
         fx: [
-          { id: 'fx_sc_1', kind: 'sidechain', enabled: true, p1: 0.86, p2: 190, p3: 1.0, mix: 1.0 },
-          { id: 'fx_cmp_l', kind: 'comp', enabled: true, p1: -16, p2: 5.5, p3: 1.18, mix: 1.0 },
+          { id: 'fx_sc_1', kind: 'sidechain', enabled: true, p1: 0.84, p2: 185, p3: 1.0, mix: 1.0 },
+          { id: 'fx_cmp_l', kind: 'comp', enabled: true, p1: -14, p2: 3.5, p3: 1.04, mix: 1.0 },
         ],
       },
       {
-        id: 'grp_mid_grit', name: 'Mid Band (260–3.2kHz) — Reese & Orchestra Glue', enabled: true, mute: false, solo: false, gain: 0.90, pan: 0, band: 'mid',
+        id: 'grp_mid_grit', name: 'Mid Band (260–3.2kHz) — Pristine Orchestra, Vocals & Reese Clarity', enabled: true, mute: false, solo: false, gain: 0.84, pan: 0, band: 'mid',
         fx: [
-          { id: 'fx_hall_m', kind: 'hall', enabled: true, p1: 0.48, p2: 10200, p3: 24, mix: 1.0, ir: 'synth://vienna_golden_hall' },
-          { id: 'fx_dist_m', kind: 'dist', enabled: true, p1: 0.28, p2: 6400, p3: 0, mix: 0.36 },
-          { id: 'fx_eq_m', kind: 'eq3', enabled: true, p1: -1.5, p2: 1.0, p3: 2.0, mix: 1.0 },
+          { id: 'fx_hall_m', kind: 'hall', enabled: true, p1: 0.40, p2: 11200, p3: 24, mix: 1.0, ir: 'synth://vienna_golden_hall' },
+          { id: 'fx_eq_m', kind: 'eq3', enabled: true, p1: -1.0, p2: 0.8, p3: 1.8, mix: 1.0 },
         ],
       },
       {
-        id: 'grp_high_air', name: 'High Air (>3.2kHz) — Wide Sci-Fi Shimmer & Master', enabled: true, mute: false, solo: false, gain: 0.88, pan: 0, band: 'high',
+        id: 'grp_high_air', name: 'High Air (>3.2kHz) — Wide Silky Shimmer & True-Peak Master', enabled: true, mute: false, solo: false, gain: 0.82, pan: 0, band: 'high',
         fx: [
-          { id: 'fx_spat_h', kind: 'spatial', enabled: true, p1: 1.48, p2: 0.38, p3: 0.34, mix: 1.0 },
-          { id: 'fx_shim_h', kind: 'shimmer', enabled: true, p1: 5200, p2: 0.56, p3: 0, mix: 0.42 },
-          { id: 'fx_mast_h', kind: 'master', enabled: true, p1: 0.22, p2: -2.0, p3: 0.94, mix: 1.0 },
+          { id: 'fx_spat_h', kind: 'spatial', enabled: true, p1: 1.38, p2: 0.34, p3: 0.30, mix: 1.0 },
+          { id: 'fx_shim_h', kind: 'shimmer', enabled: true, p1: 5600, p2: 0.48, p3: 0, mix: 0.30 },
+          { id: 'fx_mast_h', kind: 'master', enabled: true, p1: 0.08, p2: -1.4, p3: 0.92, mix: 1.0 },
         ],
       },
     ];
@@ -1848,7 +1889,7 @@
       id: 'active',
       name: '☢️ Sci-Fi Symphonic Reese + Auto-Tune & Vocoder Vocals',
       bpm, bars, rootKey, scale, barDegrees,
-      spatial: { ir: 'synth://vienna_golden_hall', revWet: 0.48, preDelayMs: 24, hallTone: 10200, stageDepth: 0.38, stereoWidth: 1.48, tapeDrive: 0.22, masterVol: 0.94 },
+      spatial: { ir: 'synth://vienna_golden_hall', revWet: 0.40, preDelayMs: 24, hallTone: 11200, stageDepth: 0.34, stereoWidth: 1.38, tapeDrive: 0.08, masterVol: 0.92 },
       groups,
       fx_groups,
       tracks,

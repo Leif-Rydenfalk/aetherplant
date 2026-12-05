@@ -258,13 +258,21 @@
         </div>
       </div>
 
-      <div class="card" style="border-top:2px solid var(--rose)">
-        <h2 style="color:var(--rose)">💥 LIVE SIDECHAIN PUMP METER <span id="scMeterLbl">0% GR</span></h2>
+      <div class="card" style="border-top:2px solid var(--emerald)">
+        <h2 style="color:var(--emerald)">🎚 MASTERING &amp; M1 REAL-TIME PERF <span id="pkMeterLbl" style="color:#6ee7b7">-∞ dBFS · CLEAN</span></h2>
         <div style="height:10px;background:#080c16;border:1px solid #26314c;border-radius:5px;overflow:hidden;margin-bottom:6px">
+          <div id="pkMeterBar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#34d399,#f59e0b);transition:width 45ms linear"></div>
+        </div>
+        <div id="perfReadout" style="font-family:var(--mono);font-size:8.8px;color:#cbd5e1;line-height:1.5;background:#090d17;border:1px solid #1e2942;border-radius:5px;padding:5px 7px;margin-bottom:7px;">
+          48.0 kHz 32f · Voices: 0 · Tick: 0.0 ms<br>
+          CoreAudio Lat: — ms · RMS: -60 dB · Lim GR: 0.0 dB
+        </div>
+        <h2 style="color:var(--rose);margin-top:4px">💥 LIVE SIDECHAIN PUMP METER <span id="scMeterLbl">0% GR</span></h2>
+        <div style="height:9px;background:#080c16;border:1px solid #26314c;border-radius:5px;overflow:hidden;margin-bottom:5px">
           <div id="scMeterBar" style="height:100%;width:0%;background:linear-gradient(90deg,#f43f5e,#f59e0b);transition:width 40ms linear"></div>
         </div>
-        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);line-height:1.4">
-          Kick triggers real-time WebAudio ducking on Reese Bass, Strings, CS-80 &amp; Arp. Orchestral tracks use Highpass Mix filters (160–280Hz) for zero low-end clash!
+        <div style="font-family:var(--mono);font-size:8.6px;color:var(--muted);line-height:1.35">
+          48kHz CoreAudio · 4x Oversampled Silk Tape · -1.4 dBFS Brickwall Limiter · Zero low-end clash (HP 160–280Hz).
         </div>
       </div>
 
@@ -280,7 +288,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="aether-suite-core.js?v=85"></script>
+<script src="aether-suite-core.js?v=86"></script>
 <script>
 (() => {
   'use strict';
@@ -973,6 +981,7 @@
       }
       const tick = () => {
         if (!state.playing) return;
+        const tTick0 = performance.now();
         const beatSec = 60 / Math.max(40, state.bpm);
         const cur = state.curBeat;
         const nxt = cur + stepBeats;
@@ -1020,10 +1029,27 @@
             }
           }
         }
-        // Live Sidechain Gain-Reduction Meter
+        // Live Sidechain Gain-Reduction Meter + Mastering Peak dBFS & M1 Performance Telemetry
         const gr = engine.getSidechainMeter();
         $('scMeterBar').style.width = `${Math.round(gr * 100)}%`;
         $('scMeterLbl').textContent = `${Math.round(gr * 100)}% GR`;
+        const pm = engine.getPerfMetrics();
+        const pkPct = Math.max(0, Math.min(100, Math.round(((pm.peakDb + 48) / 48) * 100)));
+        const pkBar = $('pkMeterBar');
+        const pkLbl = $('pkMeterLbl');
+        if (pkBar && pkLbl) {
+          pkBar.style.width = `${pkPct}%`;
+          pkBar.style.background = pm.clipping
+            ? 'linear-gradient(90deg,#ef4444,#f43f5e)'
+            : (pm.peakDb > -3.5 ? 'linear-gradient(90deg,#10b981,#f59e0b)' : 'linear-gradient(90deg,#10b981,#34d399)');
+          pkLbl.style.color = pm.clipping ? '#fda4af' : (pm.peakDb > -3.5 ? '#fde047' : '#6ee7b7');
+          pkLbl.textContent = `${pm.peakDb <= -59 ? '-∞' : pm.peakDb.toFixed(1)} dBFS · ${pm.clipping ? 'CLIP!' : 'CLEAN'}`;
+        }
+        const dtTick = performance.now() - tTick0;
+        const perfEl = $('perfReadout');
+        if (perfEl) {
+          perfEl.innerHTML = `${(pm.sampleRate / 1000).toFixed(1)} kHz 32f · Voices: <b>${pm.activeVoices}</b> · Tick: <b>${dtTick.toFixed(1)} ms</b><br>CoreAudio Lat: <b>${pm.latencyMs.toFixed(1)} ms</b> · RMS: <b>${pm.rmsDb <= -59 ? '-∞' : pm.rmsDb.toFixed(1)} dB</b> · Lim GR: <b>${pm.grDb.toFixed(1)} dB</b>`;
+        }
         lastBeat = nxt;
         state.curBeat = nxt;
         if (state.curBeat >= totalBeats) {
@@ -1047,6 +1073,10 @@
     $('btnPlay').classList.remove('playing');
     $('engDot').classList.remove('on');
     $('statusBadge').textContent = 'PURE ARRANGEMENT';
+    if ($('pkMeterBar')) $('pkMeterBar').style.width = '0%';
+    if ($('pkMeterLbl')) { $('pkMeterLbl').textContent = '-∞ dBFS · CLEAN'; $('pkMeterLbl').style.color = '#6ee7b7'; }
+    if ($('scMeterBar')) $('scMeterBar').style.width = '0%';
+    if ($('scMeterLbl')) $('scMeterLbl').textContent = '0% GR';
     drawArrangement();
     renderChordBar();
   }
