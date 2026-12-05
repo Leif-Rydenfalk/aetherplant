@@ -1,0 +1,28 @@
+{
+  "vocals": [
+    {
+      "id": "ethereal_lead_dm",
+      "name": "\ud83c\udfa4 Ethereal Vocal Lead (Moira \u00b7 Sci-Fi Phrase)",
+      "file": "ethereal_lead_dm.wav",
+      "midi": 62
+    },
+    {
+      "id": "vocal_chop_hook",
+      "name": "\ud83c\udfa4 Vocal Chop Hook (Karen \u00b7 Rhythmic)",
+      "file": "vocal_chop_hook.wav",
+      "midi": 62
+    },
+    {
+      "id": "cinema_narrator_drop",
+      "name": "\ud83d\udde3\ufe0f Sci-Fi Pre-Drop Voice (Daniel \u00b7 Vocoder Input)",
+      "file": "cinema_narrator_drop.wav",
+      "midi": 50
+    },
+    {
+      "id": "celestial_choir_ah",
+      "name": "\u2728 Celestial Sung Choir Ah-Ooh (D4 Stereo)",
+      "file": "celestial_choir_ah.wav",
+      "midi": 62
+    }
+  ]
+}

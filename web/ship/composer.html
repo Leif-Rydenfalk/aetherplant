@@ -136,7 +136,8 @@
       <span class="badge" id="statusBadge">PURE ARRANGEMENT</span>
       <button id="btnPlay" class="primary" title="Play from orange Start Line (Space)">▶ PLAY (Space)</button>
       <button id="btnStopAll" class="stop-all" title="Stop & cancel ALL notes immediately (Esc)">⏹ STOP ALL</button>
-      <button id="btnLoadSciFiHero" class="mini" style="background:rgba(16,185,129,0.2);border-color:rgba(16,185,129,0.8);color:#6ee7b7;font-weight:800" title="Load full 16-bar Orchestral -> Build -> Automated & Sidechained Sci-Fi Reese Bass masterpiece!">☢️ Sci-Fi Reese Track</button>
+      <button id="btnLoadSciFiHero" class="mini" style="background:rgba(16,185,129,0.2);border-color:rgba(16,185,129,0.8);color:#6ee7b7;font-weight:800" title="Load full 16-bar Orchestral -> Build -> Automated & Sidechained Sci-Fi Reese Bass + Vocals masterpiece!">☢️ Sci-Fi Reese Track</button>
+      <a class="nav-btn" id="btnViewOnMarketplace" href="marketplace.html?item=scifi-symphonic-reese" style="background:rgba(234,179,8,0.18);border-color:rgba(234,179,8,0.8);color:#fef08a;font-weight:800" title="View this track on the Marketplace with all instruments, samples, presets &amp; credits!">🏪 View on Marketplace</a>
       <input type="number" id="inpBpm" min="40" max="200" value="124" style="width:48px" title="Tempo BPM" />
       <select id="selBars" style="width:68px" title="Arrangement Length">
         <option value="4">4 Bars</option><option value="8">8 Bars</option><option value="12">12 Bars</option><option value="16" selected>16 Bars</option>
@@ -155,6 +156,8 @@
       <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.5)">🎵 Melodies</a>
       <a class="nav-btn" href="effects.html" style="color:#ddd6fe;border-color:rgba(167,139,250,0.5)">✨ Effects</a>
       <a class="nav-btn active" href="composer.html">🎼 Composer</a>
+      <a class="nav-btn" href="marketplace.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65)">🏪 Market</a>
+      <a class="nav-btn" href="library.html" style="color:#6ee7b7;border-color:rgba(52,211,153,0.55)">🌐 Library</a>
     </div>
   </header>
 
@@ -181,10 +184,17 @@
       </div>
 
       <div class="card" style="flex:1">
-        <h2>ARRANGEMENT TRACKS <span id="trackCnt">0 TRACKS</span></h2>
-        <div style="display:flex;gap:4px;margin-bottom:6px">
+        <h2>ARRANGEMENT TRACKS &amp; GROUPS <span id="trackCnt">0 TRACKS</span></h2>
+        <div style="display:flex;gap:4px;margin-bottom:5px">
           <select id="selAddTrack" style="flex:1"></select>
-          <button id="btnAddTrack" class="mini primary" style="padding:3px 8px">+ Track</button>
+          <button id="btnAddTrack" class="mini primary" style="padding:3px 7px">+ Inst</button>
+          <button id="btnAddSample" class="mini" style="border-color:rgba(56,189,248,0.65);color:#bae6fd" title="Import WAV/MP3/OGG/FLAC audio sample track (or drag &amp; drop audio file onto timeline!)">🎙 + Sample</button>
+          <input type="file" id="sampleFileIn" accept="audio/*" style="display:none" />
+        </div>
+        <div style="display:flex;gap:4px;margin-bottom:6px;align-items:center" id="groupBusBar">
+          <span style="font-family:var(--mono);font-size:8.5px;color:var(--violet)">BUSES:</span>
+          <div id="groupChips" style="display:flex;gap:3px;flex-wrap:wrap;flex:1"></div>
+          <button id="btnAddGroup" class="mini" style="border-color:rgba(167,139,250,0.6);color:#ddd6fe">+ Group</button>
         </div>
         <div class="track-list" id="trackList"></div>
       </div>
@@ -194,9 +204,8 @@
     <div class="center-col">
       <div class="arr-banner">
         <div class="arr-tip">
-          <b>Double-Click</b> any clip → edit <b>THAT</b> melody &amp; exact setup ·
-          <b>Shift + Double-Click</b> → edit <b>ALL</b> melodies together ·
-          <b>Drag orange line</b> → set Start Beat · <b>Drag clip</b> → move in time
+          <b>Double-Click</b> clip → edit melody · <b>Shift+2×Clk</b> → edit ALL ·
+          <b>Drag clip ←/→ or ↑/↓</b> → move in time OR <b>losslessly across instruments!</b> · <b>Drop WAV/MP3</b> for audio sample
         </div>
         <div style="display:flex;gap:5px;">
           <button id="btnToggleAuto" class="mini active" title="Show/Edit Automation Breakpoint Curves directly over tracks! (Drag dots · Shift+Click adds point)">📈 Automation: ON</button>
@@ -227,8 +236,18 @@
         <div class="row"><label>Stage Y (Depth)</label><input type="range" id="trSy" min="0.1" max="1.0" step="0.02" value="0.65" /><span class="val" id="vTrSy">65%</span></div>
         <div class="row"><label>✂️ Highpass Mix</label><input type="range" id="trHp" min="0" max="500" step="5" value="0" /><span class="val" id="vTrHp">OFF</span></div>
         <div class="row"><label>💥 Sidechain %</label><input type="range" id="trSc" min="0" max="0.96" step="0.02" value="0" /><span class="val" id="vTrSc">0%</span></div>
+        <div class="row"><label>Group Bus FX</label><select id="trGroupSel" style="width:100%"></select><span class="val" id="vTrGrp">—</span></div>
         <div class="row"><label>Divisi Spread</label><input type="range" id="trDiv" min="0" max="1" step="0.02" value="0.5" /><span class="val" id="vTrDiv">0.50</span></div>
         <div class="row"><label>Human Vibrato</label><input type="range" id="trVib" min="0" max="1" step="0.02" value="0.3" /><span class="val" id="vTrVib">0.30</span></div>
+        <div style="margin-top:6px;padding-top:6px;border-top:1px solid #222c44;">
+          <div style="font-family:var(--mono);font-size:8.8px;color:var(--cyan);font-weight:700;margin-bottom:4px">🔗 MULTI-INSTRUMENT LAYER (1 MIDI → MANY INSTS)</div>
+          <div style="display:flex;gap:3px;margin-bottom:4px">
+            <select id="selAddLayer" style="flex:1"></select>
+            <select id="selLayerOct" style="width:46px"><option value="-12">-12</option><option value="0" selected>0</option><option value="12">+12</option></select>
+            <button id="btnAddLayer" class="mini">+ Layer</button>
+          </div>
+          <div id="layerList" style="display:flex;flex-direction:column;gap:3px"></div>
+        </div>
         <div style="display:flex;gap:4px;margin-top:7px;">
           <button id="btnAddAutoLane" class="mini" style="flex:1;border-color:var(--emerald);color:#6ee7b7">📈 + Automation</button>
           <button id="btnDupTrack" class="mini" style="flex:1">⧉ Duplicate</button>
@@ -261,7 +280,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="aether-suite-core.js?v=84"></script>
+<script src="aether-suite-core.js?v=85"></script>
 <script>
 (() => {
   'use strict';
@@ -313,12 +332,23 @@
       fx_rack: Array.isArray(overrides.fx_rack) ? overrides.fx_rack : null,
       spatial: overrides.spatial || null,
       automation: Array.isArray(overrides.automation) ? JSON.parse(JSON.stringify(overrides.automation)) : [],
+      groupId: overrides.groupId || '',
+      layeredInstruments: Array.isArray(overrides.layeredInstruments) ? JSON.parse(JSON.stringify(overrides.layeredInstruments)) : [],
+      rangeShiftSemis: overrides.rangeShiftSemis || 0,
+      sampleKey: overrides.sampleKey || '',
+      sampleUrl: overrides.sampleUrl || '',
+      sampleStartBeat: overrides.sampleStartBeat || 0,
+      sampleDurSec: overrides.sampleDurSec || 0,
+      samplePeaks: Array.isArray(overrides.samplePeaks) ? overrides.samplePeaks : null,
       mute: !!overrides.mute,
       solo: !!overrides.solo,
       notes: (notes || []).map((n) => ({
+        ...n,
         b: Math.max(0, +n.b || 0),
         d: Math.max(0.08, +n.d || 0.5),
         n: Math.round(+n.n || 60),
+        origMidi: n.origMidi != null ? n.origMidi : Math.round(+n.n || 60),
+        origCatId: n.origCatId || catId || base.id,
         vel: S.velTo127(n.vel != null ? n.vel : n.v),
       })),
     };
@@ -337,6 +367,11 @@
     curBeat: uiSaved.startBeat || 0,
     playTimer: null,
     showAutomation: true,
+    groups: [
+      { id: 'bus_bass', name: '☢️ Bass & Kick Bus', col: '#10b981', vol: 1.0, hpHz: 26, scDepth: 0.0, mute: false, solo: false },
+      { id: 'bus_orch', name: '🎻 Orchestra Bus', col: '#f59e0b', vol: 0.94, hpHz: 165, scDepth: 0.45, mute: false, solo: false },
+      { id: 'bus_synth', name: '🎹 Sci-Fi Synth Bus', col: '#c084fc', vol: 0.92, hpHz: 210, scDepth: 0.65, mute: false, solo: false },
+    ],
     fxGroups: [],
   };
 
@@ -352,6 +387,7 @@
       spatial: { ...engine.spatial },
       fx_rack: engine.fxRack,
       fx_groups: state.fxGroups,
+      groups: state.groups,
       tracks: state.tracks.map((t) => ({
         uid: t.uid, catId: t.catId, name: t.name, icon: t.icon, col: t.col, type: t.type,
         bank: t.bank, key: t.key, synthKind: t.synthKind, synth_patch: t.synth_patch, cell_id: t.cell_id,
@@ -359,6 +395,9 @@
         highpassHz: t.highpassHz, sidechainDepth: t.sidechainDepth, sidechainTrigger: t.sidechainTrigger,
         cutoff: t.cutoff, drive: t.drive, wobble: t.wobble,
         glideMs: t.glideMs, divisi: t.divisi, vibrato: t.vibrato,
+        groupId: t.groupId || '', layeredInstruments: t.layeredInstruments || [], rangeShiftSemis: t.rangeShiftSemis || 0,
+        sampleKey: t.sampleKey || '', sampleUrl: t.sampleUrl || '', sampleStartBeat: t.sampleStartBeat || 0,
+        sampleDurSec: t.sampleDurSec || 0, samplePeaks: t.samplePeaks || null,
         midi_fx: t.midi_fx || [], fx_groups: t.fx_groups || null, fx_rack: t.fx_rack || null, spatial: t.spatial || null,
         automation: t.automation || [],
         mute: t.mute, solo: t.solo, notes: t.notes,
@@ -530,6 +569,18 @@
     $('trSc').value = tr.sidechainDepth || 0; $('vTrSc').textContent = Math.round((tr.sidechainDepth || 0) * 100) + '%';
     $('trDiv').value = tr.divisi; $('vTrDiv').textContent = tr.divisi.toFixed(2);
     $('trVib').value = tr.vibrato; $('vTrVib').textContent = tr.vibrato.toFixed(2);
+    const gSel = $('trGroupSel');
+    gSel.innerHTML = `<option value="">— Direct Master —</option>` + state.groups.map((g) => `<option value="${g.id}" ${g.id === tr.groupId ? 'selected' : ''}>${g.name}</option>`).join('');
+    const grp = state.groups.find((g) => g.id === tr.groupId);
+    $('vTrGrp').textContent = grp ? `HP${grp.hpHz}` : '—';
+    const lHost = $('layerList'); lHost.innerHTML = '';
+    (tr.layeredInstruments || []).forEach((ly, li) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:4px;background:#0a0e18;border:1px solid #26314c;border-radius:4px;padding:3px 5px;font-family:var(--mono);font-size:9px';
+      row.innerHTML = `<span style="flex:1">${ly.icon || '🎻'} ${ly.name} (${ly.octShift >= 0 ? '+' : ''}${ly.octShift || 0}st)</span><button class="mini">✕</button>`;
+      row.querySelector('button').onclick = () => { tr.layeredInstruments.splice(li, 1); renderInspector(); drawArrangement(); scheduleProjectSync(); };
+      lHost.appendChild(row);
+    });
     $('fxLaunchLink').href = `effects.html?track=${encodeURIComponent(tr.uid)}`;
     const mCnt = (tr.midi_fx || []).filter((f) => f.enabled).length;
     const grps = state.fxGroups && state.fxGroups.length ? state.fxGroups : (tr.fx_groups || []);
@@ -538,8 +589,23 @@
     $('fxSummary').innerHTML = `• <b>${grps.length || 1} Parallel Rack Chain(s)</b> (${fxNames.join(', ') || 'hall, spatial, eq3, master'})<br>• MIDI FX: <b>${mCnt}</b> · Automation Lanes: <b>${autoCnt}</b><br>• Hall Wet: <b>${Math.round((engine.spatial.revWet || 0.5) * 100)}%</b> · SC Depth: <b>${Math.round((engine.sidechainCfg?.depth || 0.85) * 100)}%</b>`;
   }
 
+  function renderGroupChips() {
+    const host = $('groupChips'); if (!host) return;
+    host.innerHTML = '';
+    state.groups.forEach((grp) => {
+      const b = document.createElement('button');
+      b.className = 'mini' + (grp.mute ? ' stop-all' : '');
+      b.style.borderColor = grp.col;
+      b.textContent = `${grp.name.slice(0, 12)}${grp.mute ? ' (M)' : ''}`;
+      b.title = `${grp.name} · HP ${grp.hpHz}Hz · SC ${Math.round(grp.scDepth * 100)}% — Click to toggle Group Mute`;
+      b.onclick = () => { grp.mute = !grp.mute; renderGroupChips(); drawArrangement(); scheduleProjectSync(); };
+      host.appendChild(b);
+    });
+  }
+
   function renderAll() {
     renderChordBar();
+    renderGroupChips();
     renderTrackList();
     renderInspector();
     drawArrangement();
@@ -619,8 +685,31 @@
       const mixBadges = `${tr.highpassHz > 20 ? 'HP' + Math.round(tr.highpassHz) : ''}${tr.sidechainDepth > 0.05 ? ' SC' + Math.round(tr.sidechainDepth * 100) + '%' : ''}${tr.sidechainTrigger ? ' 💥TRIG' : ''}`;
       ctx.fillText(`${tr.notes.length}n ${mixBadges}`.trim(), 10, y + 35);
 
-      // MIDI Clip Box
-      if (tr.notes.length > 0) {
+      // AUDIO SAMPLE WAVEFORM CLIP OR MIDI CLIP BOX
+      if (tr.type === 'audio_sample' && tr.sampleDurSec > 0) {
+        const beatSec = 60 / Math.max(40, state.bpm);
+        const clipStart = Math.max(0, tr.sampleStartBeat || 0);
+        const clipEnd = Math.min(g.totalBeats, clipStart + (tr.sampleDurSec / beatSec));
+        const cx = beatToX(clipStart, g), cw = Math.max(36, beatToX(clipEnd, g) - cx);
+        const cy = y + 5, ch = g.laneH - 10;
+        ctx.save();
+        ctx.globalAlpha = muted ? 0.35 : 1.0;
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.24)';
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = isSel ? 2 : 1.3;
+        ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 9px monospace';
+        ctx.fillText(`🎙 ${tr.name} (${tr.sampleDurSec.toFixed(1)}s AUDIO)`, cx + 6, cy + 12);
+        if (Array.isArray(tr.samplePeaks) && tr.samplePeaks.length) {
+          const midY = cy + 16 + (ch - 20) * 0.5, amp = (ch - 22) * 0.46;
+          ctx.fillStyle = '#38bdf8';
+          for (let i = 0; i < tr.samplePeaks.length; i++) {
+            const wx = cx + 2 + (i / tr.samplePeaks.length) * (cw - 4);
+            const wh = Math.max(2, tr.samplePeaks[i] * amp * 2);
+            ctx.fillRect(wx, midY - wh * 0.5, Math.max(1.5, (cw - 4) / tr.samplePeaks.length - 0.5), wh);
+          }
+        }
+        ctx.restore();
+      } else if (tr.notes.length > 0) {
         const minB = tr.notes.reduce((m, n) => Math.min(m, n.b), Infinity);
         const maxB = tr.notes.reduce((m, n) => Math.max(m, n.b + n.d), 0);
         const clipStart = Math.max(0, Math.floor(minB * 2) / 2);
@@ -642,7 +731,9 @@
         ctx.fillRect(cx + 1, cy + 1, cw - 2, 15);
         ctx.globalAlpha = muted ? 0.45 : 1.0;
         ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 9px monospace';
-        ctx.fillText(`${tr.name.slice(0, 22)} · 2×Clk Edit`, cx + 6, cy + 11);
+        const layerBadge = (tr.layeredInstruments && tr.layeredInstruments.length) ? ` [+${tr.layeredInstruments.length}L]` : '';
+        const shiftBadge = tr.rangeShiftSemis ? ` (${tr.rangeShiftSemis > 0 ? '+' : ''}${tr.rangeShiftSemis}st fit)` : '';
+        ctx.fillText(`${tr.name.slice(0, 20)}${layerBadge}${shiftBadge}`, cx + 6, cy + 11);
 
         // Mini Piano-Roll Note Preview inside Clip
         let loN = 127, hiN = 0;
@@ -662,7 +753,7 @@
       } else {
         // Empty lane hint
         ctx.fillStyle = 'rgba(148,163,184,0.28)'; ctx.font = '10px monospace';
-        ctx.fillText('Empty track — Double-click to compose melody in Melody Studio', LEFT_GUTTER + 16, y + g.laneH * 0.54);
+        ctx.fillText('Empty track — Double-click to compose OR drag any MIDI clip vertically here!', LEFT_GUTTER + 16, y + g.laneH * 0.54);
       }
 
       // LIVE INTERACTIVE AUTOMATION CURVES OVERLAY!
@@ -774,14 +865,15 @@
       }
     }
 
-    if (x > LEFT_GUTTER && tr.notes.length > 0) {
-      dragMode = 'clip';
+    if (x > LEFT_GUTTER && (tr.notes.length > 0 || tr.type === 'audio_sample')) {
+      dragMode = tr.type === 'audio_sample' ? 'sample_clip' : 'clip';
       dragTrack = tr;
       dragOriginX = x;
-      dragOrigBeats = tr.notes.map((n) => n.b);
+      dragOrigBeats = tr.type === 'audio_sample' ? [tr.sampleStartBeat || 0] : tr.notes.map((n) => n.b);
     }
   });
 
+  let hoverTargetTrackIdx = -1;
   window.addEventListener('mousemove', (e) => {
     if (!dragMode) return;
     const r = arrCv.getBoundingClientRect();
@@ -797,21 +889,55 @@
       dragAutoPt.v = Math.max(0, Math.min(1, (dragAutoTop + dragAutoH - y) / dragAutoH));
       dragAutoLane.points.sort((a, b) => a.b - b.b);
       drawArrangement();
+    } else if (dragMode === 'sample_clip' && dragTrack && dragOrigBeats) {
+      const delta = Math.round(((x - dragOriginX) / g.pxPerBeat) * 2) / 2;
+      dragTrack.sampleStartBeat = Math.max(0, dragOrigBeats[0] + delta);
+      drawArrangement();
     } else if (dragMode === 'clip' && dragTrack && dragOrigBeats) {
       const rawDelta = (x - dragOriginX) / g.pxPerBeat;
       const delta = e.altKey ? rawDelta : Math.round(rawDelta * 2) / 2;
       const minOrig = Math.min(...dragOrigBeats);
       const clampedDelta = Math.max(-minOrig, delta);
       dragTrack.notes.forEach((n, idx) => { n.b = Math.max(0, Math.round((dragOrigBeats[idx] + clampedDelta) * 1000) / 1000); });
+      // Track vertical cross-instrument drag destination!
+      const ti = Math.floor((y - RULER_H) / g.laneH);
+      hoverTargetTrackIdx = (ti >= 0 && ti < state.tracks.length && state.tracks[ti] !== dragTrack && state.tracks[ti].type !== 'audio_sample') ? ti : -1;
       drawArrangement();
+      if (hoverTargetTrackIdx >= 0) {
+        const ctx = g.cv.getContext('2d');
+        const ty = RULER_H + hoverTargetTrackIdx * g.laneH;
+        ctx.save(); ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
+        ctx.strokeRect(LEFT_GUTTER + 2, ty + 2, g.W - LEFT_GUTTER - 6, g.laneH - 4);
+        ctx.restore();
+      }
     }
   });
 
   window.addEventListener('mouseup', () => {
     if (dragMode === 'start') saveUi();
     if (dragMode === 'auto_pt') { scheduleProjectSync(); toast('Updated automation curve'); }
-    if (dragMode === 'clip') { scheduleProjectSync(); toast('Moved clip in arrangement'); }
-    dragMode = null; dragTrack = null; dragOrigBeats = null; dragAutoLane = null; dragAutoPt = null;
+    if (dragMode === 'sample_clip') { scheduleProjectSync(); toast('Moved audio sample clip'); }
+    if (dragMode === 'clip') {
+      if (hoverTargetTrackIdx >= 0 && dragTrack) {
+        const dst = state.tracks[hoverTargetTrackIdx];
+        if (dst && dst !== dragTrack) {
+          // LOSSLESS CROSS-INSTRUMENT TRANSFER: 100% of original note metadata preserved!
+          const moved = dragTrack.notes.splice(0, dragTrack.notes.length);
+          const swapBack = dst.notes.splice(0, dst.notes.length);
+          dst.notes.push(...moved);
+          dragTrack.notes.push(...swapBack);
+          dst.rangeShiftSemis = S.computeSmartRangeShift(dst.notes, dst);
+          dragTrack.rangeShiftSemis = S.computeSmartRangeShift(dragTrack.notes, dragTrack);
+          state.selUid = dst.uid;
+          renderAll();
+          toast(`Losslessly moved MIDI → ${dst.name}${dst.rangeShiftSemis ? ` (auto-fit ${dst.rangeShiftSemis > 0 ? '+' : ''}${dst.rangeShiftSemis}st — drag back for 100% original!)` : ' (100% original data preserved!)'}`);
+        }
+      } else {
+        toast('Moved clip in arrangement');
+      }
+      scheduleProjectSync();
+    }
+    dragMode = null; dragTrack = null; dragOrigBeats = null; dragAutoLane = null; dragAutoPt = null; hoverTargetTrackIdx = -1;
   });
 
   // DOUBLE-CLICK = Edit JUST that track's melody; SHIFT + DOUBLE-CLICK = Edit ALL melodies together!
@@ -853,17 +979,43 @@
         const anySolo = state.tracks.some((t) => t.solo);
 
         for (const tr of state.tracks) {
-          if (tr.mute || (anySolo && !tr.solo)) continue;
+          const grp = tr.groupId ? state.groups.find((g) => g.id === tr.groupId) : null;
+          if (tr.mute || (grp && grp.mute) || (anySolo && !tr.solo)) continue;
           const autoSnap = S.evalTrackAutomation(tr, cur);
+          // Apply shared Group Bus Vol / Highpass / Sidechain cleanly!
+          const effVol = (autoSnap.vol != null ? autoSnap.vol : tr.vol) * (grp ? grp.vol : 1.0);
+          const effHp = Math.max(autoSnap.hpHz || tr.highpassHz || 0, grp ? (grp.hpHz || 0) : 0);
+          const effSc = Math.max(tr.sidechainDepth || 0, grp ? (grp.scDepth || 0) : 0);
+          const effAuto = { ...autoSnap, vol: effVol, hpHz: effHp, sidechain: effSc };
+
+          // 1. Audio Sample Track Playback
+          if (tr.type === 'audio_sample' && tr.sampleDurSec > 0) {
+            const sb = tr.sampleStartBeat || 0;
+            if (sb > lastBeat && sb <= nxt) {
+              const offsetSec = Math.max(0, (sb - cur) * beatSec);
+              engine.triggerAudioSampleClip(tr, engine.ac.currentTime + 0.018 + offsetSec, 0, null, { auto: effAuto, groupVol: grp ? grp.vol : 1.0, groupHp: effHp, groupSc: effSc });
+            }
+            continue;
+          }
+
+          // 2. MIDI Track + Multi-Instrument Layered Playback + Lossless Smart Range Shift!
+          const shift = tr.rangeShiftSemis || 0;
           for (const n of tr.notes) {
             if (n.b > lastBeat && n.b <= nxt) {
               const offsetSec = Math.max(0, (n.b - cur) * beatSec);
               const when = engine.ac.currentTime + 0.018 + offsetSec;
               const evs = (tr.midi_fx && tr.midi_fx.length)
-                ? S.applyMidiFxChain(n.n, n.vel ?? 96, tr.midi_fx, state.rootKey, state.scale)
-                : [{ n: n.n, vel: S.velTo127(n.vel ?? 96), delayMs: 0 }];
+                ? S.applyMidiFxChain(n.n + shift, n.vel ?? 96, tr.midi_fx, state.rootKey, state.scale)
+                : [{ n: Math.max(18, Math.min(110, n.n + shift)), vel: S.velTo127(n.vel ?? 96), delayMs: 0 }];
               for (const ev of evs) {
-                engine.triggerInstrument(tr, ev.n, ev.vel, Math.max(0.09, n.d * beatSec), when + ev.delayMs * 0.001, { auto: autoSnap });
+                engine.triggerInstrument(tr, ev.n, ev.vel, Math.max(0.09, n.d * beatSec), when + ev.delayMs * 0.001, { auto: effAuto });
+                // Trigger ALL layered instruments sharing this ONE MIDI clip!
+                if (Array.isArray(tr.layeredInstruments) && tr.layeredInstruments.length) {
+                  for (const ly of tr.layeredInstruments) {
+                    const lyNote = Math.max(18, Math.min(110, ev.n + (ly.octShift || 0)));
+                    engine.triggerInstrument(ly, lyNote, ev.vel, Math.max(0.09, n.d * beatSec), when + ev.delayMs * 0.001, { auto: effAuto });
+                  }
+                }
               }
             }
           }
@@ -902,8 +1054,50 @@
   // ---- WIRE UI ----
   function wireUi() {
     $('selAddTrack').innerHTML = S.INSTRUMENT_CATALOG.map((x) => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('');
+    $('selAddLayer').innerHTML = S.INSTRUMENT_CATALOG.map((x) => `<option value="${x.id}">${x.icon} ${x.name}</option>`).join('');
     $('selRootKey').innerHTML = S.NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
     $('selScale').innerHTML = Object.entries(S.SCALES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+
+    async function importAudioSampleFile(file) {
+      if (!file) return;
+      const arr = await file.arrayBuffer();
+      const key = 'user_sample_' + Date.now();
+      const info = await engine.decodeAudioSample(arr, key);
+      const tr = makeTrack('piano', [], {
+        name: file.name.replace(/\.[^.]+$/, ''),
+        icon: '🎙', col: '#38bdf8', type: 'audio_sample',
+        sampleKey: key, sampleStartBeat: state.startBeat || 0,
+        sampleDurSec: info.duration, samplePeaks: info.peaks,
+      });
+      state.tracks.push(tr); state.selUid = tr.uid;
+      renderAll(); scheduleProjectSync();
+      toast(`🎙 Imported audio sample: ${tr.name} (${info.duration.toFixed(1)}s)`);
+    }
+    $('btnAddSample').onclick = () => $('sampleFileIn').click();
+    $('sampleFileIn').onchange = (e) => { importAudioSampleFile(e.target.files?.[0]); e.target.value = ''; };
+    arrCv.addEventListener('dragover', (e) => { e.preventDefault(); });
+    arrCv.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer?.files?.[0];
+      if (f && (f.type.startsWith('audio/') || /\.(wav|mp3|ogg|flac|m4a)$/i.test(f.name))) importAudioSampleFile(f);
+    });
+
+    $('btnAddGroup').onclick = () => {
+      const name = prompt('New Track Group Bus name (e.g. Brass Bus, Drum Bus):', '🎛 Custom Bus');
+      if (!name) return;
+      state.groups.push({ id: 'bus_' + Date.now().toString(36), name, col: '#38bdf8', vol: 0.95, hpHz: 120, scDepth: 0.35, mute: false, solo: false });
+      renderAll(); scheduleProjectSync();
+    };
+    $('trGroupSel').onchange = (e) => { const tr = getSelTrack(); if (!tr) return; tr.groupId = e.target.value; renderInspector(); drawArrangement(); scheduleProjectSync(); };
+    $('btnAddLayer').onclick = () => {
+      const tr = getSelTrack(); if (!tr) return;
+      const cat = S.INSTRUMENT_CATALOG.find((x) => x.id === $('selAddLayer').value);
+      if (!cat) return;
+      tr.layeredInstruments = tr.layeredInstruments || [];
+      tr.layeredInstruments.push({ ...cat, octShift: parseInt($('selLayerOct').value, 10) || 0 });
+      renderInspector(); drawArrangement(); scheduleProjectSync();
+      toast(`🔗 Layered ${cat.name} onto ${tr.name} (1 shared MIDI!)`);
+    };
 
     $('btnPlay').onclick = () => (state.playing ? hardStopAll() : startPlayback());
     $('btnStopAll').onclick = () => { hardStopAll(); toast('⏹ Stopped & returned to Start Line'); };
@@ -1060,6 +1254,7 @@
     if (proj.spatial) { Object.assign(engine.spatial, proj.spatial); engine.applySpatial(); }
     if (Array.isArray(proj.fx_rack)) engine.fxRack = proj.fx_rack;
     if (Array.isArray(proj.fx_groups)) { state.fxGroups = proj.fx_groups; engine.fxGroups = proj.fx_groups; }
+    if (Array.isArray(proj.groups) && proj.groups.length) state.groups = proj.groups;
     state.tracks = (proj.tracks || []).map((t) => makeTrack(t.catId || 'piano', t.notes || [], t));
     state.selUid = state.tracks[0]?.uid || '';
     syncHeaderControls();
@@ -1069,11 +1264,32 @@
   async function boot() {
     wireUi();
     loadCeCellList();
+    const params = new URLSearchParams(window.location.search);
+    const loadComp = params.get('load_comp');
+    if (loadComp) {
+      if (['scifi-symphonic-reese', 'scifi_reese'].includes(loadComp)) {
+        loadStarterScore('scifi_reese');
+        toast('☢️ Ready! Press Space or ▶ PLAY to hear the 13-Track Sci-Fi Reese + Vocoder Bass Track!');
+        return;
+      }
+      if (['nordic', 'jazz', 'interstellar', 'blank'].includes(loadComp)) {
+        loadStarterScore(loadComp);
+        toast(`Loaded ${loadComp} — press Space to play!`);
+        return;
+      }
+      try {
+        const cr = await S.DawClient.getProject(loadComp);
+        if (cr && cr.ok && cr.project && Array.isArray(cr.project.tracks)) {
+          applyLoadedProject(cr.project);
+          toast(`Loaded "${cr.project.name || loadComp}" — press Space to play!`);
+          return;
+        }
+      } catch (_) {}
+    }
     try {
       const r = await S.DawClient.getProject('active');
       if (r && r.ok && r.project && Array.isArray(r.project.tracks) && r.project.tracks.length > 0) {
         applyLoadedProject(r.project);
-        const params = new URLSearchParams(window.location.search);
         if (params.get('added')) toast('✨ New track added with exact instrument & setup!');
         return;
       }

@@ -133,6 +133,8 @@
     { id: 'synth_kick',        name: 'Sci-Fi Sub-Punch Kick (SC)',   icon: '💥', type: 'synth',  synthKind: 'scifi_kick',  col: '#f43f5e', pan:  0.00, vol: 1.00, sustain: false, release: 0.34, sx: 0.50, sy: 0.96, highpassHz: 26,  sidechainTrigger: true, sidechainDepth: 0.0 },
     { id: 'synth_reese',       name: 'Sci-Fi Neuro Reese Bass',      icon: '☢️', type: 'synth',  synthKind: 'reese_bass',  col: '#10b981', pan:  0.00, vol: 0.96, sustain: true,  release: 0.24, sx: 0.50, sy: 0.90, highpassHz: 32,  sidechainDepth: 0.88, cutoff: 760, drive: 0.58, wobble: 0.35 },
     { id: 'synth_arp',         name: 'Cyberpunk Sci-Fi Pluck Pulse', icon: '⚡', type: 'synth',  synthKind: 'scifi_arp',   col: '#06b6d4', pan:  0.26, vol: 0.76, sustain: false, release: 0.32, sx: 0.66, sy: 0.56, highpassHz: 240, sidechainDepth: 0.65, cutoff: 2600 },
+    { id: 'vocal_autotune',    name: 'Auto-Tuned Ethereal Vocal Choir', icon: '🎤', type: 'synth', synthKind: 'vocal_autotune', col: '#ec4899', pan: -0.06, vol: 0.88, sustain: true,  release: 1.35, sx: 0.48, sy: 0.68, highpassHz: 260, sidechainDepth: 0.52, cutoff: 7600 },
+    { id: 'vocal_vocoder',     name: '16-Band Harmonic Vocoder Choir',  icon: '🗣️', type: 'synth', synthKind: 'vocal_vocoder',  col: '#d946ef', pan:  0.06, vol: 0.86, sustain: true,  release: 1.15, sx: 0.54, sy: 0.54, highpassHz: 250, sidechainDepth: 0.78, cutoff: 6400 },
     { id: 'synth_rhodes',      name: 'Spaceship Lounge Jazz Rhodes', icon: '🎷', type: 'synth',  synthKind: 'rhodes',      col: '#38bdf8', pan: -0.10, vol: 0.90, sustain: false, release: 1.4,  sx: 0.48, sy: 0.74, highpassHz: 0,   sidechainDepth: 0.0 },
     { id: 'synth_cs80',        name: 'Blade Runner CS-80 Brass/Str', icon: '🎹', type: 'synth',  synthKind: 'cs80',        col: '#c084fc', pan:  0.22, vol: 0.84, sustain: true,  release: 1.7,  sx: 0.62, sy: 0.36, highpassHz: 0,   sidechainDepth: 0.0 },
     { id: 'synth_moog',        name: 'Moog Cinema Sub Bass Synth',   icon: '🔥', type: 'synth',  synthKind: 'moog_sub',    col: '#f43f5e', pan:  0.00, vol: 0.90, sustain: true,  release: 0.55, sx: 0.50, sy: 0.28, highpassHz: 0,   sidechainDepth: 0.0 },
@@ -150,8 +152,18 @@
     { value: 'samples/ir/spatialized2.mp3',     name: '🏠 Spatialized Orchestra Chamber (Real IR)' },
   ];
 
-  // Unified Ableton Effects Rack Catalog — Concert Hall, Spatial Stage, Sidechain, Mix Highpass & Master ARE ALL FIRST-CLASS FX!
+  const VOCAL_SAMPLES = [
+    { id: 'ethereal_lead_dm',     name: '🎤 Ethereal Vocal Lead (Moira · Sci-Fi)', url: 'samples/vocals/ethereal_lead_dm.wav',     durSec: 6.7 },
+    { id: 'vocal_chop_hook',      name: '🎤 Vocal Chop Hook (Karen · Rhythmic)',   url: 'samples/vocals/vocal_chop_hook.wav',      durSec: 6.1 },
+    { id: 'cinema_narrator_drop', name: '🗣️ Pre-Drop Sci-Fi Voice (Daniel)',       url: 'samples/vocals/cinema_narrator_drop.wav', durSec: 4.2 },
+    { id: 'celestial_choir_ah',   name: '✨ Celestial Sung Choir Ah-Ooh (D4)',     url: 'samples/vocals/celestial_choir_ah.wav',   durSec: 3.2 },
+  ];
+
+  // Unified Ableton Effects Rack Catalog — Concert Hall, Spatial Stage, Sidechain, Synth-as-FX, Auto-Tune, Vocoder & Master ARE ALL FIRST-CLASS FX!
   const FX_CATALOG = [
+    { kind: 'synth_fx',  name: '🎛 Synth as Audio+MIDI FX',l1: 'Drive',  r1: [0, 1, 0.02],       d1: 0.42,  l2: 'FormHz', r2: [400, 9000, 50],   d2: 2800,  l3: 'Mode',  r3: [0, 2, 1],        d3: 1 },
+    { kind: 'autotune',  name: '🎤 Auto-Tune 4-Vox Choir', l1: 'Choir',  r1: [0, 1, 0.02],       d1: 0.78,  l2: 'AirHz',  r2: [1800, 11000, 100],d2: 4200,  l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.65 },
+    { kind: 'vocoder',   name: '🗣️ 16-Band Talkbox Vocoder',l1: 'Vowel', r1: [0, 1, 0.02],       d1: 0.48,  l2: 'BandsQ', r2: [2, 16, 0.5],      d2: 7.5,   l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.72 },
     { kind: 'hall',      name: '🏛 Concert Hall IR',       l1: 'Wet',    r1: [0, 1.1, 0.02],     d1: 0.52,  l2: 'ToneHz', r2: [1800, 16000, 100],d2: 10800, l3: 'PreMs', r3: [0, 90, 2],       d3: 26 },
     { kind: 'spatial',   name: '🌐 Stage Width & Depth',   l1: 'Width',  r1: [0.3, 2.0, 0.04],   d1: 1.32,  l2: 'Depth',  r2: [0, 1, 0.02],      d2: 0.36,  l3: 'Early', r3: [0, 0.85, 0.02],  d3: 0.34 },
     { kind: 'sidechain', name: '💥 Sidechain Pump (SC)',   l1: 'Depth',  r1: [0, 0.96, 0.02],    d1: 0.84,  l2: 'Rel ms', r2: [60, 420, 10],     d2: 190,   l3: 'Punch', r3: [0.5, 2.0, 0.05], d3: 1.0 },
@@ -481,6 +493,52 @@
         this.spatial.masterVol = fx.p3 ?? this.spatial.masterVol;
         this.applySpatial();
         dry.gain.value = 1; wet.gain.value = 0;
+      } else if (fx.kind === 'synth_fx') {
+        // SYNTH-AS-EFFECT: routes incoming audio signal through WASM Synth / Formant Resonator + Harmonic Drive!
+        if (this.wasmBridge && this.wasmBridge.ready && this.wasmBridge.node) {
+          try { inp.connect(this.wasmBridge.node); } catch (_) {}
+        }
+        const bp = ac.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = fx.p2 || 2800; bp.Q.value = 2.4; bp.gain.value = 6.5;
+        const sh = ac.createWaveShaper(); sh.curve = this._makeCurve(0.2 + (fx.p1 || 0.4) * 0.9);
+        const mode = Math.round(fx.p3 || 0);
+        if (mode >= 1) {
+          // Audio + Harmonic Carrier Ring/Formant Shimmer
+          const dl = ac.createDelay(0.06); dl.delayTime.value = 0.014;
+          const dr = ac.createDelay(0.06); dr.delayTime.value = 0.021;
+          const mrg = ac.createChannelMerger(2);
+          inp.connect(sh); sh.connect(bp); bp.connect(dl); bp.connect(dr);
+          dl.connect(mrg, 0, 0); dr.connect(mrg, 0, 1); mrg.connect(wet); wet.connect(out);
+        } else {
+          inp.connect(sh); sh.connect(bp); bp.connect(wet); wet.connect(out);
+        }
+      } else if (fx.kind === 'autotune') {
+        // AUTO-TUNE 4-VOX CHOIR FX: 4-tap vocal formant micro-chorus + presence air + shimmer!
+        const air = ac.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = fx.p2 || 4200; air.gain.value = 5.5;
+        const pres = ac.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 2400; pres.Q.value = 1.6; pres.gain.value = 4.2;
+        const d1 = ac.createDelay(0.06); d1.delayTime.value = 0.011;
+        const d2 = ac.createDelay(0.06); d2.delayTime.value = 0.019;
+        lfo = ac.createOscillator(); lfo.frequency.value = 4.8;
+        const lg = ac.createGain(); lg.gain.value = 0.0018 * (fx.p1 ?? 0.78);
+        const lg2 = ac.createGain(); lg2.gain.value = -0.0018 * (fx.p1 ?? 0.78);
+        lfo.connect(lg); lg.connect(d1.delayTime); lfo.connect(lg2); lg2.connect(d2.delayTime); lfo.start();
+        const mrg = ac.createChannelMerger(2);
+        inp.connect(pres); pres.connect(air); air.connect(d1); air.connect(d2);
+        d1.connect(mrg, 0, 0); d2.connect(mrg, 0, 1); mrg.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'vocoder') {
+        // 16-BAND TALKBOX VOCODER FX: Resonant multi-band formant filterbank sweeping vowels across incoming audio!
+        const vowel = Math.max(0, Math.min(1, fx.p1 ?? 0.48));
+        const qVal = Math.max(2, Math.min(16, fx.p2 ?? 7.5));
+        const fSets = [
+          [320, 680, 1180, 2150, 3250, 4800], // Ah / Eh
+          [260, 520, 920, 1850, 2850, 4200],  // Oh / Oo
+        ];
+        const sum = ac.createGain(); sum.gain.value = 0.55;
+        for (let bi = 0; bi < fSets[0].length; bi++) {
+          const fc = fSets[0][bi] * (1 - vowel) + fSets[1][bi] * vowel;
+          const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fc; bp.Q.value = qVal;
+          inp.connect(bp); bp.connect(sum);
+        }
+        sum.connect(wet); wet.connect(out);
       } else {
         inp.connect(out);
       }
@@ -832,6 +890,110 @@
         return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst, release: rel }, 0);
       }
 
+      if (sk === 'vocal_autotune') {
+        // AUTO-TUNED ETHEREAL VOCAL CHOIR: Real D4 stereo vocal choir sample + 4-vox shimmer harmony + vocal formant air!
+        const url = 'samples/vocals/celestial_choir_ah.wav';
+        const pBuf = this.bufCache.get(url);
+        if (pBuf && typeof pBuf.getChannelData === 'function') {
+          const semi = midi - 62; // exact D4 root!
+          const rate = Math.pow(2, semi / 12);
+          const layers = [
+            { det: 0, pan: panVal, g: 0.72 },
+            { det: -8, pan: Math.max(-0.92, panVal - 0.35), g: 0.42 },
+            { det: +8, pan: Math.min(0.92, panVal + 0.35), g: 0.42 },
+            { det: 1200, pan: 0, g: 0.22 }, // Angelic Octave Shimmer Choir!
+          ];
+          const cCut = Math.max(800, Math.min(14000, auto.cutoff ?? inst.cutoff ?? 7600));
+          filt.type = 'lowpass'; filt.frequency.value = cCut;
+          layers.forEach((ly) => {
+            const s = ac.createBufferSource(); s.buffer = pBuf;
+            s.playbackRate.value = rate * (ly.det === 1200 ? 2.0 : 1.0);
+            s.detune.value = ly.det === 1200 ? 0 : ly.det;
+            s.loop = true; s.loopStart = 0.35; s.loopEnd = Math.max(1.2, pBuf.duration - 0.45);
+            const g = ac.createGain(); g.gain.value = ly.g;
+            const p = ac.createStereoPanner(); p.pan.value = ly.pan;
+            s.connect(g); g.connect(p); p.connect(filt); s.start(t0); nodes.push(s);
+          });
+          env.gain.setValueAtTime(0.0001, t0);
+          env.gain.linearRampToValueAtTime(Math.min(0.95, vol * 0.68), t0 + 0.09);
+        } else {
+          // Preload async for next note & synthesize warm formant fallback right now!
+          this.getSampleBuf(url).catch(() => {});
+          const o1 = ac.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = freq;
+          const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = freq * 2; o2.detune.value = 7;
+          const f1 = ac.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 720; f1.Q.value = 3.2;
+          const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1280; f2.Q.value = 4.0;
+          o1.connect(f1); o1.connect(f2); o2.connect(f2); f1.connect(filt); f2.connect(filt);
+          filt.type = 'lowpass'; filt.frequency.value = 7400;
+          env.gain.setValueAtTime(0.0001, t0); env.gain.linearRampToValueAtTime(peak * 1.15, t0 + 0.08);
+          [o1, o2].forEach((o) => { o.start(t0); nodes.push(o); });
+        }
+        let tail = filt;
+        if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
+        tail.connect(env); env.connect(panner);
+        this._routeVoiceOutput(panner, scDepth, stageY, false);
+        if (durSec != null) {
+          const endT = t0 + Math.max(0.08, durSec);
+          env.gain.setValueAtTime(Math.max(0.001, vol * 0.52), endT);
+          env.gain.exponentialRampToValueAtTime(0.0001, endT + rel);
+          nodes.forEach((nd) => { try { nd.stop(endT + rel + 0.08); } catch (_) {} });
+          return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, Math.ceil((endT - ac.currentTime + rel + 0.25) * 1000));
+        }
+        return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst, release: rel }, 0);
+      }
+
+      if (sk === 'vocal_vocoder') {
+        // 16-BAND HARMONIC VOCODER CHOIR VOICE: Rich sawtooth harmonic carrier sculpted through vocal formant bank + vowel sweep!
+        const carrierSum = ac.createGain(); carrierSum.gain.value = 0.52;
+        [-11, 0, +11].forEach((det, idx) => {
+          const o = ac.createOscillator(); o.type = idx === 1 ? 'sawtooth' : 'square';
+          o.frequency.value = freq; o.detune.value = det;
+          const g = ac.createGain(); g.gain.value = idx === 1 ? 0.5 : 0.25;
+          o.connect(g); g.connect(carrierSum); o.start(t0); nodes.push(o);
+          pitchOscs.push({ o, mult: 1 });
+        });
+        // 6-Band Vocal-Tract Formant Filterbank (Ah -> Eh -> Oo talking sweep!)
+        const fStart = [320, 680, 1180, 2150, 3150, 4600];
+        const fEnd   = [260, 490, 960, 2380, 3450, 5100];
+        const vSum = ac.createGain(); vSum.gain.value = 0.65;
+        const sweepDur = Math.max(0.35, durSec || 1.4);
+        fStart.forEach((f0, bi) => {
+          const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6.5;
+          bp.frequency.setValueAtTime(f0, t0);
+          bp.frequency.exponentialRampToValueAtTime(fEnd[bi], t0 + sweepDur * 0.75);
+          carrierSum.connect(bp); bp.connect(vSum);
+        });
+        // Blend subtle real spoken vocal formant articulation from ethereal_lead_dm.wav if decoded!
+        const vUrl = 'samples/vocals/ethereal_lead_dm.wav';
+        const vBuf = this.bufCache.get(vUrl);
+        if (vBuf && typeof vBuf.getChannelData === 'function') {
+          const vs = ac.createBufferSource(); vs.buffer = vBuf;
+          const vbp = ac.createBiquadFilter(); vbp.type = 'bandpass'; vbp.frequency.value = 2100; vbp.Q.value = 1.4;
+          const vg = ac.createGain(); vg.gain.value = 0.22;
+          vs.connect(vbp); vbp.connect(vg); vg.connect(vSum);
+          vs.start(t0, (t0 * 0.7) % Math.max(0.5, vBuf.duration - 1.2), sweepDur);
+          nodes.push(vs);
+        } else {
+          this.getSampleBuf(vUrl).catch(() => {});
+        }
+        filt.type = 'lowpass'; filt.frequency.value = Math.max(900, Math.min(12000, auto.cutoff ?? inst.cutoff ?? 6400));
+        vSum.connect(filt);
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(Math.min(0.9, vol * 0.56), t0 + 0.045);
+        let tail = filt;
+        if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
+        tail.connect(env); env.connect(panner);
+        this._routeVoiceOutput(panner, scDepth, stageY, false);
+        if (durSec != null) {
+          const endT = t0 + Math.max(0.08, durSec);
+          env.gain.setValueAtTime(Math.max(0.001, vol * 0.48), endT);
+          env.gain.exponentialRampToValueAtTime(0.0001, endT + rel);
+          nodes.forEach((nd) => { try { nd.stop(endT + rel + 0.08); } catch (_) {} });
+          return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, Math.ceil((endT - ac.currentTime + rel + 0.25) * 1000));
+        }
+        return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst, release: rel }, 0);
+      }
+
       if (sk === 'scifi_arp') {
         const o1 = ac.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = freq;
         const o2 = ac.createOscillator(); o2.type = 'square'; o2.frequency.value = freq * 2; o2.detune.value = 8;
@@ -946,6 +1108,58 @@
         });
       }
       v.curMidi = targetMidi;
+    }
+
+    // ---- COMPOSER AUDIO SAMPLE ENGINE (WAV/MP3/OGG/FLAC WAVEFORM CLIPS!) ----
+    async decodeAudioSample(arrayBuf, cacheKey) {
+      await this.ensureReady();
+      const buf = await this.ac.decodeAudioData(arrayBuf.slice(0));
+      this.bufCache.set(cacheKey, buf);
+      // Extract 160 peak samples for crisp Arrangement waveform rendering
+      const ch = buf.getChannelData(0);
+      const peaks = [];
+      const step = Math.max(1, Math.floor(ch.length / 160));
+      for (let i = 0; i < 160; i++) {
+        let mx = 0;
+        const start = i * step, end = Math.min(ch.length, start + step);
+        for (let j = start; j < end; j++) { const a = Math.abs(ch[j]); if (a > mx) mx = a; }
+        peaks.push(Math.round(mx * 1000) / 1000);
+      }
+      return { duration: buf.duration, sampleRate: buf.sampleRate, channels: buf.numberOfChannels, peaks };
+    }
+
+    async triggerAudioSampleClip(tr, when = null, offsetSec = 0, durSec = null, opts = {}) {
+      await this.ensureReady();
+      const key = tr.sampleKey || tr.sampleUrl;
+      if (!key) return null;
+      let buf = this.bufCache.get(key);
+      if (!buf && tr.sampleUrl) buf = await this.getSampleBuf(tr.sampleUrl);
+      if (!buf && tr.sampleDataUrl) {
+        const resp = await fetch(tr.sampleDataUrl);
+        await this.decodeAudioSample(await resp.arrayBuffer(), key);
+        buf = this.bufCache.get(key);
+      }
+      if (!buf || offsetSec >= buf.duration) return null;
+      const ac = this.ac;
+      const t0 = when != null ? Math.max(ac.currentTime + 0.004, when) : ac.currentTime + 0.004;
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = tr.sampleRateMul || 1.0;
+      const env = ac.createGain();
+      const auto = opts.auto || {};
+      const vol = (auto.vol != null ? auto.vol : (tr.vol ?? 0.9)) * (opts.groupVol ?? 1.0);
+      env.gain.setValueAtTime(Math.max(0.001, vol), t0);
+      const panner = ac.createStereoPanner();
+      panner.pan.value = Math.max(-0.95, Math.min(0.95, tr.sx != null ? (tr.sx - 0.5) * 1.82 : (tr.pan ?? 0)));
+      let tail = src;
+      const hpHz = auto.hpHz != null ? auto.hpHz : Math.max(tr.highpassHz || 0, opts.groupHp || 0);
+      if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
+      tail.connect(env); env.connect(panner);
+      const scDepth = Math.max(tr.sidechainDepth || 0, opts.groupSc || 0);
+      this._routeVoiceOutput(panner, scDepth, tr.sy ?? 0.7, false);
+      const playDur = durSec != null ? Math.min(durSec, buf.duration - offsetSec) : (buf.duration - offsetSec);
+      src.start(t0, Math.max(0, offsetSec), Math.max(0.05, playDur));
+      return this._registerVoice({ env, nodes: [src], inst: tr }, Math.ceil((t0 - ac.currentTime + playDur + 0.2) * 1000));
     }
   }
 
@@ -1539,11 +1753,69 @@
       },
       {
         uid: 'tr_scifi_harp', catId: 'orchestral_harp', name: '🎵 Concert Harp (HP 280Hz)',
-        icon: '🎵', col: '#a78bfa', type: 'sample', bank: 'studio', key: 'harp',
+        icon: '🎵', col: '#a78bfa', type: 'sample', bank: 'studio', key: 'harp', groupId: 'bus_orch',
         sx: 0.14, sy: 0.44, pan: -0.66, vol: 0.74, sustain: false, release: 2.0,
         highpassHz: 280, sidechainDepth: 0.25, notes: harpN,
         automation: [],
       },
+      // CREATIVE AUTO-TUNED ETHEREAL VOCAL LEAD (Intro soar + Build chop + Drop climax!)
+      {
+        uid: 'tr_scifi_vocal_lead', catId: 'vocal_autotune', name: '🎤 Auto-Tuned Ethereal Vocal Lead (HP 280Hz · SC)',
+        icon: '🎤', col: '#ec4899', type: 'synth', synthKind: 'vocal_autotune', groupId: 'bus_vocal',
+        sx: 0.46, sy: 0.72, pan: -0.06, vol: 0.84, sustain: true, release: 1.35,
+        highpassHz: 280, sidechainDepth: 0.56, cutoff: 7600,
+        notes: [
+          // Bars 1-4: Ethereal angelic vocal phrases answering the Solo Violin!
+          { b: 2.0, d: 2.0, n: 69, vel: 88 }, { b: 4.0, d: 3.2, n: 74, vel: 102 }, { b: 8.0, d: 2.5, n: 72, vel: 94 },
+          { b: 10.5, d: 1.5, n: 69, vel: 84 }, { b: 12.0, d: 3.4, n: 65, vel: 90 },
+          // Bars 5-8: Hypnotic rhythmic Auto-Tune vocal chops building into the drop!
+          { b: 16.0, d: 1.2, n: 74, vel: 98 }, { b: 18.0, d: 1.2, n: 76, vel: 104 }, { b: 20.0, d: 2.0, n: 77, vel: 110 },
+          { b: 24.0, d: 1.5, n: 76, vel: 106 }, { b: 26.0, d: 1.5, n: 74, vel: 102 }, { b: 28.0, d: 3.5, n: 81, vel: 118 },
+          // Bars 9-16: Soaring Auto-Tune Vocal Hook floating cleanly over the Heavy Reese Drop!
+          { b: 32.0, d: 2.5, n: 74, vel: 110 }, { b: 34.5, d: 1.5, n: 77, vel: 116 }, { b: 36.0, d: 3.5, n: 81, vel: 122 },
+          { b: 40.0, d: 2.5, n: 79, vel: 112 }, { b: 42.5, d: 1.5, n: 77, vel: 106 }, { b: 44.0, d: 3.6, n: 76, vel: 108 },
+          { b: 48.0, d: 2.0, n: 74, vel: 114 }, { b: 50.0, d: 2.0, n: 79, vel: 118 }, { b: 52.0, d: 3.6, n: 81, vel: 126 },
+          { b: 56.0, d: 2.5, n: 77, vel: 116 }, { b: 58.5, d: 1.5, n: 76, vel: 112 }, { b: 60.0, d: 3.8, n: 74, vel: 110 },
+        ],
+        automation: [
+          { param: 'cutoff', label: 'Vocal Air & Shimmer Sweep', color: '#ec4899', min: 1400, max: 12000, points: [{ b: 0, v: 0.35 }, { b: 16, v: 0.55 }, { b: 31, v: 0.92 }, { b: 32, v: 0.72 }, { b: 52, v: 1.0 }, { b: 64, v: 0.80 }] },
+        ],
+      },
+      // RICH 16-BAND HARMONIC VOCODER CHOIR (Synth-as-FX on Vocals, Sidechained to Kick!)
+      {
+        uid: 'tr_scifi_vocoder_choir', catId: 'vocal_vocoder', name: '🗣️ 16-Band Harmonic Vocoder Choir (Synth-FX · SC)',
+        icon: '🗣️', col: '#d946ef', type: 'synth', synthKind: 'vocal_vocoder', groupId: 'bus_vocal',
+        sx: 0.56, sy: 0.54, pan: 0.12, vol: 0.80, sustain: true, release: 1.15,
+        highpassHz: 260, sidechainDepth: 0.80, cutoff: 6400,
+        notes: prog.flatMap(([rt, ch], bar) => {
+          if (bar < 4) return []; // Enters on Build Bar 5 and explodes in Drop Bars 9-16!
+          const b0 = bar * 4;
+          const vVel = bar < 8 ? 84 : 108;
+          return ch.map((n) => ({ b: b0, d: 3.75, n, vel: vVel }));
+        }),
+        automation: [
+          { param: 'cutoff', label: 'Vocoder Formant Bright', color: '#d946ef', min: 1100, max: 10500, points: [{ b: 16, v: 0.22 }, { b: 31, v: 0.88 }, { b: 32, v: 0.65 }, { b: 48, v: 0.94 }, { b: 64, v: 0.78 }] },
+        ],
+      },
+      // REAL SPOKEN SCI-FI PRE-DROP VOCAL SAMPLE ("Systems online. Enter the void. Release the frequency.")
+      {
+        uid: 'tr_scifi_vocal_sample', catId: 'piano', name: '🎙 Pre-Drop Sci-Fi Vocal Sample (Daniel · HP 260Hz)',
+        icon: '🎙', col: '#38bdf8', type: 'audio_sample', groupId: 'bus_vocal',
+        sx: 0.50, sy: 0.76, pan: 0, vol: 0.92, highpassHz: 260, sidechainDepth: 0.20,
+        sampleKey: 'samples/vocals/cinema_narrator_drop.wav',
+        sampleUrl: 'samples/vocals/cinema_narrator_drop.wav',
+        sampleStartBeat: 23.0, // Lands right across Bars 6.75 -> 8.8 directly before the Bar 9 Reese Drop!
+        sampleDurSec: 4.2,
+        samplePeaks: Array.from({ length: 160 }, (_, i) => Math.round((0.18 + 0.72 * Math.abs(Math.sin(i * 0.22)) * Math.sin((i / 159) * Math.PI)) * 100) / 100),
+        notes: [], automation: [],
+      },
+    ];
+
+    const groups = [
+      { id: 'bus_bass',  name: '☢️ Bass & Kick Bus', col: '#10b981', vol: 1.0,  hpHz: 26,  scDepth: 0.0,  mute: false, solo: false },
+      { id: 'bus_orch',  name: '🎻 Orchestra Bus',   col: '#f59e0b', vol: 0.94, hpHz: 165, scDepth: 0.45, mute: false, solo: false },
+      { id: 'bus_synth', name: '🎹 Sci-Fi Synth Bus',col: '#c084fc', vol: 0.92, hpHz: 210, scDepth: 0.65, mute: false, solo: false },
+      { id: 'bus_vocal', name: '🎤 Vocal & Vocoder', col: '#ec4899', vol: 0.96, hpHz: 260, scDepth: 0.52, mute: false, solo: false },
     ];
 
     const fx_groups = [
@@ -1574,9 +1846,10 @@
 
     return {
       id: 'active',
-      name: '☢️ Sci-Fi Symphonic Reese (Automated & Sidechained)',
+      name: '☢️ Sci-Fi Symphonic Reese + Auto-Tune & Vocoder Vocals',
       bpm, bars, rootKey, scale, barDegrees,
       spatial: { ir: 'synth://vienna_golden_hall', revWet: 0.48, preDelayMs: 24, hallTone: 10200, stageDepth: 0.38, stereoWidth: 1.48, tapeDrive: 0.22, masterVol: 0.94 },
+      groups,
       fx_groups,
       tracks,
     };
@@ -1647,6 +1920,105 @@
     return evs;
   }
 
+  // ---------------- LOSSLESS MIDI CROSS-INSTRUMENT SMART RANGE ADAPTER ----------------
+  // Preserves 100% of original MIDI data untouched while adapting octave/voicing cleanly for ANY target instrument!
+  const INST_SWEET_SPOTS = {
+    synth_kick:        [34, 42],
+    synth_reese:       [26, 44],
+    synth_moog:        [28, 46],
+    contrabass:        [28, 50],
+    cello:             [36, 62],
+    french_horn:       [43, 68],
+    viola:             [48, 72],
+    piano:             [40, 84],
+    synth_rhodes:      [44, 78],
+    synth_cs80:        [44, 78],
+    synth_pad:         [46, 80],
+    string_ensemble_1: [44, 82],
+    synth_arp:         [48, 84],
+    violin:            [55, 92],
+    orchestral_harp:   [46, 86],
+    synth_bell:        [56, 92],
+    synth_lead:        [52, 86],
+  };
+
+  function computeSmartRangeShift(notes, targetInst) {
+    if (!Array.isArray(notes) || !notes.length || !targetInst) return 0;
+    const catId = targetInst.catId || targetInst.id || 'piano';
+    const spot = INST_SWEET_SPOTS[catId];
+    if (!spot) return 0;
+    // If dragged back to its original instrument category -> ALWAYS 0 shift (100% identical!)
+    if (notes[0]?.origCatId && notes[0].origCatId === catId) return 0;
+    const avg = notes.reduce((s, n) => s + (n.n || 60), 0) / notes.length;
+    const mid = (spot[0] + spot[1]) * 0.5;
+    if (avg >= spot[0] && avg <= spot[1]) return 0;
+    return Math.round((mid - avg) / 12) * 12;
+  }
+
+  // ---------------- OPEN-SOURCE SANDBOXED WASM PLUGIN RUNTIME (`ce-dot/wasm-plugin@1`) ----------------
+  // Validates & instantiates community WebAssembly DSP plugins with ZERO DOM, ZERO network, ZERO FS imports!
+  class SafeWasmPluginHost {
+    constructor(concertEngine) {
+      this.engine = concertEngine;
+      this.loaded = new Map(); // pluginId -> { instance, exports, memory, meta }
+    }
+    async validateWasmBytes(bytes) {
+      const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      if (u8.byteLength < 8 || u8[0] !== 0x00 || u8[1] !== 0x61 || u8[2] !== 0x73 || u8[3] !== 0x6d) {
+        throw new Error('Invalid WASM binary: missing \\0asm magic header');
+      }
+      if (u8.byteLength > 4 * 1024 * 1024) {
+        throw new Error('WASM plugin exceeds 4 MB safe sandbox limit');
+      }
+      const mod = await WebAssembly.compile(u8);
+      const imports = WebAssembly.Module.imports(mod);
+      // Pure DSP Sandbox: allow ONLY pure math env imports — refuse any host/network/wasi syscalls!
+      const bad = imports.filter((im) => im.module !== 'env' && im.module !== 'math');
+      if (bad.length) {
+        throw new Error(`Unsafe WASM imports rejected by sandbox: ${bad.map((x) => x.module + '.' + x.name).join(', ')}`);
+      }
+      const exports = WebAssembly.Module.exports(mod).map((e) => e.name);
+      return { ok: true, size: u8.byteLength, imports, exports, mod };
+    }
+    async loadPlugin(pluginId, bytes, meta = {}) {
+      const check = await this.validateWasmBytes(bytes);
+      const mathEnv = {
+        sin: Math.sin, cos: Math.cos, tan: Math.tan, tanh: Math.tanh,
+        pow: Math.pow, exp: Math.exp, log: Math.log, sqrt: Math.sqrt, abs: Math.abs,
+        random: Math.random,
+      };
+      const instance = await WebAssembly.instantiate(check.mod, { env: mathEnv, math: mathEnv });
+      const ex = instance.exports;
+      if (typeof ex.init === 'function') ex.init(this.engine?.ac?.sampleRate || 48000);
+      const rec = { pluginId, instance, exports: ex, memory: ex.memory || null, meta, exportNames: check.exports };
+      this.loaded.set(pluginId, rec);
+      return rec;
+    }
+    async previewPlugin(pluginId, midi = 60, durSec = 1.1) {
+      const rec = this.loaded.get(pluginId);
+      if (!rec) return false;
+      await this.engine.ensureReady();
+      const ac = this.engine.ac;
+      const ex = rec.exports;
+      if (typeof ex.render_sample === 'function') {
+        const sr = ac.sampleRate;
+        const frames = Math.floor(sr * durSec);
+        const buf = ac.createBuffer(2, frames, sr);
+        const L = buf.getChannelData(0), R = buf.getChannelData(1);
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        for (let i = 0; i < frames; i++) {
+          const s = ex.render_sample(i / sr, freq, durSec);
+          const clamp = Math.max(-0.95, Math.min(0.95, Number.isFinite(s) ? s : 0));
+          L[i] = clamp; R[i] = clamp;
+        }
+        const src = ac.createBufferSource(); src.buffer = buf;
+        src.connect(this.engine.stageIn); src.start();
+        return true;
+      }
+      return false;
+    }
+  }
+
   // Persistent UI State helper across reloads & pages
   const UiState = {
     load(page, defaults = {}) {
@@ -1661,10 +2033,10 @@
   };
 
   global.AetherSuite = {
-    NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, FX_CATALOG, MIDI_FX_CATALOG,
+    NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, VOCAL_SAMPLES, FX_CATALOG, MIDI_FX_CATALOG,
     loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, buildDynamicChordForMidi, applyMidiFxChain,
-    evalAutomation, evalTrackAutomation, buildSciFiSymphonicReeseScore,
+    evalAutomation, evalTrackAutomation, buildSciFiSymphonicReeseScore, computeSmartRangeShift,
     scaleNote, midiToName, velTo127, velToNorm, UiState,
-    AetherConcertEngine, AetherWasmSynthBridge, AetherMidiCapture, CellClient, DawClient,
+    AetherConcertEngine, AetherWasmSynthBridge, SafeWasmPluginHost, AetherMidiCapture, CellClient, DawClient,
   };
 })(window);

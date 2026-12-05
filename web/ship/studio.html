@@ -252,6 +252,8 @@
       <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.5)">🎵 Melodies</a>
       <a class="nav-btn" href="effects.html" style="color:#ddd6fe;border-color:rgba(167,139,250,0.5)">✨ Effects</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
+      <a class="nav-btn" href="marketplace.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.12)">🏪 Market</a>
+      <a class="nav-btn" href="library.html" style="color:#6ee7b7;border-color:rgba(52,211,153,0.55);background:rgba(52,211,153,0.10)">🌐 Library</a>
       <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
       <button id="btnMic" class="vi">🎙 Mic In: OFF</button>
       <button id="btnCaptureMelody" title="Always recording at high resolution! 1 click opens your played riff + exact synth setup in Melody Studio">✨ Capture → Melody (0n)</button>
@@ -408,9 +410,26 @@
       </div>
 
       <div class="mod emerald">
-        <h2>REAL AUDIO SAMPLE &amp; GRANULAR CLOUD <span>WAV/MP3/OGG/FLAC · up to 10s</span></h2>
+        <h2>REAL AUDIO SAMPLE, VOCAL AUTO-TUNE &amp; SYNTH-AS-FX <span>Audio + MIDI Hybrid!</span></h2>
+        <div style="display:flex;gap:4px;margin-bottom:5px;flex-wrap:wrap">
+          <select id="selSynthSignalMode" style="flex:1;min-width:140px" title="Use this Synth as a MIDI Instrument, pure Audio FX Processor, or Audio + MIDI Vocoder/Auto-Tune Hybrid!">
+            <option value="inst" selected>🎹 Mode: Synth Instrument (MIDI)</option>
+            <option value="audio_fx">🔌 Mode: Synth as Audio FX (Signal In)</option>
+            <option value="hybrid">🗣️ Mode: Audio + MIDI Hybrid (Vocoder &amp; Auto-Tune!)</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:4px;margin-bottom:5px">
+          <select id="selBuiltInVocal" style="flex:1">
+            <option value="samples/vocals/ethereal_lead_dm.wav">🎤 Ethereal Vocal Lead (Moira · Sci-Fi)</option>
+            <option value="samples/vocals/vocal_chop_hook.wav">🎤 Vocal Chop Hook (Karen · Rhythmic)</option>
+            <option value="samples/vocals/cinema_narrator_drop.wav">🗣️ Sci-Fi Pre-Drop Voice (Daniel)</option>
+            <option value="samples/vocals/celestial_choir_ah.wav">✨ Celestial Sung Choir Ah-Ooh (D4)</option>
+          </select>
+          <button id="btnLoadBuiltInVocal" class="mini em" title="Load vocal sample straight into Synth + Auto-Tune + Vocoder!">🎤 Load</button>
+          <button id="btnStreamVocalFx" class="mini vi" title="Loop vocal audio signal straight into Synth Audio-In Bus (Synth-as-Effect!)">▶ Loop In</button>
+        </div>
         <div class="dropzone" id="dropZone">
-          <div class="drop-info" id="sampleInfo">Drop Rain / Vocal / Foley audio here<small>Routes through Multipass, Snapins &amp; Mod Matrix!</small></div>
+          <div class="drop-info" id="sampleInfo">Drop Vocal / Rain / Foley audio here<small>Routes through Auto-Tune, 16-Band Vocoder, Multipass &amp; Mod Matrix!</small></div>
           <button id="btnLoadSample" class="mini em">📁 Load</button>
           <input type="file" id="sampleFileInput" accept="audio/*" style="display:none" />
         </div>
@@ -487,14 +506,19 @@
           <div class="macro-box"><label><span>M4</span><span data-sv="56">0.50</span></label><input type="range" data-sp="56" min="0" max="1" step="0.01" value="0.50" /></div>
         </div>
         <div class="mod-list" id="modList"></div>
-        <div style="display:flex;gap:5px;margin-top:5px">
-          <button id="btnAddMod" class="mini active" style="flex:1">+ Add Modulation Route (up to 24)</button>
+        <div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap">
+          <button id="btnAddMod" class="mini active" style="flex:1">+ Signal Route (24 max)</button>
+          <button class="mini vi" data-qmod="0,10,0.45" title="Route LFO 1 -> Filter Cutoff">⚡ LFO→Cut</button>
+          <button class="mini vi" data-qmod="5,0,0.88" title="Route Mod Env 2 -> Gen1 Pitch (Kick Punch!)">💥 Env→Pitch</button>
+          <button class="mini vi" data-qmod="2,1,0.55" title="Route MSEG 1 -> Wavetable Morph">〰 MSEG→WT</button>
+          <button class="mini vi" data-qmod="14,11,0.35" title="Route Lorenz Chaos -> Filter Q">🌀 Chaos→Q</button>
+          <button class="mini vi" data-qmod="7,12,0.50" title="Route Env Follower -> Drive">🔥 EnvF→Drv</button>
         </div>
       </div>
 
       <div class="mod amber">
         <h2>
-          📚 CATEGORIZED PRESET LIBRARY (98 PRO SOUNDS · REAL STEREO PIANO, ORCHESTRA &amp; JAZZ)
+          📚 CATEGORIZED PRESET LIBRARY (104 PRO SOUNDS · VOCALS, VOCODER, REESE, KICK &amp; ORCHESTRA)
           <span style="display:flex;gap:4px">
             <button id="btnPrevPreset" class="mini">◀</button>
             <button id="btnNextPreset" class="mini">▶</button>
@@ -663,8 +687,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   </div>
 </div>
 
-<script src="aether-suite-core.js?v=84"></script>
-<script src="aether-presets.js?v=82"></script>
+<script src="aether-suite-core.js?v=85"></script>
+<script src="aether-presets.js?v=85"></script>
 <script>
 (() => {
   const MOD_SOURCES = ['LFO 1','LFO 2','MSEG 1','MSEG 2','Amp Env','Mod Env 2','Chaos S&H','Env Follower','Macro 1','Macro 2','Macro 3','Macro 4','Velocity','Keytrack','★ Lorenz X','★ Lorenz Y'];
@@ -1282,6 +1306,14 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     state.modSlots.push({ active: true, src: 2, dst: 10, amt: 0.4 });
     renderModMatrix(); pushAllModSlots();
   });
+  document.querySelectorAll('[data-qmod]').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (state.modSlots.length >= 24) return;
+      const [src, dst, amt] = b.dataset.qmod.split(',').map(Number);
+      state.modSlots.push({ active: true, src, dst, amt });
+      renderModMatrix(); pushAllModSlots();
+    });
+  });
   renderModMatrix();
 
   // ---------------- 3-Lane Drag-and-Drop Snapin FX Rack + Multipass ----------------
@@ -1360,15 +1392,54 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   }
   renderLanes();
 
-  // ---------------- Sample Loader ----------------
+  // ---------------- Sample Loader + Built-In Studio Vocals + Synth-as-Audio-FX Streamer ----------------
+  async function loadAudioBufferIntoWorklet(decoded, label = 'Sample') {
+    const maxN = Math.min(480000, decoded.length), mono = new Float32Array(maxN), chs = decoded.numberOfChannels;
+    for (let c = 0; c < chs; c++) { const d = decoded.getChannelData(c); for (let i = 0; i < maxN; i++) mono[i] += d[i] / chs; }
+    sendWorklet({ type: 'load_sample', pcm: mono }, [mono.buffer]);
+    const info = document.getElementById('sampleInfo');
+    if (info) info.innerHTML = `✅ Loaded: <b>${label}</b> (${decoded.duration.toFixed(1)}s)<small>Active in Synth Sample, Auto-Tune 4-Vox &amp; 16-Band Vocoder!</small>`;
+  }
   async function loadAudioFile(file) {
     if (!file) return;
     if (!audioCtx) await startEngine();
     const decoded = await audioCtx.decodeAudioData(await file.arrayBuffer());
-    const maxN = Math.min(480000, decoded.length), mono = new Float32Array(maxN), chs = decoded.numberOfChannels;
-    for (let c = 0; c < chs; c++) { const d = decoded.getChannelData(c); for (let i = 0; i < maxN; i++) mono[i] += d[i] / chs; }
-    sendWorklet({ type: 'load_sample', pcm: mono }, [mono.buffer]);
+    await loadAudioBufferIntoWorklet(decoded, file.name);
   }
+  async function loadBuiltInVocalUrl(url) {
+    if (!url) return;
+    if (!audioCtx) await startEngine();
+    const resp = await fetch(url);
+    const decoded = await audioCtx.decodeAudioData(await resp.arrayBuffer());
+    await loadAudioBufferIntoWorklet(decoded, url.split('/').pop());
+    return decoded;
+  }
+  let fxStreamSrc = null;
+  function stopVocalFxStream() {
+    if (fxStreamSrc) { try { fxStreamSrc.stop(); fxStreamSrc.disconnect(); } catch (_) {} fxStreamSrc = null; }
+    const b = document.getElementById('btnStreamVocalFx');
+    if (b) { b.textContent = '▶ Loop In'; b.classList.remove('active'); }
+  }
+  document.getElementById('btnLoadBuiltInVocal').addEventListener('click', () => loadBuiltInVocalUrl(document.getElementById('selBuiltInVocal').value));
+  document.getElementById('btnStreamVocalFx').addEventListener('click', async () => {
+    if (fxStreamSrc) { stopVocalFxStream(); return; }
+    const url = document.getElementById('selBuiltInVocal').value;
+    const buf = await loadBuiltInVocalUrl(url);
+    if (!buf || !workletNode) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    src.connect(workletNode); // Stream audio signal DIRECTLY into the Synth Worklet input (Synth-as-Effect!)
+    src.start();
+    fxStreamSrc = src;
+    document.getElementById('selSynthSignalMode').value = 'hybrid';
+    const b = document.getElementById('btnStreamVocalFx');
+    if (b) { b.textContent = '⏹ Stop In'; b.classList.add('active'); }
+  });
+  document.getElementById('selSynthSignalMode').addEventListener('change', (e) => {
+    const mode = e.target.value;
+    if (mode === 'audio_fx') { setSynthParam(1, 0.0, true); setSynthParam(9, 0.0, true); setSynthParam(16, 1.15, true); }
+    else if (mode === 'hybrid') { setSynthParam(1, 0.78, true); setSynthParam(16, 1.15, true); }
+  });
   const dropZone = document.getElementById('dropZone'), sampleInput = document.getElementById('sampleFileInput');
   document.getElementById('btnLoadSample').addEventListener('click', () => sampleInput.click());
   sampleInput.addEventListener('change', (e) => { if (e.target.files[0]) loadAudioFile(e.target.files[0]); });
@@ -1595,6 +1666,11 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     if (patch.studioBank) {
       await loadStudioBankIntoWasm(patch.studioBank, false);
     }
+    if (patch.vocalUrl) {
+      const sv = document.getElementById('selBuiltInVocal');
+      if (sv) sv.value = patch.vocalUrl;
+      await loadBuiltInVocalUrl(patch.vocalUrl);
+    }
 
     // Respect configurable Preset Preview behavior (Ping 0.9s | Silent | Hold)!
     const previewMode = document.getElementById('selPresetPlay') ? document.getElementById('selPresetPlay').value : 'ping';
@@ -1757,6 +1833,17 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     }
   });
   renderPresetBrowser();
+  // Support 1-click Marketplace deep-link: studio.html?preset=<preset_id>
+  try {
+    const wantPreset = new URLSearchParams(window.location.search).get('preset');
+    if (wantPreset && ALL_PRESETS.length) {
+      const idx = ALL_PRESETS.findIndex((x) => x.id === wantPreset);
+      if (idx >= 0) {
+        activePresetIdx = idx;
+        setTimeout(() => { applyPatch(ALL_PRESETS[idx]); renderPresetBrowser(); }, 180);
+      }
+    }
+  } catch (_) {}
 
   // Randomize Pro Patch across all 31 Snapins!
   const PATCHES = {};

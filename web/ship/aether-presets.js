@@ -4,12 +4,11 @@
 // Vintage Analog CS-80 / OB-Xa / Solina Synth Strings, 36 Snapins & 24-Slot Mod Matrix!
 
 window.AETHER_PRESET_CATEGORIES = [
-  { id: 'all',      label: '✨ All (98)' },
+  { id: 'all',      label: '✨ All (104)' },
   { id: 'real',     label: '🌟 Real Studio, Piano & Jazz' },
   { id: 'fav',      label: '★ Favorites' },
+  { id: 'bass',     label: '🔥 Bass, Reese & Kicks' },
   { id: 'strings',  label: '🎻 Violins & Strings' },
-  { id: 'pianos',   label: '🎹 Pianos & Brass' },
-  { id: 'bass',     label: '🔥 Bass & Sub' },
   { id: 'aliens',   label: '👾 Huge Aliens' },
   { id: 'metal',    label: '⚙️ Metal & Sci-Fi' },
   { id: 'spectral', label: '🎼 Spectral & Key Res' },
@@ -25,7 +24,86 @@ const S = (kind, p1, p2, p3, mix = 0.72) => ({ kind, enabled: true, p1, p2, p3, 
 const M = (src, dst, amt) => ({ active: true, src, dst, amt });
 
 window.AETHER_PRESETS = [
-  // ==================== 0. REAL STUDIO MULTI-SAMPLED ORCHESTRA + HYBRID MODULAR + GLIDE (12) ====================
+  {
+    id: 'vocal_autotune_ethereal_choir', cat: 'vocals', name: '★ Auto-Tune 4-Vox Ethereal Vocal Choir (Sample + Synth)', tag: '🎤 Built-In Vocal · Auto-Tune Choir',
+    desc: 'Loads our studio vocal sample straight into the main Synth + Auto-Tune 4-Vox Choir (Snapin 23) + Liquid Shimmer Cloud + Berlin Hall — one synth does vocals, tuning & space!',
+    vocalUrl: 'samples/vocals/celestial_choir_ah.wav', hallIr: 'samples/ir/berlin_tunnel_ir.wav', hallWet: 0.48, wt: 'vocal', mseg: 'riser', notes: [62, 65, 69, 74], riff: [62, 65, 69, 74, 72, 69, 65, 62],
+    mp: 1, sp: { 0:2, 1:0.28, 3:0.16, 4:2, 5:0.45, 6:0.0, 7:0.0, 8:2, 9:0.18, 10:12, 15:0.02, 16:1.25, 17:0, 18:0.35, 20:0.42, 22:0.08, 23:1.4, 32:10500, 35:0.08, 45:0.14, 46:0.88, 57:95, 78:1 },
+    ep: { 37: 0.24, 23: 1.45, 32: 0.48 },
+    lanes: [
+      [S(1, 240, 0.75, 2, 1.0)],
+      [S(23, 0.90, 2, 1, 0.88), S(35, 0.28, 0.25, 0.42, 0.55)],
+      [S(30, 0.86, 0.62, 0.24, 0.68), S(12, 1.55, 0.25, 0, 0.82)],
+    ],
+    mods: [M(0, 10, 0.18), M(8, 10, 0.55)],
+  },
+  {
+    id: 'vocal_16band_scifi_vocoder', cat: 'vocals', name: '★ 16-Band Sci-Fi Harmonic Vocoder (Audio + MIDI)', tag: '🗣️ 16-Band Vocoder · Synth-as-FX',
+    desc: 'Passes real studio vocal phrases through the Synth 16-Band Talkbox Vocoder (Snapin 28) + Auto-Tune 4-Vox Choir + Supersaw Carrier — play chords to make the vocals sing harmonies!',
+    vocalUrl: 'samples/vocals/ethereal_lead_dm.wav', hallIr: 'samples/ir/matrix-reverb3.mp3', hallWet: 0.44, wt: 'saw', mseg: 'riser', notes: [50, 57, 62, 65, 69], riff: [50, 57, 62, 65, 69, 65, 62, 57],
+    mp: 1, sp: { 0:0, 1:0.82, 3:0.32, 4:4, 5:0.35, 6:0.12, 7:0.0, 8:2, 9:0.45, 10:0, 15:0.05, 16:1.15, 17:0, 18:0.18, 20:0.25, 22:0.03, 23:1.15, 32:8400, 35:0.24, 45:0.25, 46:0.78, 57:60, 78:0 },
+    ep: { 37: 0.20, 23: 1.35, 32: 0.42 },
+    lanes: [
+      [S(1, 220, 0.75, 2, 1.0)],
+      [S(28, 0.48, 1.2, 0.82, 0.92), S(23, 0.75, 2, 1, 0.68), S(11, 0.62, 0.55, 0, 0.65)],
+      [S(9, 240, 0.44, 0.85, 0.42), S(30, 0.82, 0.52, 0.28, 0.52)],
+    ],
+    mods: [M(0, 10, 0.28), M(2, 1, 0.42), M(8, 10, 0.62)],
+  },
+  {
+    id: 'vocal_reese_talkbox_hybrid', cat: 'vocals', name: '★ Vocal Talkbox + Neuro Reese Bass Hybrid', tag: '☢️🗣️ Reese + 16-Band Talkbox',
+    desc: 'Fuses the filthy Multipass Neuro Reese Bass with the 16-Band Talkbox Vocoder & Vocal Chop sample — talking sci-fi basslines inside one single Synth!',
+    vocalUrl: 'samples/vocals/vocal_chop_hook.wav', hallIr: '', hallWet: 0.0, wt: 'saw', mseg: 'riser', notes: [26, 38], riff: [26, 26, 33, 29, 34, 34, 38, 33],
+    mp: 1, sp: { 0:0, 1:1.15, 3:0.42, 4:4, 5:0.45, 6:0.20, 7:0.08, 8:0, 9:0.75, 10:-12, 15:0.04, 16:0.95, 17:0, 18:0.22, 22:0.014, 23:0.32, 32:1800, 35:0.46, 45:0.42, 46:0.72, 57:110, 78:2 },
+    ep: { 37: 0.04, 23: 0.50, 32: 0.14 },
+    lanes: [
+      [S(29, 0.95, 72, 0.28, 0.78), S(5, 145, 0.55, 12, 0.45)],
+      [S(28, 0.42, 1.8, 0.78, 0.85), S(2, 0.68, 2, 0, 0.78), S(11, 0.76, 0.60, 0, 0.72)],
+      [S(12, 1.72, 0.25, 0, 0.84)],
+    ],
+    mods: [M(0, 10, 0.45), M(2, 1, 0.52), M(8, 10, 0.65), M(14, 11, 0.30)],
+  },
+  // ==================== 0. SCI-FI REESE BASS, SUB-PUNCH KICK & REAL STUDIO ORCHESTRA ====================
+  {
+    id: 'scifi_neuro_reese_bass', cat: 'bass', name: '★ Sci-Fi Neuro Reese Bass (Automated LFO/MSEG)', tag: '☢️ 3-Band Multipass · Disperser · OTT',
+    desc: 'Massive Phase-Plant Neuro Sci-Fi Reese Bass: 4-voice detuned saw + -12st sub + 16-stage Disperser + 6-stage Phaser + Wavefold + OTT + LFO/MSEG/Lorenz dynamic signal routing!',
+    hallIr: '', hallWet: 0.0, wt: 'saw', mseg: 'riser', notes: [26], riff: [26, 26, 33, 29, 34, 34, 38, 33],
+    mp: 1, sp: { 0:0, 1:1.18, 3:0.44, 4:4, 5:0.42, 6:0.22, 7:0.06, 8:0, 9:0.78, 10:-12, 12:0.35, 13:0.18, 15:0.04, 22:0.014, 23:0.28, 32:1450, 35:0.48, 37:0, 40:0, 41:0, 45:0.42, 46:0.72, 57:115, 78:2, 79:0.08 },
+    ep: { 37: 0.02, 23: 0.45, 32: 0.10 },
+    lanes: [
+      [S(29, 0.98, 72, 0.28, 0.78), S(5, 145, 0.58, 12, 0.48)],
+      [S(8, 0.72, 0.85, 0.62, 0.78), S(2, 0.72, 2, 0, 0.82), S(11, 0.78, 0.62, 0, 0.75)],
+      [S(15, 2200, 0.52, 0.55, 0.72), S(12, 1.75, 0.22, 0, 0.88)],
+    ],
+    mods: [M(0, 10, 0.42), M(2, 1, 0.55), M(8, 10, 0.65), M(9, 12, 0.55), M(14, 11, 0.28), M(5, 2, 0.22)],
+  },
+  {
+    id: 'scifi_sub_punch_kick', cat: 'bass', name: '★ Sci-Fi Sub-Punch Kick (Pitch-Env + 808 Punch)', tag: '💥 Fast Pitch Env · Transient · Tape',
+    desc: 'Ultra-punchy Sci-Fi Kick built purely from modular signals in the main Synth: Mod Env 2 + MSEG 2 -> Gen1 Pitch drop, 808 Sub-Bass Punch, Transient Shaper & Tape Saturation!',
+    hallIr: '', hallWet: 0.0, wt: 'saw', mseg: 'pluck', notes: [36], riff: [36, 36, 36, 36],
+    mp: 0, sp: { 0:0, 1:1.30, 3:0.0, 4:1, 5:0.05, 6:0.12, 7:0.0, 8:0, 9:0.0, 10:-12, 15:0.08, 22:0.001, 23:0.24, 24:0.14, 25:0.04, 28:0.001, 29:0.065, 32:2200, 35:0.18, 45:0.55, 46:0.25, 57:0, 78:2 },
+    ep: { 37: 0.0, 23: 0.15, 32: 0.0 },
+    lanes: [
+      [S(29, 1.35, 58, 0.48, 0.92), S(10, 0.85, -0.25, 0, 0.88), S(35, 0.48, 0.72, 0.12, 0.72)],
+      [S(11, 0.42, 0.52, 0, 0.52)],
+      [],
+    ],
+    mods: [M(5, 0, 0.92), M(3, 0, 0.62), M(5, 10, 0.82), M(12, 4, 0.35)],
+  },
+  {
+    id: 'scifi_cyberpunk_arp_pulse', cat: 'arps', name: '★ Cyberpunk Sci-Fi Pluck & Pulse (LFO/MSEG)', tag: '⚡ Modular FM Pluck · Ping-Pong',
+    desc: 'Razor-sharp sci-fi arpeggio & cyberpunk pulse with Mod Env 2 -> Cutoff + Cross-FM, LFO -> Morph, Stereo Ping-Pong Tape Delay & Shimmer Cloud!',
+    hallIr: 'samples/ir/berlin_tunnel_ir.wav', hallWet: 0.28, wt: 'metal', mseg: 'pluck', notes: [50, 57, 62, 65], riff: [50, 57, 62, 65, 69, 65, 62, 57],
+    mp: 1, sp: { 0:1, 1:1.0, 3:0.18, 4:3, 5:0.35, 6:0.28, 7:0.05, 8:3, 9:0.35, 10:12, 15:0.02, 22:0.003, 23:0.32, 32:3400, 35:0.32, 45:0.22, 46:0.55, 57:0, 78:0 },
+    ep: { 37: 0.18, 23: 0.92, 32: 0.30 },
+    lanes: [
+      [S(1, 240, 0.75, 2, 1.0)],
+      [S(15, 2800, 0.45, 0.35, 0.72), S(9, 240, 0.48, 0.85, 0.48)],
+      [S(30, 0.75, 0.45, 0.32, 0.42), S(12, 1.65, 0.2, 0, 0.80)],
+    ],
+    mods: [M(5, 10, 0.68), M(0, 1, 0.35), M(8, 10, 0.60), M(12, 10, 0.32)],
+  },
+  // ==================== 0B. REAL STUDIO MULTI-SAMPLED ORCHESTRA + HYBRID MODULAR + GLIDE (12) ====================
   {
     id: 'real_studio_violin_glide', cat: 'real', name: '★ Real Studio Solo Violin (Legato Glide!)', tag: '🎻 1:1 Studio Samples · Legato Slide',
     desc: '15 REAL studio-recorded solo violin multi-samples with Mono Legato fingerboard gliding, human vibrato & Cremonese body hall!',

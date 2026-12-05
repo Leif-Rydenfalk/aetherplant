@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>music.ce-net.com — Open Instrument, Synth &amp; WASM Plugin Library</title>
+<style>
+  :root {
+    --bg: #07090f; --panel: #0e1320; --card: #13192a; --line: #232e4a;
+    --gold: #eab308; --cyan: #38bdf8; --emerald: #34d399; --violet: #a78bfa;
+    --rose: #fb7185; --ink: #f1f5f9; --muted: #94a3b8;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(circle at 50% 0%, #141c34, var(--bg) 68%); color: var(--ink); font: 12.5px/1.45 Inter, system-ui, sans-serif; }
+  header {
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+    background: rgba(9, 12, 20, 0.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); flex-wrap: wrap;
+  }
+  .brand { font-family: var(--mono); font-weight: 900; letter-spacing: 0.1em; color: var(--emerald); font-size: 13px; }
+  .pill { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(52,211,153,0.14); border: 1px solid rgba(52,211,153,0.45); color: #6ee7b7; }
+  .spacer { flex: 1; }
+  .btn, a.btn {
+    border: 1px solid #2e3b5c; background: #172038; color: var(--ink); text-decoration: none;
+    padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; transition: 0.12s;
+  }
+  .btn:hover { border-color: var(--cyan); background: #202c4d; }
+  .btn.em { background: linear-gradient(135deg, #059669, #34d399); color: #021a12; border-color: #6ee7b7; font-weight: 900; }
+  .btn.gold { background: linear-gradient(135deg, #d97706, #eab308); color: #120e02; border-color: #fde047; font-weight: 900; }
+  .btn.active { border-color: var(--emerald); background: rgba(52,211,153,0.18); color: #a7f3d0; }
+
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 16px 40px; }
+  .hero {
+    display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(56,189,248,0.08));
+    border: 1px solid rgba(52,211,153,0.35); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px;
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 20px; color: #f8fafc; }
+  .hero p { margin: 0; color: #cbd5e1; font-size: 12.5px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  input[type=text], textarea, select {
+    background: #0a0e1b; color: var(--ink); border: 1px solid #2b385a; border-radius: 7px; padding: 7px 10px; font: inherit; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--emerald); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px;
+    display: flex; flex-direction: column; gap: 8px; transition: 0.14s;
+  }
+  .card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-title { font-weight: 800; font-size: 13.5px; color: #f8fafc; }
+  .tag { font-family: var(--mono); font-size: 9.5px; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); color: #bae6fd; }
+  .tag.wasm { background: rgba(167,139,250,0.16); border-color: rgba(167,139,250,0.45); color: #ddd6fe; }
+  .tag.safe { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.4); color: #6ee7b7; }
+  .meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .desc { color: #cbd5e1; font-size: 11.5px; flex: 1; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid #1e2740; }
+
+  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 24px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .box h2 { margin: 0 0 10px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase; }
+  .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .form-row label { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  pre {
+    background: #060911; border: 1px solid #1f2b46; border-radius: 8px; padding: 10px 12px;
+    overflow-x: auto; font: 10.5px/1.45 var(--mono); color: #a7f3d0; margin: 6px 0;
+  }
+  .toast {
+    position: fixed; bottom: 16px; right: 16px; background: #111829; border: 1px solid var(--emerald);
+    color: #a7f3d0; padding: 9px 14px; border-radius: 8px; font-weight: 800; opacity: 0; pointer-events: none; transition: 0.18s;
+  }
+  .toast.show { opacity: 1; }
+  @media (max-width: 860px) { .hero, .panel-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">🌐 music.ce-net.com</span>
+  <span class="pill">OPEN-SOURCE .CELL + WASM PLUGIN HUB</span>
+  <div class="spacer"></div>
+  <a class="btn" href="studio.html">🎛 Synth</a>
+  <a class="btn" href="orchestra.html">🎻 Orchestra</a>
+  <a class="btn" href="melody.html">🎵 Melodies</a>
+  <a class="btn" href="effects.html">✨ Effects</a>
+  <a class="btn" href="composer.html">🎼 Composer</a>
+  <a class="btn" href="marketplace.html" style="color:#fef08a;border-color:rgba(234,179,8,0.6)">🏪 Marketplace</a>
+  <a class="btn active" href="library.html">🌐 Library</a>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Open-Source Instruments, WASM Plugins &amp; AI Composition Hub</h1>
+      <p>
+        Every synth preset, real studio instrument, FX rack, and WebAssembly DSP plugin on <b>music.ce-net.com</b> is open-source, sandbox-verified (<code>\0asm</code> + zero-privilege math-only imports), and callable by both <b>humans</b> and <b>AI agents</b> via typed <code>.cell/</code> capabilities (<code>POST /ops/*</code>).
+      </p>
+    </div>
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:8px;">
+      <a class="btn gold" href="composer.html" style="justify-content:center;">☢️ Open 16-Bar Sci-Fi Symphonic Reese Track →</a>
+      <a class="btn em" href="#publishSection" style="justify-content:center;">⬆ Publish Your WASM Plugin or .cell Instrument</a>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="qSearch" placeholder="Search instruments, Reese bass, kick, WASM plugins, orchestra, AI tools…" style="flex:1;min-width:240px" />
+    <button class="btn active" data-kind="">All</button>
+    <button class="btn" data-kind="wasm_plugin">⚡ WASM Plugins</button>
+    <button class="btn" data-kind="synth_preset">🎛 Synth Presets</button>
+    <button class="btn" data-kind="instrument">🎻 Instruments</button>
+    <button class="btn" data-kind="fx_rack">✨ FX Racks</button>
+    <button class="btn" data-kind="ai_tool">🤖 AI Tools</button>
+  </div>
+
+  <div class="grid" id="pluginGrid"></div>
+
+  <div class="panel-grid" id="publishSection">
+    <!-- SAFE COMMUNITY UPLOAD & SANDBOX VALIDATOR -->
+    <div class="box">
+      <h2>⬆ Publish Open-Source WASM Plugin or .cell Instrument</h2>
+      <div class="form-row"><label>Plugin / Instrument Name</label><input type="text" id="pName" placeholder="e.g. Sub-Zero Neuro FM Bass (WASM)" /></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+        <div class="form-row"><label>Kind</label>
+          <select id="pKind">
+            <option value="wasm_plugin">⚡ WASM DSP Plugin</option>
+            <option value="synth_preset">🎛 Synth Preset (.cell)</option>
+            <option value="instrument">🎻 Instrument</option>
+            <option value="fx_rack">✨ FX Rack</option>
+            <option value="ai_tool">🤖 AI Agent Tool</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Author</label><input type="text" id="pAuthor" value="leif@ce-net" /></div>
+        <div class="form-row"><label>License</label><input type="text" id="pLicense" value="MIT" /></div>
+      </div>
+      <div class="form-row"><label>Open-Source Repo / Source Code URL</label><input type="text" id="pUrl" placeholder="https://github.com/..." /></div>
+      <div class="form-row"><label>Description &amp; Tags (comma-separated)</label><input type="text" id="pDesc" placeholder="What it sounds like &amp; how to use it" /></div>
+      <div class="form-row"><label>Tags</label><input type="text" id="pTags" placeholder="wasm, reese, bass, sci-fi" /></div>
+      <div class="form-row">
+        <label>Upload .wasm Binary (Sandbox-Verified: \0asm + Pure Math Imports, max 4MB) OR .cell.json</label>
+        <input type="file" id="pFile" accept=".wasm,.json,.cell" />
+        <div id="sandboxStatus" class="meta" style="color:var(--cyan);margin-top:4px;">Ready — select a .wasm or .cell.json file (optional)</div>
+      </div>
+      <button class="btn em" id="btnPublish" style="width:100%;justify-content:center;">🚀 Validate Sandbox &amp; Publish to music.ce-net.com Library</button>
+    </div>
+
+    <!-- OPEN-SOURCE PROTOCOL & AI AGENT SDK -->
+    <div class="box">
+      <h2>📖 Open WASM ABI &amp; AI Agent Composition Protocol</h2>
+      <p style="margin:0 0 8px;color:#cbd5e1;font-size:11.5px;">
+        Build a safe WebAssembly instrument in Rust/Zig/C/AssemblyScript exporting <code>render_sample(t, freq, dur) -> f32</code> or <code>process(...)</code> — ZERO DOM/FS/network access:
+      </p>
+      <pre>#[no_mangle]
+pub extern "C" fn render_sample(t: f32, freq: f32, dur: f32) -> f32 {
+    let env = (-t * (3.5 / dur.max(0.1))).exp();
+    let fm = (6.283185 * freq * 2.0 * t).sin() * 1.8 * env;
+    ((6.283185 * freq * t + fm).sin() * 1.4).tanh() * env * 0.65
+}</pre>
+      <p style="margin:8px 0 4px;color:#cbd5e1;font-size:11.5px;"><b>🤖 AI Agents — Compose Directly via Typed <code>.cell/</code> Ops:</b></p>
+      <pre>POST /ops/list_plugins          {"q": "reese"}
+POST /ops/publish_plugin        {"name": "...", "wasm_b64": "...", "license": "MIT"}
+POST /ops/add_track_to_composition {"track": {"catId": "synth_reese", "notes": [...]}}
+POST /ops/save_composition      {"id": "active", "bpm": 124, "tracks": [...]}</pre>
+      <a class="btn" href="OPEN-PLUGIN-PROTOCOL.md" target="_blank">📄 Read Full Open Protocol Spec (MIT)</a>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="aether-suite-core.js?v=85"></script>
+<script>
+(() => {
+  'use strict';
+  const S = window.AetherSuite;
+  const engine = new S.AetherConcertEngine();
+  const wasmHost = new S.SafeWasmPluginHost(engine);
+  const $ = (id) => document.getElementById(id);
+
+  let curKind = '';
+  let pendingWasmB64 = '';
+  let pendingCellJson = null;
+
+  function toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  async function auditionPlugin(p) {
+    await engine.ensureReady();
+    if (p.has_wasm && p.kind === 'wasm_plugin' && !p.wasm_url) {
+      const full = await S.CellClient.invoke('get_plugin', { id: p.id });
+      if (full.ok && full.plugin?.wasm_b64) {
+        const bin = Uint8Array.from(atob(full.plugin.wasm_b64), (c) => c.charCodeAt(0));
+        await wasmHost.loadPlugin(p.id, bin, p);
+        const played = await wasmHost.previewPlugin(p.id, 50, 1.3);
+        if (played) { toast(`⚡ Running sandboxed WASM plugin: ${p.name}`); return; }
+      }
+    }
+    const cat = S.INSTRUMENT_CATALOG.find((x) => x.id === p.catalog_id) || S.INSTRUMENT_CATALOG[0];
+    const notes = p.catalog_id === 'synth_kick' ? [36] : p.catalog_id === 'synth_reese' ? [26] : [50, 57, 62, 65];
+    notes.forEach((n, idx) => engine.triggerInstrument(cat, n, 112, 1.1, engine.ac.currentTime + 0.02 + idx * 0.06));
+    toast(`▶ Auditioning: ${p.name}`);
+  }
+
+  async function addToComposer(p) {
+    const cat = S.INSTRUMENT_CATALOG.find((x) => x.id === p.catalog_id) || S.INSTRUMENT_CATALOG[0];
+    await S.DawClient.addTrackToComposer({
+      track: { ...cat, name: p.name, notes: [] },
+    });
+    window.location.href = 'composer.html?added=1';
+  }
+
+  async function loadLibrary() {
+    const r = await S.CellClient.invoke('list_plugins', { kind: curKind, q: $('qSearch').value.trim() });
+    const grid = $('pluginGrid');
+    grid.innerHTML = '';
+    const list = (r && r.plugins) || [];
+    if (!list.length) {
+      grid.innerHTML = '<div class="card"><div class="card-title">No matching plugins yet — publish the first one below!</div></div>';
+      return;
+    }
+    list.forEach((p) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-title">${p.name}</div>
+          <span class="tag ${p.kind === 'wasm_plugin' ? 'wasm' : ''}">${p.kind}</span>
+        </div>
+        <div class="meta">by <b>${p.author || 'community'}</b> · ${p.license || 'MIT'} ${p.sandbox_verified ? '· <span class="tag safe">✓ SANDBOX SAFE</span>' : ''}</div>
+        <div class="desc">${p.description || ''}</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">${(p.tags || []).map((t) => `<span class="tag">#${t}</span>`).join('')}</div>
+        <div class="actions">
+          <button class="btn" data-a="play">▶ Audition</button>
+          <button class="btn em" data-a="add">➕ Composer</button>
+          ${p.preset_id ? `<a class="btn" href="studio.html">🎛 Synth</a>` : ''}
+          ${p.source_url ? `<a class="btn" href="${p.source_url}" target="_blank">🔗 Source</a>` : ''}
+        </div>
+      `;
+      card.querySelector('[data-a="play"]').onclick = () => auditionPlugin(p);
+      card.querySelector('[data-a="add"]').onclick = () => addToComposer(p);
+      grid.appendChild(card);
+    });
+  }
+
+  $('pFile').onchange = async (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    pendingWasmB64 = ''; pendingCellJson = null;
+    if (f.name.endsWith('.wasm')) {
+      try {
+        const arr = new Uint8Array(await f.arrayBuffer());
+        const chk = await wasmHost.validateWasmBytes(arr);
+        let bStr = ''; for (let i = 0; i < arr.length; i++) bStr += String.fromCharCode(arr[i]);
+        pendingWasmB64 = btoa(bStr);
+        $('pKind').value = 'wasm_plugin';
+        $('sandboxStatus').textContent = `✅ SANDBOX VERIFIED: ${f.name} (${chk.size} bytes · exports: ${chk.exports.join(', ') || 'none'})`;
+        $('sandboxStatus').style.color = '#34d399';
+      } catch (err) {
+        $('sandboxStatus').textContent = `❌ ${err.message}`;
+        $('sandboxStatus').style.color = '#fb7185';
+      }
+    } else {
+      try {
+        pendingCellJson = JSON.parse(await f.text());
+        $('sandboxStatus').textContent = `✅ Loaded .cell JSON (${pendingCellJson.name || f.name})`;
+        $('sandboxStatus').style.color = '#34d399';
+      } catch (err) {
+        $('sandboxStatus').textContent = `❌ Invalid JSON: ${err.message}`;
+        $('sandboxStatus').style.color = '#fb7185';
+      }
+    }
+  };
+
+  $('btnPublish').onclick = async () => {
+    const name = $('pName').value.trim();
+    if (!name) { toast('Enter a plugin or instrument name first!'); return; }
+    const tags = $('pTags').value.split(',').map((s) => s.trim()).filter(Boolean);
+    const payload = {
+      name, kind: $('pKind').value, author: $('pAuthor').value.trim() || 'community',
+      license: $('pLicense').value.trim() || 'MIT', source_url: $('pUrl').value.trim(),
+      description: $('pDesc').value.trim(), tags,
+      wasm_b64: pendingWasmB64 || undefined,
+      instrument: pendingCellJson?.instrument || undefined,
+      synth_patch: pendingCellJson?.synth_patch || undefined,
+      fx_groups: pendingCellJson?.fx_groups || undefined,
+    };
+    const r = await S.CellClient.invoke('publish_plugin', payload);
+    if (r && r.ok) {
+      toast(`🚀 Published to music.ce-net.com Library: ${r.id}`);
+      $('pName').value = ''; $('pDesc').value = ''; pendingWasmB64 = ''; pendingCellJson = null;
+      loadLibrary();
+    } else {
+      toast(`❌ Publish rejected: ${r?.error || 'unknown error'}`);
+    }
+  };
+
+  $('qSearch').oninput = () => loadLibrary();
+  document.querySelectorAll('[data-kind]').forEach((b) => {
+    b.onclick = () => {
+      curKind = b.dataset.kind;
+      document.querySelectorAll('[data-kind]').forEach((x) => x.classList.toggle('active', x === b));
+      loadLibrary();
+    };
+  });
+
+  loadLibrary();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>music.ce-net.com — Open Music, Presets, Effects &amp; Safe Plugin Marketplace</title>
+<style>
+  :root {
+    --bg: #07090f; --panel: #0e1320; --card: #131a2c; --line: #232f4d;
+    --gold: #eab308; --amber: #f59e0b; --cyan: #38bdf8; --emerald: #34d399;
+    --violet: #a78bfa; --rose: #fb7185; --ink: #f1f5f9; --muted: #94a3b8;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; min-height: 100%; color: var(--ink);
+    background: radial-gradient(circle at 50% 0%, #151e38, var(--bg) 68%);
+    font: 12.5px/1.45 Inter, -apple-system, system-ui, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+    background: rgba(9, 12, 20, 0.94); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); flex-wrap: wrap;
+  }
+  .brand { font-family: var(--mono); font-weight: 900; letter-spacing: 0.1em; color: var(--gold); font-size: 13px; text-decoration: none; }
+  .pill { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(234,179,8,0.14); border: 1px solid rgba(234,179,8,0.45); color: #fef08a; }
+  .spacer { flex: 1; }
+  .btn, a.btn {
+    border: 1px solid #2e3b5c; background: #172038; color: var(--ink); text-decoration: none;
+    padding: 6px 11px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; transition: 0.12s;
+  }
+  .btn:hover { border-color: var(--gold); background: #202c4d; }
+  .btn.gold { background: linear-gradient(135deg, #d97706, #eab308); color: #120e02; border-color: #fde047; font-weight: 900; }
+  .btn.em { background: linear-gradient(135deg, #059669, #34d399); color: #021a12; border-color: #6ee7b7; font-weight: 900; }
+  .btn.cyan { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #02121f; border-color: #7dd3fc; font-weight: 900; }
+  .btn.violet { background: linear-gradient(135deg, #7c3aed, #a78bfa); color: #fff; border-color: #c4b5fd; font-weight: 900; }
+  .btn.rose { background: rgba(244,63,94,0.2); border-color: rgba(244,63,94,0.7); color: #fecdd3; }
+  .btn.active { border-color: var(--gold); background: rgba(234,179,8,0.2); color: #fef08a; }
+  .btn.sm { padding: 4px 8px; font-size: 10px; }
+
+  .wrap { max-width: 1340px; margin: 0 auto; padding: 18px 16px 56px; }
+
+  /* Featured Track Hero */
+  .hero {
+    display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px;
+    background: linear-gradient(135deg, rgba(16,185,129,0.14), rgba(234,179,8,0.09) 55%, rgba(167,139,250,0.12));
+    border: 1px solid rgba(52,211,153,0.45); border-radius: 14px; padding: 20px 22px; margin-bottom: 18px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+  }
+  .hero h1 { margin: 4px 0 6px; font-size: 22px; color: #fff; }
+  .hero p { margin: 0 0 12px; color: #cbd5e1; font-size: 12.5px; line-height: 1.5; }
+  .hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
+  .stat { background: rgba(10,14,26,0.75); border: 1px solid #263352; border-radius: 9px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 15px; color: var(--emerald); font-family: var(--mono); }
+  .stat span { font-size: 10px; color: var(--muted); }
+
+  /* Filter Toolbar */
+  .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  input[type=text], textarea, select {
+    background: #0a0e1b; color: var(--ink); border: 1px solid #2b385a; border-radius: 7px; padding: 7px 10px; font: inherit; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--gold); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 11px; padding: 14px 15px;
+    display: flex; flex-direction: column; gap: 8px; transition: 0.14s;
+  }
+  .card:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .card.featured { border-color: rgba(52,211,153,0.65); background: linear-gradient(180deg, rgba(16,185,129,0.08), var(--card)); }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-title { font-weight: 800; font-size: 14px; color: #f8fafc; }
+  .card-sub { font-size: 11px; color: var(--cyan); font-weight: 600; }
+  .tag { font-family: var(--mono); font-size: 9.5px; padding: 2px 6px; border-radius: 4px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); color: #bae6fd; white-space: nowrap; }
+  .tag.song { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.45); color: #6ee7b7; }
+  .tag.preset { background: rgba(234,179,8,0.16); border-color: rgba(234,179,8,0.45); color: #fef08a; }
+  .tag.effect { background: rgba(167,139,250,0.16); border-color: rgba(167,139,250,0.45); color: #ddd6fe; }
+  .tag.html_page { background: rgba(244,63,94,0.16); border-color: rgba(244,63,94,0.45); color: #fecdd3; }
+  .meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .desc { color: #cbd5e1; font-size: 11.5px; flex: 1; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #1e2740; }
+
+  /* Item Detail Page */
+  .detail-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; margin-top: 16px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 15px 17px; margin-bottom: 14px; }
+  .box h2 { margin: 0 0 10px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+  .bom-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 8px; background: #0a0f1c; border: 1px solid #1e2a45; margin-bottom: 6px;
+  }
+  .bom-row:last-child { margin-bottom: 0; }
+  .credit-card {
+    padding: 9px 11px; border-radius: 8px; background: rgba(19, 26, 44, 0.9);
+    border: 1px solid #263456; border-left: 3px solid var(--emerald); margin-bottom: 7px;
+  }
+  .safe-html-frame {
+    background: #090d18; border: 1px solid rgba(52,211,153,0.45); border-radius: 9px; padding: 14px 16px; color: #e2e8f0;
+  }
+  .safe-html-frame h2, .safe-html-frame h3 { color: var(--gold); margin-top: 0; }
+  .safe-html-frame a { color: var(--cyan); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px; }
+  .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+  .form-row label { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  audio { height: 28px; max-width: 210px; }
+
+  .toast {
+    position: fixed; bottom: 16px; right: 16px; background: #111829; border: 1px solid var(--gold);
+    color: #fef08a; padding: 9px 14px; border-radius: 8px; font-weight: 800; opacity: 0; pointer-events: none; transition: 0.18s; z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+  @media (max-width: 900px) { .hero, .detail-grid, .form-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="marketplace.html">🏪 music.ce-net.com MARKETPLACE</a>
+  <span class="pill">RUST SAFE HTML + .CELL + WASM</span>
+  <div class="spacer"></div>
+  <a class="btn sm active" href="marketplace.html">🏪 Marketplace</a>
+  <a class="btn sm" href="composer.html">🎼 Composer</a>
+  <a class="btn sm" href="studio.html">🎛 Synth</a>
+  <a class="btn sm" href="orchestra.html">🎻 Orchestra</a>
+  <a class="btn sm" href="effects.html">✨ Effects</a>
+  <a class="btn sm" href="melody.html">🎵 Melodies</a>
+  <a class="btn sm" href="library.html">🌐 WASM Hub</a>
+</header>
+
+<div class="wrap" id="appRoot"></div>
+<div class="toast" id="toast"></div>
+
+<script src="aether-suite-core.js?v=85"></script>
+<script>
+(() => {
+  'use strict';
+  const S = window.AetherSuite;
+  const $ = (id) => document.getElementById(id);
+
+  function toast(msg) {
+    const el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const itemId = params.get('item');
+
+  // ==================== DEDICATED ITEM DETAIL PAGE ====================
+  async function renderItemPage(id) {
+    const root = $('appRoot');
+    root.innerHTML = '<div class="box">Loading Marketplace Item…</div>';
+    const r = await S.CellClient.invoke('get_marketplace_item', { id });
+    if (!r || !r.ok || !r.item) {
+      root.innerHTML = `<div class="box"><h2>Item Not Found</h2><p>Could not find <code>${id}</code>.</p><a class="btn gold" href="marketplace.html">← Back to Marketplace</a></div>`;
+      return;
+    }
+    const it = r.item;
+    const isSong = it.kind === 'song';
+    const insts = it.instruments_used || [];
+    const samps = it.samples_used || [];
+    const fxs = it.fx_chains_used || [];
+    const creds = it.credits || [];
+
+    root.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <a class="btn sm" href="marketplace.html">← Back to Marketplace</a>
+      </div>
+      <div class="hero">
+        <div>
+          <span class="tag ${it.kind}">${it.kind.toUpperCase()} · ${it.license || 'MIT'}</span>
+          ${it.bpm ? `<span class="tag">${it.bpm} BPM · ${it.bars || 16} Bars · ${it.key || 'D Minor'}</span>` : ''}
+          <h1>${it.name}</h1>
+          <div class="card-sub" style="margin-bottom:8px;">${it.subtitle || ''}</div>
+          <p>${it.description || ''}</p>
+          <div class="hero-actions">
+            <a class="btn gold" href="${it.launch_url || 'composer.html'}">${isSong ? '▶ Open & Play Track in Composer (1-Click)' : '🚀 Load & Get Started (1-Click)'}</a>
+            ${isSong ? `<a class="btn violet" href="effects.html?tpl=scifi_master">✨ Inspect 3-Band Split FX Rack</a>` : ''}
+            ${isSong ? `<a class="btn cyan" href="melody.html?composition=active&mode=all">🎵 Open All Melodies</a>` : ''}
+            ${it.source_url ? `<a class="btn" href="${it.source_url}" target="_blank">🔗 View Open Source Code</a>` : ''}
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><b>${insts.length || 1}</b><span>Instruments &amp; Presets</span></div>
+          <div class="stat"><b>${samps.length || 0}</b><span>Studio &amp; Vocal Samples</span></div>
+          <div class="stat"><b>${fxs.length || 1}</b><span>Signal &amp; Bus Chains</span></div>
+          <div class="stat"><b>${creds.length}</b><span>Credited Contributors</span></div>
+        </div>
+      </div>
+
+      ${it.safe_html ? `
+      <div class="box">
+        <h2>🛡 Safe Rust-Rendered HTML Page <span class="tag song">✓ ${it.html_renderer || 'rust:aether-safe-html'}</span></h2>
+        <div class="safe-html-frame" id="safeHtmlHost"></div>
+      </div>` : ''}
+
+      <div class="detail-grid">
+        <div>
+          ${insts.length ? `
+          <div class="box">
+            <h2>🎹 All Instruments &amp; Synth Presets Involved <span>${insts.length} Tracks</span></h2>
+            ${insts.map((x) => `
+              <div class="bom-row">
+                <div>
+                  <div style="font-weight:800;color:#f8fafc;">${x.name}</div>
+                  <div class="meta">${x.role} · Stage: ${x.stage}</div>
+                </div>
+                ${x.preset && x.preset !== 'audio_sample'
+                  ? `<a class="btn sm" href="studio.html?preset=${encodeURIComponent(x.preset)}">🎛 Open Preset</a>`
+                  : `<span class="tag">AUDIO SAMPLE</span>`}
+              </div>
+            `).join('')}
+          </div>` : ''}
+
+          ${samps.length ? `
+          <div class="box">
+            <h2>🎙 All Studio, Orchestra &amp; Vocal Samples Used <span>${samps.length} Sources</span></h2>
+            ${samps.map((s) => `
+              <div class="bom-row">
+                <div>
+                  <div style="font-weight:700;color:#bae6fd;font-family:var(--mono);font-size:11px;">${s.file}</div>
+                  <div class="meta">${s.kind} — ${s.desc}</div>
+                </div>
+                ${s.file.endsWith('.wav') ? `<audio controls preload="none" src="${s.file}"></audio>` : `<span class="tag">${s.kind}</span>`}
+              </div>
+            `).join('')}
+          </div>` : ''}
+        </div>
+
+        <div>
+          ${fxs.length ? `
+          <div class="box">
+            <h2>✨ Unified Ableton Effects Rack &amp; Mixing Buses</h2>
+            ${fxs.map((line) => `<div class="bom-row" style="font-family:var(--mono);font-size:10.5px;color:#ddd6fe;">${line}</div>`).join('')}
+            <div style="margin-top:10px;">
+              <a class="btn violet" href="effects.html?tpl=scifi_master" style="width:100%;justify-content:center;">✨ Open Full Parallel Split/Merge Rack →</a>
+            </div>
+          </div>` : ''}
+
+          <div class="box">
+            <h2>🤝 Credits &amp; Who Helped Build This</h2>
+            ${creds.map((c) => `
+              <div class="credit-card">
+                <div style="font-weight:800;color:#fef08a;font-size:12.5px;">${c.name} <span class="meta">(${c.handle || ''})</span></div>
+                <div style="color:#cbd5e1;font-size:11px;margin-top:2px;">${c.role}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="box">
+            <h2>🏷 Tags &amp; Open Protocol</h2>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+              ${(it.tags || []).map((t) => `<span class="tag">#${t}</span>`).join('')}
+            </div>
+            <div class="meta">ID: <code>${it.id}</code> · Schema: <code>${it.schema || 'ce-dot/marketplace@1'}</code> · License: <b>${it.license || 'MIT'}</b></div>
+          </div>
+        </div>
+      </div>
+    `;
+    if (it.safe_html) {
+      $('safeHtmlHost').innerHTML = it.safe_html;
+    }
+  }
+
+  // ==================== MAIN MARKETPLACE + MY SONGS + REVIEW & SUBMIT VIEW ====================
+  let curTab = 'all';
+
+  async function renderMarketplaceHome() {
+    const root = $('appRoot');
+    root.innerHTML = `
+      <div class="hero">
+        <div>
+          <span class="tag song">★ FEATURED TRACK · 1-CLICK PLAY</span>
+          <h1>☢️ Sci-Fi Symphonic Reese + Auto-Tune &amp; Vocoder Vocals</h1>
+          <p>
+            13-track production inspired by Leif's own songs: Yamaha C5 Concert Grand, Stradivarius Violin, 24-Piece Strings, Auto-Tuned Ethereal Vocals, 16-Band Harmonic Vocoder Choir, Spoken Sci-Fi Pre-Drop Voice &amp; Automated Sidechained Neuro Reese Bass!
+          </p>
+          <div class="hero-actions">
+            <a class="btn gold" href="composer.html?load_comp=scifi-symphonic-reese">▶ Open &amp; Play Bass Track (1-Click)</a>
+            <a class="btn em" href="marketplace.html?item=scifi-symphonic-reese">📋 View Track Page (All Instruments, Samples, Presets &amp; Credits)</a>
+            <a class="btn violet" href="effects.html?tpl=scifi_master">✨ Open 3-Band FX Rack</a>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><b id="stTotal">—</b><span>Marketplace Items</span></div>
+          <div class="stat"><b>104</b><span>Main Synth Presets</span></div>
+          <div class="stat"><b>RUST</b><span>Safe HTML Renderer</span></div>
+          <div class="stat"><b>1-CLICK</b><span>Instant Load &amp; Play</span></div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="qSearch" placeholder="Search songs, Reese bass, vocoder, presets, effects racks, HTML pages…" style="flex:1;min-width:230px" />
+        <button class="btn sm active" data-tab="all">🌟 All</button>
+        <button class="btn sm" data-tab="song">🎵 Entire Songs</button>
+        <button class="btn sm" data-tab="preset">🎹 Presets</button>
+        <button class="btn sm" data-tab="effect">✨ Effects &amp; Racks</button>
+        <button class="btn sm" data-tab="instrument">🎻 Instruments &amp; WASM</button>
+        <button class="btn sm" data-tab="html_page">🌐 Safe HTML</button>
+        <button class="btn sm cyan" data-tab="my_songs">📂 My Songs Library</button>
+        <button class="btn sm violet" data-tab="review">🛡 Review Queue</button>
+        <button class="btn sm em" data-tab="publish">⬆ Publish / Submit</button>
+      </div>
+
+      <div id="tabBody"></div>
+    `;
+
+    document.querySelectorAll('[data-tab]').forEach((b) => {
+      b.onclick = () => {
+        curTab = b.dataset.tab;
+        document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x === b));
+        refreshTab();
+      };
+    });
+    $('qSearch').oninput = () => { if (curTab !== 'publish') refreshTab(); };
+    refreshTab();
+  }
+
+  async function refreshTab() {
+    const body = $('tabBody');
+    if (curTab === 'publish') { renderPublishForm(body); return; }
+
+    if (curTab === 'my_songs') {
+      const r = await S.CellClient.list('composition');
+      const songs = (r && r.cells) || [];
+      body.innerHTML = `
+        <div class="box">
+          <h2>📂 My Personal .cell/ Songs Library <span>${songs.length} Saved Composition(s)</span></h2>
+          <div class="grid">
+            ${songs.map((s) => `
+              <div class="card">
+                <div class="card-top">
+                  <div class="card-title">${s.name || s.id}</div>
+                  <span class="tag song">${(s.tracks || []).length} tracks</span>
+                </div>
+                <div class="meta">${s.bpm || 100} BPM · ${s.bars || 8} bars · updated ${(s.updated_at || '').slice(0, 16)}</div>
+                <div class="actions">
+                  <a class="btn sm gold" href="composer.html?load_comp=${encodeURIComponent(s.id)}">▶ Open &amp; Play</a>
+                  <button class="btn sm em" data-pubsong="${s.id}" data-pubname="${(s.name || s.id).replace(/"/g, '&quot;')}">⬆ Publish to Marketplace</button>
+                </div>
+              </div>
+            `).join('') || '<p style="color:var(--muted)">No saved compositions yet — open Composer and click Save .cell!</p>'}
+          </div>
+        </div>`;
+      body.querySelectorAll('[data-pubsong]').forEach((btn) => {
+        btn.onclick = async () => {
+          const sid = btn.dataset.pubsong, sname = btn.dataset.pubname;
+          const res = await S.CellClient.invoke('submit_for_review', {
+            id: `song-${sid}`, kind: 'song', name: sname, author: 'leif@ce-net',
+            launch_url: `composer.html?load_comp=${encodeURIComponent(sid)}`,
+            composition_id: sid, publish_immediately: true,
+            description: `Full multi-track .cell/ song published from My Songs Library.`,
+            tags: ['song', 'community'],
+          });
+          if (res && res.ok) toast(`🚀 Published "${sname}" to Marketplace!`);
+        };
+      });
+      return;
+    }
+
+    const isReview = curTab === 'review';
+    const r = await S.CellClient.invoke('list_marketplace', {
+      kind: (curTab === 'all' || isReview) ? '' : curTab,
+      status: isReview ? 'pending_review' : 'published',
+      q: $('qSearch')?.value.trim() || '',
+    });
+    const items = (r && r.items) || [];
+    if (curTab === 'all' && $('stTotal')) $('stTotal').textContent = String(items.length);
+
+    if (!items.length) {
+      body.innerHTML = `<div class="box"><h2>${isReview ? '🛡 Review Queue is Clear!' : 'No matching items'}</h2><p style="color:var(--muted)">${isReview ? 'No pending submissions awaiting review.' : 'Try clearing search or publish something new!'}</p></div>`;
+      return;
+    }
+
+    body.innerHTML = `<div class="grid">${items.map((it) => `
+      <div class="card ${it.featured ? 'featured' : ''}">
+        <div class="card-top">
+          <div class="card-title">${it.name}</div>
+          <span class="tag ${it.kind}">${it.kind}</span>
+        </div>
+        <div class="card-sub">${it.subtitle || ''}</div>
+        <div class="meta">by <b>${it.author || 'community'}</b> · ${it.license || 'MIT'}${it.bpm ? ` · ${it.bpm} BPM` : ''}</div>
+        <div class="desc">${it.description || ''}</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">${(it.tags || []).slice(0, 6).map((t) => `<span class="tag">#${t}</span>`).join('')}</div>
+        <div class="actions">
+          ${isReview ? `
+            <button class="btn sm em" data-rev="${it.id}" data-dec="published">✅ Approve &amp; Publish</button>
+            <button class="btn sm rose" data-rev="${it.id}" data-dec="rejected">✕ Reject</button>
+            <a class="btn sm" href="marketplace.html?item=${encodeURIComponent(it.id)}">👁 Inspect</a>
+          ` : `
+            <a class="btn sm gold" href="${it.launch_url || ('marketplace.html?item=' + encodeURIComponent(it.id))}">▶ Load (1-Click)</a>
+            <a class="btn sm" href="marketplace.html?item=${encodeURIComponent(it.id)}">📋 Details &amp; Credits</a>
+          `}
+        </div>
+      </div>
+    `).join('')}</div>`;
+
+    if (isReview) {
+      body.querySelectorAll('[data-rev]').forEach((b) => {
+        b.onclick = async () => {
+          await S.CellClient.invoke('review_submission', { id: b.dataset.rev, decision: b.dataset.dec });
+          toast(`Submission ${b.dataset.dec}!`);
+          refreshTab();
+        };
+      });
+    }
+  }
+
+  function renderPublishForm(host) {
+    host.innerHTML = `
+      <div class="form-grid">
+        <div class="box">
+          <h2>⬆ Publish or Submit for Review (HTML · WASM · Song · Preset · Effect)</h2>
+          <div class="form-row"><label>Title</label><input type="text" id="fName" placeholder="e.g. Cyberpunk Vocoder Showcase Page / My Track" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+            <div class="form-row"><label>Type</label>
+              <select id="fKind">
+                <option value="html_page">🌐 Safe HTML Page</option>
+                <option value="song">🎵 Entire Song</option>
+                <option value="preset">🎹 Synth Preset</option>
+                <option value="effect">✨ Effect / Rack</option>
+                <option value="instrument">🎻 Instrument</option>
+                <option value="wasm_plugin">⚡ WASM Plugin</option>
+              </select>
+            </div>
+            <div class="form-row"><label>Author</label><input type="text" id="fAuthor" value="leif@ce-net" /></div>
+            <div class="form-row"><label>License</label><input type="text" id="fLic" value="MIT" /></div>
+          </div>
+          <div class="form-row"><label>Subtitle</label><input type="text" id="fSub" placeholder="Short tagline" /></div>
+          <div class="form-row"><label>Description</label><textarea id="fDesc" rows="2" placeholder="Describe your creation, presets or credits…"></textarea></div>
+          <div class="form-row"><label>Tags (comma separated)</label><input type="text" id="fTags" placeholder="sci-fi, bass, html, wasm" /></div>
+          <div class="form-row"><label>HTML Page Content (Sanitized by Rust <code>aether-safe-html</code>!)</label>
+            <textarea id="fHtml" rows="5" placeholder="<h2>My Custom Synth Showcase</h2><p>Try adding &lt;script&gt;alert(1)&lt;/script&gt; — Rust strips it automatically!</p>"></textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn cyan" id="btnPreviewRust">🦀 Preview via Rust Safe HTML</button>
+            <button class="btn violet" id="btnSubmitReview">🛡 Submit for Review</button>
+            <button class="btn em" id="btnPublishNow">🚀 Publish Immediately</button>
+          </div>
+        </div>
+        <div class="box">
+          <h2>🦀 Live Rust Safe HTML Preview <span class="tag song" id="rustRendererBadge">rust:aether-safe-html</span></h2>
+          <div class="safe-html-frame" id="rustPreviewBox">
+            <p style="color:var(--muted)">Write any HTML on the left and click <b>🦀 Preview via Rust Safe HTML</b> to see our compiled Rust sanitizer render it safely with zero XSS.</p>
+          </div>
+        </div>
+      </div>`;
+
+    $('btnPreviewRust').onclick = async () => {
+      const r = await S.CellClient.invoke('render_safe_html', { html: $('fHtml').value });
+      if (r && r.ok) {
+        $('rustRendererBadge').textContent = `✓ ${r.renderer}`;
+        $('rustPreviewBox').innerHTML = r.safe_html || '<em>(empty output)</em>';
+        toast(`Sanitized safely by ${r.renderer}!`);
+      }
+    };
+
+    const doSubmit = async (publishNow) => {
+      const name = $('fName').value.trim();
+      if (!name) { toast('Please enter a title first!'); return; }
+      const r = await S.CellClient.invoke('submit_for_review', {
+        name, kind: $('fKind').value, author: $('fAuthor').value.trim() || 'community',
+        license: $('fLic').value.trim() || 'MIT', subtitle: $('fSub').value.trim(),
+        description: $('fDesc').value.trim(),
+        tags: $('fTags').value.split(',').map((s) => s.trim()).filter(Boolean),
+        raw_html: $('fHtml').value,
+        publish_immediately: publishNow,
+      });
+      if (r && r.ok) {
+        toast(publishNow ? `🚀 Published live: ${r.id}!` : `🛡 Submitted to Review Queue: ${r.id}`);
+        curTab = publishNow ? 'all' : 'review';
+        document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === curTab));
+        refreshTab();
+      }
+    };
+    $('btnSubmitReview').onclick = () => doSubmit(false);
+    $('btnPublishNow').onclick = () => doSubmit(true);
+  }
+
+  if (itemId) renderItemPage(itemId);
+  else renderMarketplaceHome();
+})();
+</script>
+</body>
+</html>
