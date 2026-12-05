@@ -2,6 +2,7 @@
 members = [
   "crates/aetherplant-dsp",
   "crates/aether-ship-dsp",
+  "crates/aether-clap",
 ]
 resolver = "2"
 

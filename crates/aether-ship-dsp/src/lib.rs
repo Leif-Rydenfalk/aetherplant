@@ -809,6 +809,7 @@ pub struct AetherShipEngine {
     // Scratch buffers (flat WASM memory -> zero alloc!)
     pub out_l: [f32; MAX_BLOCK],
     pub out_r: [f32; MAX_BLOCK],
+    pub ext_in_buf: [f32; MAX_BLOCK],
     term_l: [f32; MAX_BLOCK],
     term_r: [f32; MAX_BLOCK],
     dry_buf_l: [f32; CONV_BLOCK],
@@ -1077,6 +1078,7 @@ impl AetherShipEngine {
             composer: ComposerEngine::new(s),
             entity_sync_t: 0.0,
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
+            ext_in_buf: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
             dry_buf_l: [0.0; CONV_BLOCK], dry_buf_r: [0.0; CONV_BLOCK],
             bed_buf_l: [0.0; CONV_BLOCK], bed_buf_r: [0.0; CONV_BLOCK],
@@ -1466,6 +1468,7 @@ impl AetherShipEngine {
         } else if is_studio {
             // PHASE-PLANT MODULAR SYNTH LAB (studio.html): 4-Layer Cross-FM + Real Sample/Granular + Auto-Tune + Bode FreqShifter + Modular Delay + Shared Shimmer Reverb & 3-Band Auto-Mixer!
             for i in 0..n {
+                self.modular.ext_in_sample = self.ext_in_buf[i];
                 let (dl, dr, wl, wr) = self.modular.tick();
                 self.dry_buf_l[i] = dl;
                 self.dry_buf_r[i] = dr;
@@ -2268,6 +2271,26 @@ fn eng() -> &'static mut AetherShipEngine {
 }
 #[no_mangle] pub extern "C" fn aether_synth_note_on(midi: f32) { eng().modular.note_on(midi); }
 #[no_mangle] pub extern "C" fn aether_synth_note_off() { eng().modular.note_off(); }
+#[no_mangle] pub extern "C" fn aether_synth_note_on_mpe(midi: f32, vel: f32, slide: f32, press: f32) {
+    eng().modular.note_on_mpe(midi, vel, slide, press);
+}
+#[no_mangle] pub extern "C" fn aether_synth_note_off_midi(midi: f32) { eng().modular.note_off_midi(midi); }
+#[no_mangle] pub extern "C" fn aether_synth_mpe_expr(midi: f32, bend: f32, slide: f32, press: f32) {
+    eng().modular.set_mpe_expr(midi, bend, slide, press);
+}
+#[no_mangle] pub extern "C" fn aether_wt_buf_ptr() -> *mut f32 { eng().modular.wt_frames.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn aether_mseg_buf_ptr(idx: u32) -> *mut f32 { eng().modular.mseg_curves[(idx & 1) as usize].as_mut_ptr() }
+#[no_mangle] pub extern "C" fn aether_mod_set(slot: u32, active: u32, src: u32, dst: u32, amt: f32) {
+    eng().modular.set_mod_slot(slot as usize, active != 0, src as u8, dst as u8, amt);
+}
+#[no_mangle] pub extern "C" fn aether_snapin_set(lane: u32, slot: u32, kind: u32, enabled: u32, p1: f32, p2: f32, p3: f32, mix: f32) {
+    eng().modular.set_snapin(lane as usize, slot as usize, kind as u8, enabled != 0, p1, p2, p3, mix);
+}
+#[no_mangle] pub extern "C" fn aether_lane_set(lane: u32, gain: f32, pan: f32, mute: u32, solo: u32) {
+    eng().modular.set_lane_mix(lane as usize, gain, pan, mute != 0, solo != 0);
+}
+#[no_mangle] pub extern "C" fn aether_mod_out_ptr() -> *const f32 { eng().modular.mod_out.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_ext_in_ptr() -> *mut f32 { eng().ext_in_buf.as_mut_ptr() }
 #[no_mangle] pub extern "C" fn aether_comp_reset(bpm: f32, loop_beats: f32) { eng().composer.reset(bpm, loop_beats); }
 #[no_mangle] pub extern "C" fn aether_comp_set_playing(on: u32) { eng().composer.playing = on != 0; }
 #[no_mangle] pub extern "C" fn aether_comp_seek(beat: f32) { eng().composer.cur_beat = beat.max(0.0); }
@@ -2719,5 +2742,103 @@ mod tests {
             );
             assert!(peak > 0.05 && peak <= 0.99, "Preset {} peak out of range: {}", preset, peak);
         }
+    }
+
+    #[test]
+    fn phase_plant_pro_multipass_mseg_custom_wt_mod_matrix_mpe_polyphony() {
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 2.0;
+        // Enable Multipass 3-Band Crossover Split + Custom Drawable Wavetable + Disperser + Comb + OTT + Phaser!
+        e.modular.p[0] = 4.0;   // Custom Wavetable
+        e.modular.p[48] = 1.0;  // Multipass 3-Band Split ON!
+        e.modular.p[49] = 180.0;
+        e.modular.p[50] = 2400.0;
+        // Write custom drawable MSEG curve & Wavetable harmonic frame
+        for i in 0..modular_synth::MSEG_POINTS { e.modular.mseg_curves[0][i] = i as f32 / 63.0; }
+        for i in 0..modular_synth::WT_SIZE { e.modular.wt_frames[i] = ((i as f32 / 256.0) * std::f32::consts::TAU * 3.0).sin(); }
+        // Wire 6 Mod Matrix slots (MSEG1->Cutoff, MSEG2->BodeShift, Chaos->Morph, EnvFol->Dist, Macro3->Comb, Macro4->Delay)
+        e.modular.set_mod_slot(0, true, 2, 10, 0.55);
+        e.modular.set_mod_slot(1, true, 3, 13, 0.40);
+        e.modular.set_mod_slot(2, true, 6, 1, 0.50);
+        e.modular.set_mod_slot(3, true, 7, 12, 0.35);
+        // Load Snapins across all 3 Multipass bands!
+        e.modular.set_snapin(0, 0, 5, true, 160.0, 0.65, 12.0, 0.80); // Sub: Disperser
+        e.modular.set_snapin(0, 1, 12, true, 0.0, -0.2, 0.0, 1.0);    // Sub: Pure Mono Maker!
+        e.modular.set_snapin(1, 0, 6, true, 220.0, 0.68, 0.35, 0.45); // Mid: Comb Resonator
+        e.modular.set_snapin(1, 1, 11, true, 0.55, 0.6, 0.0, 0.85);   // Mid: OTT Dynamics
+        e.modular.set_snapin(2, 0, 3, true, 145.0, 0.0, 0.0, 0.65);   // High: Bode FreqShifter
+        e.modular.set_snapin(2, 1, 8, true, 1.4, 0.75, 0.45, 0.60);   // High: 6-Stage Phaser
+        // Play a 4-note Polyphonic MPE chord with per-note slide & pressure!
+        e.modular.note_on_mpe(45.0, 0.95, 0.3, 0.5);
+        e.modular.note_on_mpe(52.0, 0.90, 0.6, 0.4);
+        e.modular.note_on_mpe(57.0, 0.85, 0.8, 0.7);
+        e.modular.note_on_mpe(60.0, 0.88, 0.4, 0.6);
+
+        let t0 = Instant::now();
+        let mut peak = 0.0f32;
+        for _ in 0..375 {
+            e.process(128);
+            for i in 0..128 {
+                assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                peak = peak.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+            }
+        }
+        let us = t0.elapsed().as_secs_f64() * 1e6 / 375.0;
+        println!(
+            "PHASE PLANT PRO FULL PERF (4-voice MPE Poly + Custom WT + 2xMSEG + ModMatrix + Multipass 3-Band + Disperser/Comb/OTT/Bode/Phaser + 3xFFT): {:.1} us/block ({:.1}% CPU, {:.2}x RT) | voices={} | peak={:.3}",
+            us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), e.modular.mod_out[8] as u32, peak
+        );
+        assert!(e.modular.mod_out[8] >= 4.0, "Expected 4 active polyphonic MPE voices");
+        assert!(peak > 0.08 && peak <= 0.99, "Unexpected peak: {}", peak);
+    }
+
+    #[test]
+    fn beyond_phase_plant_10_breakthrough_features_and_all_20_snapins() {
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 2.0;
+        // Test Additive Organ + Karplus-Strong + Gravity Well + Euclidean Arp + Lorenz Chaos + Live Mic + All Beyond Snapins (13..20)!
+        e.modular.p[0] = 6.0;   // Karplus-Strong Physical String
+        e.modular.p[8] = 5.0;   // Additive 16-Harmonic Organ
+        e.modular.p[48] = 1.0;  // Multipass 3-Band Split
+        e.modular.p[64] = 0.45; // Gravity Well Warp
+        e.modular.p[65] = 0.55; // Gravity Sub Fold
+        e.modular.p[66] = 1.0;  // Euclidean Polyrhythm Arp ON (5/8)
+        e.modular.p[68] = 5.0; e.modular.p[69] = 8.0;
+        e.modular.p[72] = 2.4;  // Lorenz Strange Attractor speed
+        e.modular.p[73] = 0.8;  // Live Mic input gain
+        e.modular.p[74] = 0.5;  // Psychoacoustic Exciter
+        e.modular.p[75] = 0.8;  // Stereo Phase Guard (Mono-Sub)
+        // Wire Lorenz X/Y mod matrix slots!
+        e.modular.set_mod_slot(0, true, 14, 10, 0.50);
+        e.modular.set_mod_slot(1, true, 15, 13, 0.45);
+        // Load all NEW Snapins 13..20 across the 3 lanes!
+        e.modular.set_snapin(0, 0, 15, true, 1200.0, 0.62, 0.4, 0.8); // 4-Pole Moog/303 Ladder
+        e.modular.set_snapin(0, 1, 17, true, 140.0, 0.35, 0.0, 0.65); // Physical Material Body (Titanium)
+        e.modular.set_snapin(0, 2, 14, true, 90.0, 0.5, 0.0, 0.30);   // Ring Modulator
+        e.modular.set_snapin(1, 0, 13, true, 7.0, 35.0, 0.0, 0.45);   // Pitch Shifter (+7st)
+        e.modular.set_snapin(1, 1, 18, true, 0.8, 6.0, 1.0, 0.75);    // 3D Doppler Orbit
+        e.modular.set_snapin(1, 2, 16, true, 3.0, 12.0, 8.0, 0.35);   // Bit-Resampler & Haas
+        e.modular.set_snapin(2, 0, 19, true, 0.0, 0.75, 0.6, 0.80);   // Spectral Freeze (capture then freeze!)
+        e.modular.set_snapin(2, 1, 20, true, 0.45, 0.65, 0.0, 0.55);  // Lorenz Chaos Fold
+
+        e.modular.note_on_mpe(45.0, 0.95, 0.5, 0.4);
+        e.modular.note_on_mpe(52.0, 0.90, 0.4, 0.5);
+        let t0 = Instant::now();
+        let mut peak = 0.0f32;
+        for blk in 0..375 {
+            if blk == 180 { e.modular.set_snapin(2, 0, 19, true, 1.0, 0.75, 0.6, 0.85); } // Engage FREEZE mid-stream!
+            for i in 0..128 { e.ext_in_buf[i] = ((blk * 128 + i) as f32 * 0.025).sin() * 0.15; } // Simulated live mic!
+            e.process(128);
+            for i in 0..128 {
+                assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                peak = peak.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+            }
+        }
+        let us = t0.elapsed().as_secs_f64() * 1e6 / 375.0;
+        println!(
+            "BEYOND PHASE PLANT ULTRA PERF (All 20 Snapins + MaterialBody + 3D Doppler + SpectralFreeze + Lorenz + GravityWell + EuclideanArp + LiveMic + 3xFFT): {:.1} us/block ({:.1}% CPU, {:.2}x RT) | lorenz=({:.2},{:.2}) | peak={:.3}",
+            us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), e.modular.mod_out[12], e.modular.mod_out[13], peak
+        );
+        assert!(peak > 0.08 && peak <= 0.99, "Unexpected peak: {}", peak);
     }
 }

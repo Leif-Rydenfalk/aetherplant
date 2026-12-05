@@ -15,6 +15,8 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.rayHitsPtr = 0;
     this.entitiesPtr = 0;
     this.trackPosPtr = 0;
+    this.modOutPtr = 0;
+    this.extInPtr = 0;
     this.pendingMsgs = [];
     this.pendingPlayer = null; // Coalesce rapid pointermove events -> max 1 raytrace per block!
     this.lastPlayer = { x: 0.5, y: 0.48, z: 0.18, yaw: 0 };
@@ -46,6 +48,8 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           this.rayHitsPtr = this.wasm.aether_ray_hits_ptr ? this.wasm.aether_ray_hits_ptr() : 0;
           this.entitiesPtr = this.wasm.aether_entities_ptr ? this.wasm.aether_entities_ptr() : 0;
           this.trackPosPtr = this.wasm.aether_comp_track_pos_ptr ? this.wasm.aether_comp_track_pos_ptr() : 0;
+          this.modOutPtr = this.wasm.aether_mod_out_ptr ? this.wasm.aether_mod_out_ptr() : 0;
+          this.extInPtr = this.wasm.aether_ext_in_ptr ? this.wasm.aether_ext_in_ptr() : 0;
           this.ready = true;
 
           const txPtr = this.wasm.aether_term_x_ptr();
@@ -140,10 +144,38 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           }
           break;
         case 'note_on':
-          if (w.aether_synth_note_on) w.aether_synth_note_on(+m.midi);
+          if (w.aether_synth_note_on_mpe) w.aether_synth_note_on_mpe(+m.midi, m.vel != null ? +m.vel : 1.0, m.slide || 0, m.press || 0);
+          else if (w.aether_synth_note_on) w.aether_synth_note_on(+m.midi);
           break;
         case 'note_off':
-          if (w.aether_synth_note_off) w.aether_synth_note_off();
+          if (m.midi != null && w.aether_synth_note_off_midi) w.aether_synth_note_off_midi(+m.midi);
+          else if (w.aether_synth_note_off) w.aether_synth_note_off();
+          break;
+        case 'mpe_expr':
+          if (w.aether_synth_mpe_expr) w.aether_synth_mpe_expr(m.midi != null ? +m.midi : -1, +m.bend || 0, +m.slide || 0, +m.press || 0);
+          break;
+        case 'wt_update':
+          if (w.aether_wt_buf_ptr && m.frames) {
+            const ptr = w.aether_wt_buf_ptr();
+            const n = Math.min(2048, m.frames.length);
+            new Float32Array(this.mem.buffer, ptr, n).set(m.frames.subarray ? m.frames.subarray(0, n) : m.frames.slice(0, n));
+          }
+          break;
+        case 'mseg_update':
+          if (w.aether_mseg_buf_ptr && m.points) {
+            const ptr = w.aether_mseg_buf_ptr(m.idx | 0);
+            const n = Math.min(64, m.points.length);
+            new Float32Array(this.mem.buffer, ptr, n).set(m.points.subarray ? m.points.subarray(0, n) : m.points.slice(0, n));
+          }
+          break;
+        case 'mod_set':
+          if (w.aether_mod_set) w.aether_mod_set(m.slot | 0, m.active ? 1 : 0, m.src | 0, m.dst | 0, +m.amt);
+          break;
+        case 'snapin_set':
+          if (w.aether_snapin_set) w.aether_snapin_set(m.lane | 0, m.slot | 0, m.kind | 0, m.enabled !== false ? 1 : 0, +m.p1, +m.p2, +m.p3, +m.mix);
+          break;
+        case 'lane_set':
+          if (w.aether_lane_set) w.aether_lane_set(m.lane | 0, +m.gain, +m.pan, m.mute ? 1 : 0, m.solo ? 1 : 0);
           break;
         case 'load_sample':
           if (w.aether_sample_buf_ptr && w.aether_sample_set_len && m.pcm) {
@@ -247,6 +279,14 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         this.safeApplyMsg(pm);
       }
 
+      // Feed Live Microphone / External Audio Input directly into Rust WASM buffer!
+      if (this.extInPtr) {
+        const ext = new Float32Array(this.mem.buffer, this.extInPtr, n);
+        const inp = _inputs && _inputs[0] && _inputs[0][0];
+        if (inp && inp.length >= n) ext.set(inp.subarray(0, n));
+        else ext.fill(0);
+      }
+
       const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
       this.wasm.aether_process(n);
       const t1 = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -327,6 +367,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 192).slice() : null;
         const entities = this.entitiesPtr ? new Float32Array(buf, this.entitiesPtr, 4).slice() : null;
         const trackPos = this.trackPosPtr ? new Float32Array(buf, this.trackPosPtr, 24).slice() : null;
+        const modOut = this.modOutPtr ? new Float32Array(buf, this.modOutPtr, 16).slice() : null;
         this.port.postMessage({
           type: 'telem',
           agcGain: this.wasm.aether_agc_gain(),
@@ -345,6 +386,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           rayHits,
           entities,
           trackPos,
+          modOut,
           compBeat: this.wasm.aether_comp_beat ? this.wasm.aether_comp_beat() : 0,
           rayMfp: this.wasm.aether_ray_mfp ? this.wasm.aether_ray_mfp() : 6.5,
           farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,

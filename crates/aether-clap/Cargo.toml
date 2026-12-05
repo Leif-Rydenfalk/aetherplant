@@ -1,0 +1,12 @@
+[package]
+name = "aether-clap"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency native CLAP DAW synthesizer plugin (.clap) wrapping Aetherplant Phase-Plant Pro DSP"
+
+[lib]
+name = "aether_clap"
+crate-type = ["cdylib"]
+
+[dependencies]
+aether-ship-dsp = { path = "../aether-ship-dsp" }
