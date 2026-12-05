@@ -184,12 +184,13 @@ pub struct Binaural3D {
     w: usize,
     elev_lp_l: f32,
     elev_lp_r: f32,
+    sm_py: f32,
     sr: f32,
 }
 
 impl Binaural3D {
     pub fn new(sr: f32) -> Self {
-        Self { dl_l: [0.0; 512], dl_r: [0.0; 512], w: 0, elev_lp_l: 0.0, elev_lp_r: 0.0, sr: sr.max(8000.0) }
+        Self { dl_l: [0.0; 512], dl_r: [0.0; 512], w: 0, elev_lp_l: 0.0, elev_lp_r: 0.0, sm_py: 0.48, sr: sr.max(8000.0) }
     }
 
     #[inline(always)]
@@ -215,9 +216,9 @@ impl Binaural3D {
         let wf = self.w as f32;
         let ms = self.sr * 0.001;
         // Floor bounce delay scales with listener height (0.4m .. 3.0m -> 2.3ms .. 9.5ms)
-        let floor_ms = 2.2 + clamp(py, 0.08, 0.92) * 7.2;
-        // Ceiling bounce delay inversely scales with listener height
-        let ceil_ms = 2.2 + (1.0 - clamp(py, 0.08, 0.92)) * 7.2;
+        self.sm_py += (1.0 - (-1.0 / (0.08 * self.sr)).exp()) * (clamp(py, 0.08, 0.92) - self.sm_py);
+        let floor_ms = 2.2 + self.sm_py * 7.2;
+        let ceil_ms = 2.2 + (1.0 - self.sm_py) * 7.2;
 
         // Subtle head-width ITD crossfeed (0.52 ms = ~18cm human head shadow!)
         let itd_samp = 0.52 * ms;

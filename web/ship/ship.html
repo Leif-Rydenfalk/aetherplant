@@ -322,8 +322,8 @@
           </div>
           <div class="row" style="grid-template-columns: 78px 1fr 38px; margin-bottom:2px">
             <label>THROTTLE</label>
-            <input id="hudThrottle" type="range" min="0" max="1" step="0.01" value="0.24" style="accent-color:#e59429" />
-            <span class="val" id="hudThrottleVal">24%</span>
+            <input id="hudThrottle" type="range" min="0" max="1" step="0.01" value="0.00" style="accent-color:#e59429" />
+            <span class="val" id="hudThrottleVal">0%</span>
           </div>
           <div class="thruster-modes" id="thrusterModes">
             <button data-tmode="0" class="active">CRUISE</button>
@@ -342,11 +342,14 @@
 
       <div class="events-bar">
         <div class="btn-row">
-          <button class="trig artillery" data-trig="1">[1] 💥 Artillery</button>
-          <button class="trig laser" data-trig="10">[2] 🛡 Shield Hit</button>
-          <button class="trig artillery" data-trig="11">[3] 🔩 Ricochet</button>
-          <button class="trig artillery" data-trig="12">[4] 🚀 PD Flak</button>
-          <button class="trig chime" data-trig="19">[5] 🌀 Dread Wave</button>
+          <button class="trig artillery" data-trig="1">[1] 💥 155mm + Reload</button>
+          <button class="trig artillery" data-trig="13">[2] ☄️ Railgun + Reload</button>
+          <button class="trig laser" data-trig="20">[3] ⚡ Plasma + Reload</button>
+          <button class="trig artillery" id="btnMgToggle">[G] 🔫 Heavy MG: OFF</button>
+          <button class="trig chime" data-trig="19">[5] 🛠 Metal Collision</button>
+          <button class="trig laser" data-trig="21">[6] 🌌 Gravity Fold</button>
+          <button class="trig" data-trig="22">🤖 Droid</button>
+          <button class="trig" data-trig="23">👾 Alien</button>
         </div>
         <div class="pose-inline">
           <span>Y</span>
@@ -445,10 +448,38 @@
         </div>
       </div>
 
-      <!-- TAB 2: 11 MOVABLE 3D COMBAT & DARK SCI-FI EVENT DOTS -->
+      <!-- TAB 2: WEAPONS, 10-PARAM METAL COLLISION LAB & GRAVITY FOLD -->
       <div class="tab-body" id="tab-combat">
         <div class="card amber">
-          <h3>11 Movable 3D Combat &amp; Dread Dots <span>drag on deck · click to fire</span></h3>
+          <h3>🛠 Huge Metal-to-Metal Scraping Collision <span>10-param procedural lab</span></h3>
+          <div class="inline-2" style="grid-template-columns:repeat(4,1fr);gap:4px">
+            <button data-trig="24" style="font-size:10px;padding:5px 3px">Light Hit</button>
+            <button data-trig="25" style="font-size:10px;padding:5px 3px">Med Hit</button>
+            <button data-trig="26" style="font-size:10px;padding:5px 3px;border-color:rgba(229,148,41,0.5)">Heavy Hit</button>
+            <button data-trig="27" style="font-size:10px;padding:5px 3px;border-color:rgba(217,93,103,0.6);color:#f2a7ae">Catastrophic</button>
+          </div>
+          <div class="inline-2">
+            <button id="btnRandCol" style="font-family:var(--mono);font-size:10.5px;border-color:rgba(229,148,41,0.55);color:#fbd38d">🎲 Randomize &amp; Hit</button>
+            <button data-trig="21" style="font-family:var(--mono);font-size:10.5px;border-color:rgba(94,194,230,0.55);color:#a7def2">🌌 Gravity Fold</button>
+          </div>
+          <div class="row"><label>1. Damage / Duration</label><input type="range" data-p="62" min="0.10" max="1.00" step="0.01" value="0.68" /><span class="val" data-v="62">0.68</span></div>
+          <div class="row"><label>2. Hull Mass / Pitch</label><input type="range" data-p="63" min="0" max="1" step="0.01" value="0.66" /><span class="val" data-v="63">0.66</span></div>
+          <div class="row"><label>3. Scrape Grit / Drive</label><input type="range" data-p="64" min="0" max="1" step="0.01" value="0.68" /><span class="val" data-v="64">0.68</span></div>
+          <div class="row"><label>4. Tritone Dissonance</label><input type="range" data-p="65" min="0" max="1" step="0.01" value="0.62" /><span class="val" data-v="65">0.62</span></div>
+          <div class="row"><label>5. Bow Pressure Swell</label><input type="range" data-p="66" min="0" max="1" step="0.01" value="0.74" /><span class="val" data-v="66">0.74</span></div>
+          <div class="row"><label>6. Rivet-Snap Density</label><input type="range" data-p="67" min="0" max="1" step="0.01" value="0.52" /><span class="val" data-v="67">0.52</span></div>
+          <div class="row"><label>7. Sub-Keel Shock</label><input type="range" data-p="68" min="0" max="1" step="0.01" value="0.78" /><span class="val" data-v="68">0.78</span></div>
+          <div class="row"><label>8. Slip-Stick Drag</label><input type="range" data-p="69" min="0" max="1" step="0.01" value="0.58" /><span class="val" data-v="69">0.58</span></div>
+          <div class="row"><label>9. Ghost Metal Ring</label><input type="range" data-p="70" min="0" max="1" step="0.01" value="0.76" /><span class="val" data-v="70">0.76</span></div>
+          <div class="row"><label>10. Character Rand</label><input type="range" data-p="71" min="0" max="1" step="0.01" value="0.55" /><span class="val" data-v="71">0.55</span></div>
+        </div>
+        <div class="card">
+          <h3>Heavy Weapons, Reloads &amp; Continuous MG <span>click dot or fire</span></h3>
+          <div class="inline-2">
+            <button id="btnMgDock" style="font-family:var(--mono);font-size:10.5px">🔫 Heavy MG: OFF</button>
+            <button data-trig="20" style="font-family:var(--mono);font-size:10.5px;border-color:rgba(94,194,230,0.45)">⚡ Plasma Lance</button>
+          </div>
+          <div class="row"><label>Heavy MG Fire Rate</label><input type="range" data-p="58" min="360" max="840" step="10" value="560" /><span class="val" data-v="58">560</span></div>
           <div class="row"><label>Combat FX Master</label><input type="range" data-p="52" min="0" max="1.6" step="0.01" value="1.28" /><span class="val" data-v="52">1.28</span></div>
           <div class="row"><label>Auto Distant Combat</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.14" /><span class="val" data-v="7">0.14</span></div>
           <div class="panel-grid" id="combatGrid" style="margin-top:8px"></div>
@@ -467,7 +498,9 @@
           <h3>Industrial Rooms, Vents &amp; Ship Thrusters <span>emergent SPL physics</span></h3>
           <div class="row"><label>🏭 Armory Bullet Factory</label><input type="range" data-p="54" min="0" max="1.5" step="0.01" value="1.08" /><span class="val" data-v="54">1.08</span></div>
           <div class="row"><label>⚛️ Reactor &amp; Engine Hum</label><input type="range" data-p="5" min="0" max="1.6" step="0.01" value="1.25" /><span class="val" data-v="5">1.25</span></div>
-          <div class="row"><label>🔥 Ship Thruster Throttle</label><input type="range" data-p="55" min="0" max="1.0" step="0.01" value="0.24" /><span class="val" data-v="55">0.24</span></div>
+          <div class="row"><label>🔥 Ship Thruster Throttle</label><input type="range" data-p="55" min="0" max="1.0" step="0.01" value="0.00" /><span class="val" data-v="55">0.00</span></div>
+          <div class="row"><label>🤖 Roaming Droid Level</label><input type="range" data-p="59" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="59">0.92</span></div>
+          <div class="row"><label>👾 Stalking Alien Level</label><input type="range" data-p="60" min="0" max="1.5" step="0.01" value="0.85" /><span class="val" data-v="60">0.85</span></div>
           <div class="row"><label>💨 Mono AC / Fans / Ducts</label><input type="range" data-p="3" min="0" max="1.6" step="0.01" value="0.86" /><span class="val" data-v="3">0.86</span></div>
           <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
           <div class="row"><label>Sub-Floor Hull Bed</label><input type="range" data-p="11" min="0" max="1.2" step="0.01" value="0.38" /><span class="val" data-v="11">0.38</span></div>
@@ -543,12 +576,12 @@
 <script>
 (() => {
   const ROOMS = [
-    { id: 0, name: 'COMMAND BRIDGE',     short: 'BRIDGE',   x0: 0.26, z0: 0.08, x1: 0.74, z1: 0.28, color: '#5ec2e6', h: 0.38, vent: [0.33, 0.15] },
-    { id: 1, name: 'SPINE CORRIDOR',     short: 'SPINE',    x0: 0.38, z0: 0.28, x1: 0.62, z1: 0.68, color: '#78899c', h: 0.34, vent: [0.50, 0.48] },
-    { id: 2, name: 'CREW QUARTERS',      short: 'QUARTERS', x0: 0.10, z0: 0.30, x1: 0.38, z1: 0.68, color: '#e59429', h: 0.30, vent: [0.18, 0.42] },
-    { id: 3, name: 'ARMORED GUN DECK',   short: 'GUN DECK', x0: 0.62, z0: 0.30, x1: 0.90, z1: 0.50, color: '#d95d67', h: 0.40, vent: [0.78, 0.38] },
-    { id: 4, name: 'ARMORY FACTORY',     short: 'ARMORY',   x0: 0.62, z0: 0.50, x1: 0.90, z1: 0.68, color: '#f97316', h: 0.42, vent: [0.80, 0.60] },
-    { id: 5, name: 'REACTOR & ENGINES',  short: 'REACTOR',  x0: 0.16, z0: 0.68, x1: 0.84, z1: 0.90, color: '#38b288', h: 0.48, vent: [0.26, 0.80] },
+    { id: 0, name: 'COMMAND BRIDGE (25×14×4.2m)',  short: 'BRIDGE 25×14m',   x0: 0.26, z0: 0.08, x1: 0.74, z1: 0.28, color: '#5ec2e6', h: 0.38, vent: [0.33, 0.15] },
+    { id: 1, name: 'SPINE CORRIDOR (13×27×3.8m)',  short: 'SPINE 13×27m',    x0: 0.38, z0: 0.28, x1: 0.62, z1: 0.68, color: '#78899c', h: 0.34, vent: [0.50, 0.48] },
+    { id: 2, name: 'CREW QUARTERS (15×26×2.9m)',   short: 'QUARTERS 15×26m', x0: 0.10, z0: 0.30, x1: 0.38, z1: 0.68, color: '#e59429', h: 0.30, vent: [0.18, 0.42] },
+    { id: 3, name: 'ARMORED GUN DECK (15×14×5.2m)',short: 'GUN DECK 15×14m', x0: 0.62, z0: 0.30, x1: 0.90, z1: 0.50, color: '#d95d67', h: 0.40, vent: [0.78, 0.38] },
+    { id: 4, name: 'ARMORY FACTORY (15×12×5.8m)',  short: 'ARMORY 15×12m',   x0: 0.62, z0: 0.50, x1: 0.90, z1: 0.68, color: '#f97316', h: 0.42, vent: [0.80, 0.60] },
+    { id: 5, name: 'REACTOR CAVERN (35×15×9.5m)',  short: 'REACTOR 35×15m',  x0: 0.16, z0: 0.68, x1: 0.84, z1: 0.90, color: '#38b288', h: 0.48, vent: [0.26, 0.80] },
   ];
   const IR_NAMES = ['BRIDGE', 'SPINE', 'QUARTERS', 'GUN DECK', 'ARMORY', 'REACTOR'];
 
@@ -605,10 +638,16 @@
     { idx: 15, icon: '🔥', label: 'DEBRIS HAIL',  x: 0.62, y: 0.82, z: 0.03, r: 0.16, col: '#fb923c', trig: 16, role: 'Outside canopy shrapnel' },
     { idx: 16, icon: '💨', label: 'BREACH VENT',  x: 0.11, y: 0.48, z: 0.40, r: 0.16, col: '#94a3b8', trig: 17, role: 'Port seam venting' },
     { idx: 17, icon: '⚙️', label: 'RCS BURST',    x: 0.72, y: 0.36, z: 0.96, r: 0.18, col: '#eab308', trig: 18, role: 'Varied thruster burst', hiddenDot: true },
-    { idx: 18, icon: '🌀', label: 'DREAD WAVE',   x: 0.50, y: 0.50, z: 0.50, r: 0.24, col: '#818cf8', trig: 19, role: 'Dark bowed-brass pulse' },
+    { idx: 18, icon: '🛠', label: 'METAL COLLIDE',x: 0.50, y: 0.50, z: 0.50, r: 0.24, col: '#818cf8', trig: 19, role: '10-param metal scrape' },
     { idx: 19, icon: '🌧', label: 'RAIN CANOPY',  x: 0.50, y: 0.88, z: 0.07, r: 0.18, col: '#67e8f9' },
-    // NEW INDUSTRIAL & 8 MONO AC / FAN / VENTILATION DUCT POINTS ACROSS ALL 6 ROOMS!
+    // NEW INDUSTRIAL, BREECH RELOAD, EXTERNAL PLASMA, HEAVY MG, ROAMING DROID, STALKING ALIEN & GRAVITY FOLD!
     { idx: 20, icon: '🏭', label: 'ARMORY LINE',  x: 0.76, y: 0.46, z: 0.59, r: 0.24, col: '#f97316' },
+    { idx: 35, icon: '⚙️', label: 'BREECH LOAD',  x: 0.84, y: 0.45, z: 0.40, r: 0.12, col: '#f59e0b' },
+    { idx: 36, icon: '⚡', label: 'PLASMA LANCE', x: 0.97, y: 0.52, z: 0.34, r: 0.24, col: '#38bdf8', trig: 20, role: 'Outside plasma + reload' },
+    { idx: 37, icon: '🔫', label: '30MM HEAVY MG',x: 0.97, y: 0.54, z: 0.48, r: 0.22, col: '#ef4444' },
+    { idx: 38, icon: '🤖', label: 'DROID-7',      x: 0.50, y: 0.32, z: 0.34, r: 0.14, col: '#5ec2e6', trig: 22, role: 'Roaming emotional droid', entity: 'droid' },
+    { idx: 39, icon: '👾', label: 'HULL ALIEN',   x: 0.32, y: 0.38, z: 0.80, r: 0.16, col: '#38b288', trig: 23, role: 'Stalking alien growls', entity: 'alien' },
+    { idx: 40, icon: '🌌', label: 'GRAVITY FOLD', x: 0.50, y: 0.55, z: 0.50, r: 0.26, col: '#a855f7', trig: 21, role: 'Singularity choir boom' },
     { idx: 22, icon: '❄️', label: 'BRIDGE AC',    x: 0.30, y: 0.88, z: 0.12, r: 0.11, col: '#67e8f9' },
     { idx: 23, icon: '🌀', label: 'PORT LOUVER',  x: 0.24, y: 0.84, z: 0.82, r: 0.16, col: '#38b288' },
     { idx: 30, icon: '💨', label: 'O2 SCRUBBER',  x: 0.70, y: 0.86, z: 0.14, r: 0.10, col: '#67e8f9' },
@@ -642,8 +681,9 @@
     termCount: 20,
     bypassMask: 0,
     thrustersSelected: false,
-    thrustThrottle: 0.24,
+    thrustThrottle: 0.0,
     thrustMode: 0,
+    mgFiring: false,
     player: { x: 0.50, y: 0.48, z: 0.18, yaw: 0 },
     telem: {
       agcGain: 1.0, curRoom: 0, activeTerminals: 0, curRt60: 0.68,
@@ -779,7 +819,7 @@
       if (inp) inp.value = v;
       const sp = document.querySelector(`.val[data-v="${idx}"]`);
       if (sp) {
-        if (idx === 2 || idx === 4 || idx === 15) sp.textContent = String(Math.round(v));
+        if (idx === 2 || idx === 4 || idx === 15 || idx === 58) sp.textContent = String(Math.round(v));
         else if (idx === 35) sp.textContent = v.toFixed(1);
         else sp.textContent = v.toFixed(2);
       }
@@ -798,6 +838,7 @@
     list.push([34, parseFloat(document.getElementById('selIrMode').value)]);
     list.push([45, state.bypassMask]);
     list.push([56, state.thrustMode]);
+    list.push([57, state.mgFiring ? 1 : 0]);
     sendWorklet({ type: 'params', list });
     sendWorklet({ type: 'player', ...state.player });
     sendWorklet({ type: 'layout', mode: state.musicLayout });
@@ -834,8 +875,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=67_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=67_' + ts),
+        fetch('aether_ship.wasm?v=68_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=68_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
@@ -923,7 +964,15 @@
 
     const agcDb = 20 * Math.log10(Math.max(0.05, t.agcGain));
     document.getElementById('hudAgc').textContent = (agcDb >= 0 ? '+' : '') + agcDb.toFixed(1) + ' dB';
-    document.getElementById('hudCpu').textContent = t.blockUs > 0 ? `${t.blockUs.toFixed(0)} µs` : '3× FFT';
+    document.getElementById('hudCpu').textContent = t.blockUs > 0 ? `${t.blockUs.toFixed(0)} µs` : '41 SRC · 3×FFT';
+
+    // Sync live autonomous roaming Droid-7 & Stalking Alien positions onto the ship blueprint!
+    if (t.entities && t.entities.length >= 4) {
+      const dr = OBJS.find((x) => x.idx === 38);
+      const al = OBJS.find((x) => x.idx === 39);
+      if (dr) { dr.x = t.entities[0]; dr.z = t.entities[1]; }
+      if (al) { al.x = t.entities[2]; al.z = t.entities[3]; }
+    }
 
     document.querySelectorAll('.room-btn').forEach((b) => {
       b.classList.toggle('active', parseInt(b.dataset.room, 10) === t.curRoom);
@@ -1019,6 +1068,32 @@
   document.getElementById('btnThrustPulse').addEventListener('click', () => fireTrigger(18));
   document.getElementById('btnThrustCut').addEventListener('click', () => setParam(55, 0.0, true));
 
+  function toggleHeavyMg() {
+    if (!state.running) startEngine();
+    state.mgFiring = !state.mgFiring;
+    setParam(57, state.mgFiring ? 1 : 0, false);
+    for (const id of ['btnMgToggle', 'btnMgDock']) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.toggle('active', state.mgFiring);
+        el.textContent = (id === 'btnMgToggle' ? '[G] ' : '') + (state.mgFiring ? '🔫 Heavy MG: FIRING' : '🔫 Heavy MG: OFF');
+      }
+    }
+    document.getElementById('panelToast').textContent = state.mgFiring ? '🔫 30MM HEAVY ROTARY MG ENGAGED — CONTINUOUS FIRE + BELT FEED!' : '🔫 30MM HEAVY MG CEASE FIRE';
+  }
+  document.getElementById('btnMgToggle').addEventListener('click', toggleHeavyMg);
+  document.getElementById('btnMgDock').addEventListener('click', toggleHeavyMg);
+
+  document.getElementById('btnRandCol').addEventListener('click', () => {
+    if (!state.running) startEngine();
+    for (let pid = 62; pid <= 71; pid++) {
+      const val = pid === 62 ? +(0.20 + Math.random() * 0.80).toFixed(2) : +(0.12 + Math.random() * 0.86).toFixed(2);
+      setParam(pid, val, true);
+    }
+    fireTrigger(19);
+    document.getElementById('panelToast').textContent = '🎲 RANDOMIZED ALL 10 METAL COLLISION PARAMETERS & TRIGGERED!';
+  });
+
   document.getElementById('btnDoors').addEventListener('click', (e) => {
     state.doorsSealed = !state.doorsSealed;
     e.target.classList.toggle('active', state.doorsSealed);
@@ -1101,10 +1176,11 @@
   function fireTrigger(kind) {
     if (!state.running) startEngine();
     sendWorklet({ type: 'trigger', kind, vel: 1.0 });
-    const srcIdx = kind >= 10 && kind <= 19 ? (kind - 1) : (kind === 1 || kind === 2 ? 3 : kind === 3 ? 4 : kind === 4 ? 0 : 5);
-    const o = OBJS[srcIdx] || OBJS[3];
+    const srcIdx = kind >= 10 && kind <= 19 ? (kind - 1)
+      : (kind === 1 || kind === 2 ? 3 : kind === 20 ? 36 : kind === 21 ? 40 : kind === 22 ? 38 : kind === 23 ? 39 : kind >= 24 && kind <= 27 ? 18 : kind === 3 ? 4 : kind === 4 ? 0 : 5);
+    const o = OBJS.find((x) => x.idx === srcIdx) || OBJS[3];
     state.pulses.push({ x: o.x, y: o.y, z: o.z, col: o.col, t: 0, maxR: kind >= 10 || kind <= 2 ? 0.45 : 0.24 });
-    document.getElementById('panelToast').textContent = `${o.icon} ${o.label} FIRED — RAYTRACED THROUGH DECK & DOORS`;
+    document.getElementById('panelToast').textContent = `${o.icon} ${o.label} TRIGGERED — 64×6 CONE RAYTRACED THROUGH DECK`;
   }
   document.querySelectorAll('[data-trig]').forEach((btn) => {
     btn.addEventListener('click', () => fireTrigger(parseInt(btn.dataset.trig, 10)));
@@ -1140,8 +1216,9 @@
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     state.keys[e.key.toLowerCase()] = true;
-    const keyMap = { '1': 1, '2': 10, '3': 11, '4': 12, '5': 19 };
+    const keyMap = { '1': 1, '2': 13, '3': 20, '4': 12, '5': 19, '6': 21 };
     if (keyMap[e.key]) fireTrigger(keyMap[e.key]);
+    if (e.key.toLowerCase() === 'g') toggleHeavyMg();
     if (e.key === ' ') { e.preventDefault(); startEngine(); }
   });
   window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
@@ -1497,9 +1574,9 @@
         ctx.beginPath(); ctx.moveTo(floor.sx, floor.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
         ctx.setLineDash([]);
       }
-      // Animated plasma exhaust plume firing OUTWARD from every active outside-hull thruster!
+      // Animated plasma exhaust plume firing OUTWARD from every active outside-hull thruster (0% idle = OFF!)
       if (o.thruster != null) {
-        const thrustLv = Math.min(1.15, (o.thruster < 2 ? 0.10 : 0.0) + state.thrustThrottle * tWeights[o.thruster]);
+        const thrustLv = state.thrustThrottle <= 0.006 ? 0.0 : Math.min(1.15, state.thrustThrottle * tWeights[o.thruster]);
         if (thrustLv > 0.04) {
           const flick = 0.82 + 0.26 * Math.sin(tSec * (28 + o.thruster * 7));
           const len = (0.04 + thrustLv * 0.095) * flick;

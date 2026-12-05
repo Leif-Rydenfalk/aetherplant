@@ -1038,6 +1038,7 @@ pub const NUM_THRUSTERS: usize = 6;
 pub struct ShipThrusterArray {
     level: [f32; NUM_THRUSTERS],
     ph1: [f32; NUM_THRUSTERS],
+    #[allow(dead_code)]
     ph2: [f32; NUM_THRUSTERS],
     base_hz: [f32; NUM_THRUSTERS],
     turb_ph: [f32; NUM_THRUSTERS],
@@ -1051,9 +1052,10 @@ pub struct ShipThrusterArray {
 impl ShipThrusterArray {
     pub fn new(sr: f32) -> Self {
         let s = sr.max(8000.0);
-        let base_hz = [35.5, 39.2, 64.0, 70.5, 51.0, 56.5];
+        // Deep realistic reaction-chamber & nozzle resonance bands (NO buzzy synth pitches!)
+        let base_hz = [29.0, 32.5, 58.0, 62.0, 44.0, 48.0];
         Self {
-            level: [0.14, 0.14, 0.04, 0.04, 0.04, 0.04],
+            level: [0.0; NUM_THRUSTERS], // STRICTLY SILENT AT IDLE (0.0!)
             ph1: [0.0, 1.3, 2.1, 0.5, 3.4, 1.9],
             ph2: [0.4, 2.2, 0.8, 1.7, 2.9, 0.2],
             base_hz,
@@ -1061,9 +1063,9 @@ impl ShipThrusterArray {
             lp1: [Lp1::default(); NUM_THRUSTERS],
             lp2: [Lp1::default(); NUM_THRUSTERS],
             body_m: [
-                ResModal::new(42.0, 0.65, s), ResModal::new(46.5, 0.65, s),
-                ResModal::new(78.0, 0.35, s), ResModal::new(84.0, 0.35, s),
-                ResModal::new(62.0, 0.45, s), ResModal::new(68.0, 0.45, s),
+                ResModal::new(34.0, 0.72, s), ResModal::new(38.0, 0.72, s),
+                ResModal::new(66.0, 0.28, s), ResModal::new(72.0, 0.28, s),
+                ResModal::new(50.0, 0.42, s), ResModal::new(55.0, 0.42, s),
             ],
             rng: RngC::new(0x7480_5701),
             sr: s,
@@ -1071,55 +1073,61 @@ impl ShipThrusterArray {
     }
 
     /// Tick all 6 outside-hull ship thrusters!
-    /// `throttle`: 0.0..1.0 master thruster command
-    /// `mode`: 0=Cruise/Idle, 1=Main Aft Burn, 2=Retro Bow Brake, 3=Strafe Port, 4=Strafe Stbd, 5=Full All-Axis Burn
+    /// - STRICTLY SILENT when throttle == 0.0 (idle = 0.0!)
+    /// - Aft Main Engines (0,1): Colossal Saturn-V / Epstein-drive broadband reaction-chamber rumble + hull shudder!
+    /// - Lateral & Bow RCS (2..5): Realistic pulsed high-pressure cold-gas / plasma attitude bursts + valve hiss!
     #[inline(always)]
     pub fn tick_all(&mut self, throttle: f32, mode: u32, out: &mut [f32; NUM_THRUSTERS]) {
         let sr = self.sr;
         let dt = 1.0 / sr;
-        let th = clamp(throttle, 0.0, 1.0);
-        // Smooth turbine spool-up / spool-down inertia (~280ms -> ZERO clicks!)
-        let spool = 1.0 - (-1.0 / (0.28 * sr)).exp();
+        let th = if throttle <= 0.006 { 0.0 } else { clamp(throttle, 0.0, 1.0) };
+        let spool = 1.0 - (-1.0 / (0.32 * sr)).exp();
 
         let weights: [f32; NUM_THRUSTERS] = match mode {
-            1 => [1.00, 1.00, 0.18, 0.18, 0.10, 0.10], // Main Aft Burn
-            2 => [0.22, 0.22, 0.32, 0.32, 1.00, 1.00], // Retro Bow Brake
-            3 => [0.35, 0.35, 0.12, 1.00, 0.25, 0.60], // Strafe Port (fire Starboard RCS!)
-            4 => [0.35, 0.35, 1.00, 0.12, 0.60, 0.25], // Strafe Starboard (fire Port RCS!)
-            5 => [1.00, 1.00, 0.92, 0.92, 0.96, 0.96], // Full All-Axis Emergency Burn
-            _ => [0.38, 0.38, 0.20, 0.20, 0.22, 0.22], // Cruise / Balanced All-Ship Control
+            1 => [1.00, 1.00, 0.00, 0.00, 0.00, 0.00], // Main Aft Fusion Burn ONLY
+            2 => [0.00, 0.00, 0.25, 0.25, 1.00, 1.00], // Retro Bow Braking Burn
+            3 => [0.25, 0.25, 0.00, 1.00, 0.15, 0.65], // Strafe Port (fire Starboard RCS!)
+            4 => [0.25, 0.25, 1.00, 0.00, 0.65, 0.15], // Strafe Starboard (fire Port RCS!)
+            5 => [1.00, 1.00, 0.90, 0.90, 0.95, 0.95], // Full All-Axis Emergency Burn
+            _ => [0.85, 0.85, 0.35, 0.35, 0.45, 0.45], // Balanced All-Ship Maneuver
         };
 
         for k in 0..NUM_THRUSTERS {
-            // Subtle idle thermal standby floor (0.08 on main aft engines) + smooth commanded thrust!
-            let idle = if k < 2 { 0.10 } else { 0.0 };
-            let target = clamp(idle + th * weights[k], 0.0, 1.15);
+            let target = clamp(th * weights[k], 0.0, 1.15);
             self.level[k] += spool * (target - self.level[k]);
             let lv = self.level[k];
-            if lv < 0.004 {
+            if lv < 0.002 {
+                self.level[k] = if target == 0.0 { 0.0 } else { lv };
                 out[k] = 0.0;
                 continue;
             }
 
-            // Rich procedural pitch-rise + turbulent combustion flutter unique to EACH nozzle!
-            self.turb_ph[k] += TAU * (0.9 + (k as f32) * 0.37 + lv * 3.8) * dt;
-            let flutter = 0.82 + 0.18 * self.turb_ph[k].sin() + 0.08 * (self.turb_ph[k] * 2.71).sin();
-            let f1 = self.base_hz[k] * (0.78 + 0.48 * lv) * (1.0 + 0.03 * (self.turb_ph[k] * 1.4).sin());
-            let f2 = f1 * (1.498 + (k as f32) * 0.02);
-            self.ph1[k] += TAU * f1 * dt;
-            self.ph2[k] += TAU * f2 * dt;
-
-            // Turbulent exhaust roar + warm sub-harmonic plasma core
+            // Broadband turbulent rocket combustion roar (realistic spacecraft thrust through steel hull!)
+            self.turb_ph[k] += TAU * (1.2 + (k as f32) * 0.43 + lv * 4.5) * dt;
+            if self.turb_ph[k] > TAU * 64.0 { self.turb_ph[k] -= TAU * 64.0; }
             let raw_n = self.rng.s();
-            let roar_cut = 110.0 + 280.0 * lv * flutter;
-            let exhaust = self.lp1[k].tick(raw_n, roar_cut, sr);
-            let sub_roar = self.lp2[k].tick(exhaust, 165.0 + 95.0 * lv, sr);
-            let core = self.ph1[k].sin() * 0.58 + self.ph2[k].sin() * 0.28 + (self.ph1[k] * 3.0).sin() * 0.14;
-            let body = self.body_m[k].tick(exhaust * 0.55 + core * 0.25) * 0.85;
+            // Stochastic combustion crackle-roar modulation (characteristic heavy rocket exhaust texture!)
+            let turb = 0.72 + 0.22 * self.turb_ph[k].sin() + 0.12 * (self.turb_ph[k] * 2.37).sin();
 
-            let sig = (core * 0.52 + sub_roar * 1.35 + body * 0.65) * flutter;
-            // Warm physical exhaust saturation -> huge visceral bass rumble without digital crackle!
-            out[k] = material_clash(sig * (0.85 + 0.85 * lv), 1.45) * lv * 0.88;
+            if k < 2 {
+                // MAIN AFT FUSION ENGINES: deep broadband 24-110 Hz plasma roar + magnetic nozzle sub-throb!
+                let f_sub = self.base_hz[k] * (0.88 + 0.28 * lv);
+                self.ph1[k] += TAU * f_sub * dt;
+                if self.ph1[k] > TAU * 64.0 { self.ph1[k] -= TAU * 64.0; }
+                let roar1 = self.lp1[k].tick(raw_n, 145.0 + 160.0 * lv * turb, sr);
+                let roar2 = self.lp2[k].tick(roar1, 95.0 + 85.0 * lv, sr) * 2.25;
+                let nozzle = self.body_m[k].tick(roar1 * 0.65) * 0.95;
+                let sub_rumble = self.ph1[k].sin() * 0.34 * turb;
+                let sig = (roar2 + nozzle + sub_rumble) * turb;
+                out[k] = material_clash(sig * (0.85 + 0.75 * lv), 1.35) * lv * 0.95;
+            } else {
+                // LATERAL & BOW RCS THRUSTERS: realistic pulsed high-pressure gas/plasma attitude jets!
+                let pulse_env = 0.45 + 0.55 * (0.5 + 0.5 * (self.turb_ph[k] * 1.15).sin()).powf(1.8);
+                let jet1 = self.lp1[k].tick(raw_n, 240.0 + 320.0 * lv * pulse_env, sr);
+                let jet2 = self.lp2[k].tick(jet1, 165.0 + 120.0 * lv, sr) * 1.95;
+                let mount = self.body_m[k].tick(jet1 * 0.55) * 0.80;
+                out[k] = material_clash((jet2 + mount) * pulse_env * 1.15, 1.30) * lv * 0.82;
+            }
         }
     }
 }

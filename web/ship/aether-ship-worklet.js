@@ -13,6 +13,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.roomWPtr = 0;
     this.panelActPtr = 0;
     this.rayHitsPtr = 0;
+    this.entitiesPtr = 0;
     this.pendingMsgs = [];
     this.pendingPlayer = null; // Coalesce rapid pointermove events -> max 1 raytrace per block!
     this.lastPlayer = { x: 0.5, y: 0.48, z: 0.18, yaw: 0 };
@@ -42,6 +43,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           this.roomWPtr = this.wasm.aether_room_weights_ptr ? this.wasm.aether_room_weights_ptr() : 0;
           this.panelActPtr = this.wasm.aether_panel_activity_ptr ? this.wasm.aether_panel_activity_ptr() : 0;
           this.rayHitsPtr = this.wasm.aether_ray_hits_ptr ? this.wasm.aether_ray_hits_ptr() : 0;
+          this.entitiesPtr = this.wasm.aether_entities_ptr ? this.wasm.aether_entities_ptr() : 0;
           this.ready = true;
 
           const txPtr = this.wasm.aether_term_x_ptr();
@@ -232,6 +234,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         const roomWeights = this.roomWPtr ? new Float32Array(buf, this.roomWPtr, 6).slice() : null;
         const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
         const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 192).slice() : null;
+        const entities = this.entitiesPtr ? new Float32Array(buf, this.entitiesPtr, 4).slice() : null;
         this.port.postMessage({
           type: 'telem',
           agcGain: this.wasm.aether_agc_gain(),
@@ -248,6 +251,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           roomWeights,
           panelAct,
           rayHits,
+          entities,
           rayMfp: this.wasm.aether_ray_mfp ? this.wasm.aether_ray_mfp() : 6.5,
           farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,
         });

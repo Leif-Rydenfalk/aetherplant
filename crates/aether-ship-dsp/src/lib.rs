@@ -12,6 +12,8 @@ pub mod conv;
 pub mod fx;
 pub mod raytrace;
 pub mod combat_ambience;
+pub mod weapons_entities;
+use weapons_entities::{HeavyWeaponExtras, MetalCollisionEngine, RoamingDroidEngine, SingularityChoirEngine, StalkingAlienEngine};
 use conv::{CONV_BLOCK, BODY_PARTS, BOOTH_PARTS, ROOM_PARTS, NUM_SPACE_BANKS, StereoIrBank, StereoUpols, synth_physical_ir};
 use fx::{Binaural3D, CinemaEqWidth, CleanMasterDynamics, HullLife, ShimmerHalo, SpaceChorus, StereoStudioStack, warm_tape_sat};
 use raytrace::{ListenerRayField, trace_listener_space, trace_source_to_listener};
@@ -20,7 +22,7 @@ use combat_ambience::{ArmoryFactoryEngine, BridgeAmbienceEngine, CombatBank, Con
 const TAU: f32 = 2.0 * PI;
 const MAX_BLOCK: usize = 512;
 pub const NUM_TERMINALS: usize = 20;
-pub const NUM_OBJECTS: usize = 35; // 0..29 + 30..34 extra mono AC/Fan/Duct units across all 6 rooms!
+pub const NUM_OBJECTS: usize = 41; // 0..34 + 35:BreechReload, 36:PlasmaLance, 37:HeavyMG, 38:RoamingDroid, 39:StalkingAlien, 40:GravityFold
 
 #[inline(always)]
 fn clamp(x: f32, lo: f32, hi: f32) -> f32 {
@@ -624,7 +626,23 @@ pub const P_COMP_AMOUNT: usize = 53;       // Autonomous 3-Band Auto-Mixer Stren
 pub const P_ARMORY_LEVEL: usize = 54;      // Armory Munitions Factory Continuous Machinery
 pub const P_THRUST_THROTTLE: usize = 55;   // Ship Thruster Array Master Throttle (0..1)
 pub const P_THRUST_MODE: usize = 56;       // 0=All-Cruise, 1=Main Aft, 2=Retro Bow, 3=Strafe Port, 4=Strafe Stbd, 5=Full All-Axis
-pub const NUM_PARAMS: usize = 57;
+pub const P_MG_FIRE: usize = 57;           // Continuous 30mm Heavy Machine Gun ON/OFF
+pub const P_MG_RPM: usize = 58;            // Heavy Machine Gun Fire Rate (360..840 RPM)
+pub const P_DROID_LEVEL: usize = 59;       // Roaming Maintenance Droid Level
+pub const P_ALIEN_LEVEL: usize = 60;       // Stalking Hull Alien Level
+pub const P_ENTITIES_ROAM: usize = 61;     // Autonomous Patrol Roaming ON/OFF
+// 10 Live Shaping Parameters for Huge Metal-to-Metal Scraping Collision (evolved from Dread Wave!)
+pub const P_COL_DAMAGE: usize = 62;
+pub const P_COL_MASS: usize = 63;
+pub const P_COL_GRIT: usize = 64;
+pub const P_COL_DISSONANCE: usize = 65;
+pub const P_COL_BOW: usize = 66;
+pub const P_COL_RIVETS: usize = 67;
+pub const P_COL_SUB: usize = 68;
+pub const P_COL_BEND: usize = 69;
+pub const P_COL_RING: usize = 70;
+pub const P_COL_RAND: usize = 71;
+pub const NUM_PARAMS: usize = 72;
 
 pub struct AetherShipEngine {
     sr: f32,
@@ -639,6 +657,7 @@ pub struct AetherShipEngine {
     pub cur_room: usize,
     // Smoothly interpolated current room acoustics (ZERO jumps!)
     cur_rt60: f32,
+    sm_rt60: f32,
     cur_steel: f32,
     cur_lp: f32,
 
@@ -731,6 +750,8 @@ pub struct AetherShipEngine {
     booth_conv: StereoUpols,
     room_conv: StereoUpols,
     pub room_weights: [f32; NUM_SPACE_BANKS],
+    sm_room_weights: [f32; NUM_SPACE_BANKS],
+    pub entity_xy: [f32; 4],
     pub ir_env64: [f32; 64],
 
     // v2 Modular FX Rack & 3D Binaural / Cosmic Shimmer / Living Hull
@@ -751,6 +772,12 @@ pub struct AetherShipEngine {
     bridge_amb: BridgeAmbienceEngine,
     thrusters: ShipThrusterArray,
     hvac: ShipHvacNetwork,
+    heavy_extras: HeavyWeaponExtras,
+    droid: RoamingDroidEngine,
+    alien: StalkingAlienEngine,
+    metal_col: MetalCollisionEngine,
+    gravity_fold: SingularityChoirEngine,
+    entity_sync_t: f32,
 
     // Scratch buffers (flat WASM memory -> zero alloc!)
     pub out_l: [f32; MAX_BLOCK],
@@ -837,8 +864,23 @@ impl AetherShipEngine {
         p[P_COMBAT_LEVEL] = 1.28;
         p[P_COMP_AMOUNT] = 0.62;
         p[P_ARMORY_LEVEL] = 1.08;
-        p[P_THRUST_THROTTLE] = 0.24;
+        p[P_THRUST_THROTTLE] = 0.0; // STRICTLY SILENT AT IDLE!
         p[P_THRUST_MODE] = 0.0;
+        p[P_MG_FIRE] = 0.0;
+        p[P_MG_RPM] = 560.0;
+        p[P_DROID_LEVEL] = 0.92;
+        p[P_ALIEN_LEVEL] = 0.85;
+        p[P_ENTITIES_ROAM] = 1.0;
+        p[P_COL_DAMAGE] = 0.68;
+        p[P_COL_MASS] = 0.66;
+        p[P_COL_GRIT] = 0.68;
+        p[P_COL_DISSONANCE] = 0.62;
+        p[P_COL_BOW] = 0.74;
+        p[P_COL_RIVETS] = 0.52;
+        p[P_COL_SUB] = 0.78;
+        p[P_COL_BEND] = 0.58;
+        p[P_COL_RING] = 0.76;
+        p[P_COL_RAND] = 0.55;
 
         let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
         let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
@@ -897,12 +939,20 @@ impl AetherShipEngine {
             ObjSpatial::mono_duct(0.82, 0.86, 0.36, 5.0,  85.0, 0.56, 0.42), // 32: Gun Deck Cordite Fume Extractor Fan
             ObjSpatial::mono_duct(0.84, 0.86, 0.62, 5.5,  88.0, 0.62, 0.48), // 33: Armory Industrial Fume Hood & Air Tank
             ObjSpatial::mono_duct(0.76, 0.84, 0.82, 6.0,  89.0, 0.66, 0.52), // 34: Reactor Stbd Turbine Cooling Blower
+            // 35..40: Breech Reload, External Plasma Lance, Continuous Heavy MG, Roaming Droid, Stalking Alien, Gravity Fold!
+            ObjSpatial::new(0.84, 0.45, 0.40, 4.0,  98.0, 0.58, 0.75), // 35: Gun Deck Armored Breech Autoloader & Chamber Reload
+            ObjSpatial::new(0.97, 0.52, 0.34, 12.0, 142.0, 0.94, 1.45), // 36: External Plasma Lance Cannon (Outside Hull!)
+            ObjSpatial::new(0.97, 0.54, 0.48, 9.0,  138.0, 0.90, 1.35), // 37: External Continuous 30mm Heavy MG (Outside Hull!)
+            ObjSpatial::new(0.50, 0.32, 0.34, 1.6,  84.0, 0.22, 0.25), // 38: Autonomous Roaming Maintenance Droid (DROID-7!)
+            ObjSpatial::new(0.32, 0.38, 0.80, 2.4,  94.0, 0.68, 0.55), // 39: Autonomous Stalking Hull Alien!
+            ObjSpatial::new(0.50, 0.55, 0.50, 18.0, 122.0, 0.85, 1.40), // 40: Quantum Gravity Fold / Singularity Resonance!
         ];
 
         let mut eng = Self {
             sr: s, t: 0.0, rng: Rng::new(20261205), params: p,
             px: 0.50, py: 0.48, pz: 0.19, pyaw: 0.0, cur_room: 0,
-            cur_rt60: 0.72, cur_steel: 0.40, cur_lp: 8600.0,
+            cur_rt60: 0.72,
+            sm_rt60: 0.92, cur_steel: 0.40, cur_lp: 8600.0,
             terminals: TerminalSwarm100::new(s),
             objs,
             cn_vent: ColoredNoise::default(), cn_pump: ColoredNoise::default(),
@@ -955,6 +1005,8 @@ impl AetherShipEngine {
             booth_conv: StereoUpols::new(BOOTH_PARTS, 512),
             room_conv:  StereoUpols::new(ROOM_PARTS, ((0.048 * s) as usize).max(2048)),
             room_weights: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            sm_room_weights: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            entity_xy: [0.50, 0.34, 0.32, 0.80],
             ir_env64: [0.0; 64],
             shimmer: ShimmerHalo::new(s),
             chorus: SpaceChorus::new(s),
@@ -973,6 +1025,12 @@ impl AetherShipEngine {
             bridge_amb: BridgeAmbienceEngine::new(s),
             thrusters: ShipThrusterArray::new(s),
             hvac: ShipHvacNetwork::new(s),
+            heavy_extras: HeavyWeaponExtras::new(s),
+            droid: RoamingDroidEngine::new(s),
+            alien: StalkingAlienEngine::new(s),
+            metal_col: MetalCollisionEngine::new(s),
+            gravity_fold: SingularityChoirEngine::new(s),
+            entity_sync_t: 0.0,
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
             dry_buf_l: [0.0; CONV_BLOCK], dry_buf_r: [0.0; CONV_BLOCK],
@@ -1037,8 +1095,8 @@ impl AetherShipEngine {
     }
 
     fn room_signed_dist(r: &RoomDef, x: f32, z: f32) -> f32 {
-        let dx = (r.x0 - x).max(0.0).max(x - r.x1) * 28.0;
-        let dz = (r.z0 - z).max(0.0).max(z - r.z1) * 22.0;
+        let dx = (r.x0 - x).max(0.0).max(x - r.x1) * raytrace::BASE_SHIP_W_M;
+        let dz = (r.z0 - z).max(0.0).max(z - r.z1) * raytrace::BASE_SHIP_L_M;
         (dx * dx + dz * dz).sqrt()
     }
 
@@ -1102,8 +1160,8 @@ impl AetherShipEngine {
             let o = &mut self.objs[i];
             let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, room_scale, o.spl_db, o.bass_weight, o.size_m, &self.ray_field);
 
-            let dx = (rp.eff_x - self.px) * 28.0 * room_scale;
-            let dz = (rp.eff_z - self.pz) * 22.0 * room_scale;
+            let dx = (rp.eff_x - self.px) * raytrace::BASE_SHIP_W_M * room_scale;
+            let dz = (rp.eff_z - self.pz) * raytrace::BASE_SHIP_L_M * room_scale;
             let _dy = if mode_3d { (o.y - self.py) * 3.8 * room_scale } else { 0.0 };
             let eff_dist = rp.path_dist_m.max(0.45);
 
@@ -1155,6 +1213,7 @@ impl AetherShipEngine {
                     (false, 2) => (118.0, 30.0, 56.0, 118.0, 4.4),
                     (false, _) => (94.0, 24.0, 42.0, 90.0, 5.0),
                 };
+                self.heavy_extras.trigger_reload(0); // Automatic 155mm breech chamber reload inside Gun Deck!
                 if let Some(slot) = self.battles.iter_mut().find(|v| !v.active) {
                     *slot = BattleVoice {
                         active: true, age: 0.0, dur,
@@ -1200,8 +1259,32 @@ impl AetherShipEngine {
                     }
                 }
             }
-            10..=19 => {
+            10..=18 => {
                 self.combat_bank.trigger((kind - 10) as usize, vel);
+                if kind == 13 { self.heavy_extras.trigger_reload(1); } // Railgun sabot chamber reload!
+            }
+            19 => { // 19: HUGE METAL-TO-METAL SCRAPING COLLISION (10 live parameters!)
+                let cp = self.collision_params10();
+                self.metal_col.trigger(vel, None, &cp);
+            }
+            20 => { // 20: External Plasma Lance Cannon (+ automatic thermal-cell chamber reload!)
+                self.heavy_extras.trigger_plasma_lance(vel);
+            }
+            21 => { // 21: BRAND-NEW SIGNATURE SOUND — Quantum Gravity Fold / Singularity Resonance!
+                self.gravity_fold.trigger(vel);
+            }
+            22 => { // 22: Roaming Droid Emotional Reaction (mood from vel or random!)
+                let m = if vel >= 1.5 { Some(((vel - 2.0).round() as u8) % 6) } else { None };
+                self.droid.trigger_emotion(m);
+            }
+            23 => { // 23: Stalking Alien Vocalization (growl / hiss / clicks / hunting roar!)
+                let k = if vel >= 1.5 { Some(((vel - 2.0).round() as u8) % 4) } else { None };
+                self.alien.trigger_vocal(k);
+            }
+            24..=27 => { // 24..27: Damage-scaled Metal Collision Hits (Light 0.18 / Med 0.45 / Heavy 0.76 / Catastrophic 1.0!)
+                let dmg = match kind { 24 => 0.18, 25 => 0.45, 26 => 0.76, _ => 1.00 };
+                let cp = self.collision_params10();
+                self.metal_col.trigger(vel, Some(dmg), &cp);
             }
             _ => {}
         }
@@ -1263,6 +1346,22 @@ impl AetherShipEngine {
         }
     }
 
+    #[inline(always)]
+    fn collision_params10(&self) -> [f32; 10] {
+        [
+            self.params[P_COL_DAMAGE],
+            self.params[P_COL_MASS],
+            self.params[P_COL_GRIT],
+            self.params[P_COL_DISSONANCE],
+            self.params[P_COL_BOW],
+            self.params[P_COL_RIVETS],
+            self.params[P_COL_SUB],
+            self.params[P_COL_BEND],
+            self.params[P_COL_RING],
+            self.params[P_COL_RAND],
+        ]
+    }
+
     /// Process `n` stereo frames (<= MAX_BLOCK) into `self.out_l[0..n]` & `self.out_r[0..n]`!
     pub fn process(&mut self, n: usize) {
         let n = n.min(MAX_BLOCK);
@@ -1317,7 +1416,48 @@ impl AetherShipEngine {
         let iso_damp = clamp(self.params[P_ISOGRID_DAMP], 0.0, 1.0);
         let stow_damp = clamp(self.params[P_STOWAGE_DAMP], 0.0, 1.0);
         let disp = clamp(self.params[P_DISPERSION], 0.0, 1.0);
-        let fdn_fb = clamp((-6.9 * 0.052 / self.cur_rt60.max(0.30)).exp(), 0.25, 0.90);
+        // Smooth block-level RT60 & 6-room FFT IR weights -> ZERO walking/morphing artifacts!
+        let blk_slew = 1.0 - (-block_dt / 0.12).exp();
+        self.sm_rt60 += blk_slew * (self.cur_rt60 - self.sm_rt60);
+        for k in 0..NUM_SPACE_BANKS {
+            self.sm_room_weights[k] += blk_slew * (self.room_weights[k] - self.sm_room_weights[k]);
+        }
+        // Advance autonomous roaming Maintenance Droid & Stalking Alien patrols (~12Hz spatial ray-refresh!)
+        let roam = self.params[P_ENTITIES_ROAM] >= 0.5;
+        let dm = self.droid.update_patrol(block_dt, roam);
+        let am = self.alien.update_patrol(block_dt, roam);
+        self.entity_xy = [self.droid.x, self.droid.z, self.alien.x, self.alien.z];
+        self.entity_sync_t += block_dt;
+        if (dm || am) && self.entity_sync_t >= 0.085 {
+            self.entity_sync_t = 0.0;
+            self.objs[38].x = self.droid.x; self.objs[38].z = self.droid.z;
+            self.objs[39].x = self.alien.x; self.objs[39].z = self.alien.z;
+            // Lightweight spatial refresh for the 2 moving entities using the ALREADY-TRACED 64x6 ray_field!
+            let sealed = self.params[P_DOORS_SEALED] > 0.5;
+            let room_scale = clamp(self.params[P_ROOM_SCALE], 0.45, 2.50);
+            let cy = (-self.pyaw).cos();
+            let sy = (-self.pyaw).sin();
+            for &ei in &[38usize, 39usize] {
+                let o = &mut self.objs[ei];
+                let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, room_scale, o.spl_db, o.bass_weight, o.size_m, &self.ray_field);
+                let dx = (rp.eff_x - self.px) * raytrace::BASE_SHIP_W_M * room_scale;
+                let dz = (rp.eff_z - self.pz) * raytrace::BASE_SHIP_L_M * room_scale;
+                let eff_dist = rp.path_dist_m.max(0.45);
+                o.t_stereo_close = rp.stereo_width;
+                o.t_direct_g = rp.dry_g;
+                o.t_booth_g  = rp.wet_space_g * (0.55 + 0.50 * rp.stereo_width);
+                o.t_space_g  = rp.wet_space_g * (0.85 + 0.45 * (1.0 - rp.stereo_width));
+                o.t_far_g    = rp.far_hull_g;
+                o.t_metal_g  = o.metal_couple * rp.far_hull_g * 0.85;
+                let rx = dx * cy - dz * sy;
+                let rz = -(dx * sy + dz * cy);
+                o.front_dot = clamp(rz / (eff_dist + 0.8), -1.0, 1.0);
+                let back_darken = if o.front_dot < 0.0 { 1.0 + o.front_dot * 0.42 } else { 1.0 };
+                o.t_occ_hz = clamp(rp.occ_hz * back_darken, 155.0, 15500.0);
+                o.t_pan = clamp(rx / (eff_dist + 1.1), -0.88, 0.88) * (0.35 + 0.65 * rp.stereo_width);
+            }
+        }
+        let fdn_fb = clamp((-6.9 * 0.052 / self.sm_rt60.max(0.30)).exp(), 0.25, 0.90);
         let fdn_damp = clamp(0.45 - stow_damp * 0.32, 0.08, 0.48);
         let agc_str = clamp(self.params[P_AGC_STRENGTH], 0.0, 1.0);
         let master_vol = clamp(self.params[P_MASTER_VOL], 0.0, 1.4);
@@ -1554,6 +1694,11 @@ impl AetherShipEngine {
             self.thrusters.tick_all(self.params[P_THRUST_THROTTLE], self.params[P_THRUST_MODE].round() as u32, &mut thr_sigs);
             let mut hvac_sigs = [0.0f32; NUM_HVAC];
             self.hvac.tick_all(self.params[P_VENT_LEVEL], self.params[P_VENT_RPM], &mut hvac_sigs);
+            let (s_plasma, s_mg_ext, s_breech) = self.heavy_extras.tick(self.params[P_MG_FIRE] >= 0.5, self.params[P_MG_RPM], clvl);
+            let s_droid = self.droid.tick(self.params[P_DROID_LEVEL]);
+            let s_alien = self.alien.tick(self.params[P_ALIEN_LEVEL]);
+            let s_col = self.metal_col.tick();
+            let s_grav = self.gravity_fold.tick();
 
             let mono_sigs: [f32; NUM_OBJECTS] = [
                 0.0,
@@ -1574,7 +1719,7 @@ impl AetherShipEngine {
                 c_sigs[6] * clvl * 2.1, // 15: Debris Hail
                 c_sigs[7] * clvl * 2.1, // 16: Breach Vent
                 c_sigs[8] * clvl * 2.3, // 17: Thruster Burst Event
-                c_sigs[9] * clvl * 2.2, // 18: Dread Wave
+                s_col * clvl * 2.25,    // 18: HUGE METAL-TO-METAL SCRAPING COLLISION (10-Param Procedural!)
                 rain_mono,              // 19: Rain Canopy
                 s_armory * 1.40,        // 20: Armory Munitions Factory (continuous loud bullet manufacturing!)
                 s_bridge_amb * 0.90,    // 21: Continuous Command Bridge Ambience
@@ -1591,6 +1736,12 @@ impl AetherShipEngine {
                 hvac_sigs[4] * 1.15,    // 32: Gun Deck Cordite Fume Extractor Fan (mono recessed)
                 hvac_sigs[5] * 1.20,    // 33: Armory Industrial Fume Hood & Air Tank (mono recessed)
                 hvac_sigs[7] * 1.18,    // 34: Reactor Stbd Turbine Cooling Blower (mono recessed)
+                s_breech * 1.25,        // 35: Gun Deck Armored Breech Autoloader & Brass Chamber Reload!
+                s_plasma * 2.55,        // 36: External Plasma Lance Cannon (outside hull!)
+                s_mg_ext * 2.65,        // 37: External Continuous 30mm Heavy Machine Gun (outside hull!)
+                s_droid * 1.35,         // 38: Autonomous Roaming Maintenance Droid (DROID-7!)
+                s_alien * 1.55,         // 39: Autonomous Stalking Hull Alien!
+                s_grav * 2.15,          // 40: Brand-New Quantum Gravity Fold / Singularity Resonance!
             ];
 
             // 100% UNIVERSAL, NON-HARDCODED PROCEDURAL ROUTING FOR EVERY SINGLE SOURCE ON OR OUTSIDE THE SHIP!
@@ -1765,7 +1916,7 @@ impl AetherShipEngine {
         if conv_room_mix > 0.005 {
             self.room_conv.process_morphed(
                 &self.room_in_l, &self.room_in_r,
-                &self.ir_rooms, &self.room_weights,
+                &self.ir_rooms, &self.sm_room_weights,
                 decay_scale, conv_damp, pre_samples,
                 &mut self.room_out_l, &mut self.room_out_r,
             );
@@ -1956,6 +2107,7 @@ fn eng() -> &'static mut AetherShipEngine {
 #[no_mangle] pub extern "C" fn aether_cur_room() -> u32 { eng().cur_room as u32 }
 #[no_mangle] pub extern "C" fn aether_active_terminals() -> u32 { eng().terminals.active_count }
 #[no_mangle] pub extern "C" fn aether_cur_rt60() -> f32 { eng().cur_rt60 }
+#[no_mangle] pub extern "C" fn aether_entities_ptr() -> *const f32 { eng().entity_xy.as_ptr() }
 
 #[cfg(test)]
 mod tests {
@@ -2191,5 +2343,61 @@ mod tests {
         println!("ARMORY 9-LAYER COMPLEXITY OK | 4s window rms min={min_win:.3} max={max_win:.3} dyn_ratio={dyn_ratio:.2}x");
         assert!(max_win > 0.20, "Armory too quiet: {max_win}");
         assert!(dyn_ratio > 1.35, "Armory too monotonous/flat: dyn_ratio={dyn_ratio:.2}");
+    }
+
+    #[test]
+    fn full_performance_benchmark_and_new_systems_verification() {
+        let mut e = AetherShipEngine::new(48000.0);
+        // 1. Verify Thrusters are STRICTLY SILENT (0.0) when idle (throttle == 0.0)!
+        let mut thr = [0.0f32; NUM_THRUSTERS];
+        for _ in 0..256 { e.thrusters.tick_all(0.0, 0, &mut thr); }
+        for k in 0..NUM_THRUSTERS {
+            assert_eq!(thr[k], 0.0, "Thruster {k} made sound at 0% idle: {}", thr[k]);
+        }
+
+        // 2. Verify Damage-Scaled Huge Metal Collision (Light 0.18 vs Catastrophic 1.00) & Gravity Fold & Heavy MG & Droid & Alien!
+        e.params[P_MG_FIRE] = 1.0;
+        e.trigger(1, 1.1);  // Artillery + 155mm Chamber Reload
+        e.trigger(20, 1.1); // Plasma Lance + Thermal-Cell Reload
+        e.trigger(21, 1.1); // Brand-new Quantum Gravity Fold
+        e.trigger(22, 1.0); // Droid Emotional Vocal
+        e.trigger(23, 1.0); // Alien Growl
+        e.trigger(24, 1.0); // Light Metal Collision Hit
+        e.trigger(27, 1.0); // Catastrophic Metal Collision Hit
+
+        // Micro-benchmark FULL 41-source engine + 64x6 cone raytracer + 3x FFT + 3-band auto-mixer for 2.0 real-time seconds!
+        let blocks = 750; // 2.0 seconds @ 48 kHz
+        let t0 = Instant::now();
+        let mut max_peak = 0.0f32;
+        let mut max_step = 0.0f32;
+        let mut prev_l = 0.0f32;
+        for b in 0..blocks {
+            // Walk continuously every 6th block (~60 Hz movement rate!)
+            if (b % 6) == 0 {
+                let u = b as f32 / blocks as f32;
+                e.set_player(0.28 + 0.45 * u, 0.48, 0.16 + 0.65 * u, 0.0);
+            }
+            e.process(128);
+            for i in 0..128 {
+                let l = e.out_l[i];
+                let r = e.out_r[i];
+                assert!(l.is_finite() && r.is_finite());
+                let p = l.abs().max(r.abs());
+                if p > max_peak { max_peak = p; }
+                let d = (l - prev_l).abs();
+                if b > 15 && d > max_step { max_step = d; }
+                prev_l = l;
+            }
+        }
+        let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let us_per_block = (elapsed_ms * 1000.0) / blocks as f64;
+        let cpu_pct = (us_per_block / 2666.67) * 100.0;
+        let x_realtime = 2000.0 / elapsed_ms;
+        println!(
+            "FULL ENGINE PERF (41 sources + MG + Reloads + Droid + Alien + MetalCol + GravityFold + 64x6 Rays + 3x FFT): {us_per_block:.1} us/block ({cpu_pct:.1}% CPU, {x_realtime:.2}x realtime) | max_peak={max_peak:.3} | max_step={max_step:.3}"
+        );
+        assert!(us_per_block < 2100.0, "Engine too slow for real-time: {us_per_block:.1} us/block");
+        assert!(max_peak <= 0.92, "Peak exceeded ceiling: {max_peak}");
+        assert!(max_step < 0.25, "Movement artifact detected: max_step={max_step:.3}");
     }
 }

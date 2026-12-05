@@ -16,8 +16,13 @@
 use core::f32::consts::PI;
 
 const TAU: f32 = 2.0 * PI;
-const BASE_SHIP_W_M: f32 = 28.0;
-const BASE_SHIP_L_M: f32 = 22.0;
+pub const BASE_SHIP_W_M: f32 = 52.0; // Realistic 52m wide heavy naval dreadnought beam!
+pub const BASE_SHIP_L_M: f32 = 68.0; // Realistic 68m long main engineering/command deck!
+
+/// Real physical ceiling height (meters) per room for true 3D Eyring volume acoustics:
+///   0: Bridge (4.2m), 1: Spine (3.8m), 2: Quarters (2.9m),
+///   3: Gun Deck (5.2m), 4: Armory Forge (5.8m), 5: Reactor Cavern (9.5m double-deck!)
+pub const ROOM_CEIL_M: [f32; 6] = [4.2, 3.8, 2.9, 5.2, 5.8, 9.5];
 const SPEED_OF_SOUND: f32 = 343.0;
 
 pub const NUM_RAYS: usize = 64;
@@ -334,8 +339,11 @@ pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: b
     } else {
         0.35
     };
+    // True 3D harmonic Mean Free Path combining 2D raytraced horizontal MFP with actual physical room ceiling height!
+    let ceil_h = room_of_point(px, pz).map(|r| ROOM_CEIL_M[r]).unwrap_or(6.5) * scale;
+    let mfp_3d = clamp_safe((mfp * 2.0 * ceil_h) / (mfp + 2.0 * ceil_h), 1.6, 26.0);
     let neg_ln = (-(1.0 - avg_a).ln()).max(0.08);
-    let eyring = clamp_safe(0.058 * mfp / neg_ln, 0.42, 2.75);
+    let eyring = clamp_safe(0.068 * mfp_3d / neg_ln, 0.45, 2.65);
 
     rf.num_segs = seg_write;
     rf.mfp_m = mfp;
@@ -378,7 +386,7 @@ fn trace_fresnel_bundle_dual_band(
     let nx = -dz / len;
     let nz = dx / len;
     let ap_scale = (len / 0.14).clamp(0.18, 1.0);
-    const OFFSETS: [f32; 5] = [-0.048, -0.022, 0.0, 0.022, 0.048];
+    const OFFSETS: [f32; 5] = [-0.036, -0.017, 0.0, 0.017, 0.036];
     const WEIGHTS: [f32; 5] = [0.14, 0.22, 0.28, 0.22, 0.14];
 
     let mut t_low_acc = 0.0f32;
@@ -443,8 +451,8 @@ pub fn trace_source_to_listener(
     let both_outside = src_room.is_none() && lis_room.is_none();
 
     // 1. DIRECT FRESNEL-BUNDLE DUAL-BAND ENERGY
-    let direct_air_low  = (-direct_m * 0.014).exp();
-    let direct_air_high = (-direct_m * 0.145).exp();
+    let direct_air_low  = (-direct_m * 0.008).exp();
+    let direct_air_high = (-direct_m * 0.088).exp();
     let direct_low_e  = wall_t_low * direct_air_low;
     let direct_high_e = wall_t_high * direct_air_high;
 
@@ -536,7 +544,7 @@ pub fn trace_source_to_listener(
         let spread_db = 8.5 * ((direct_m + sz_m * 0.55) / (1.4 + sz_m * 0.55)).max(1.0).log10();
         let hull_loss_db = 18.0 - bw * 15.0;
         let eff_db = spl - spread_db - hull_loss_db + 6.0 * (wall_t_low - 0.70);
-        let near_wall_boost = 1.0 + 0.65 * (1.0 - direct_m / 9.5).clamp(0.0, 1.0);
+        let near_wall_boost = 1.0 + 0.72 * (1.0 - direct_m / 18.0).clamp(0.0, 1.0);
         let reach = clamp_safe((eff_db - 58.0) / 38.0, 0.0, 2.35) * near_wall_boost;
         return SourceRayPath {
             dry_g: 0.0,
@@ -581,7 +589,7 @@ pub fn trace_source_to_listener(
     // C. ONE SINGLE CONTINUOUS INTERIOR EQUATION (ZERO `if same_room` CLIFF!!)
     let eff_dist = direct_m * open_frac + mean_bounce_m * (1.0 - open_frac);
     // Real inverse-square spreading (~20 dB/dec for quiet treble sources, ~14.5 dB/dec for massive bassy machines!)
-    let sp_slope = 20.5 - bw * 6.0;
+    let sp_slope = 18.8 - bw * 6.2;
     let spread_db = sp_slope * ((eff_dist + sz_m * 0.22) / (0.8 + sz_m * 0.22)).max(1.0).log10();
 
     let ray_e_comb = clamp_safe(tot_low_e * (0.35 + bw * 0.65) + tot_high_e * (0.65 - bw * 0.45), 0.02, 1.5);
@@ -593,7 +601,7 @@ pub fn trace_source_to_listener(
     let reach = clamp_safe((eff_db - floor_db) / 47.0, 0.0, 1.45);
     let loud_energy = clamp_safe((spl - 56.0) / 48.0, 0.12, 2.2);
 
-    let dry_frac = clamp_safe((1.0 - direct_m / 2.8).max(0.0).powf(2.0) * 0.14 * (1.0 - bw * 0.55) * open_frac, 0.0, 0.12);
+    let dry_frac = clamp_safe((1.0 - direct_m / 4.8).max(0.0).powf(2.0) * 0.13 * (1.0 - bw * 0.55) * open_frac, 0.0, 0.12);
     let wet_mult = (0.86 + (1.0 - dry_frac) * 0.48 + cone_low * 0.15 + (loud_energy - 0.5).max(0.0) * 0.22) * open_frac
                  + (0.95 + bw * 0.25) * wall_occ;
     let far_mult = (0.14 + bw * 0.72 + (loud_energy - 0.65).max(0.0) * 0.40) * open_frac
