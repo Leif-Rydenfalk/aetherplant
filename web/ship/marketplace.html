@@ -56,7 +56,24 @@
   .stat span { font-size: 10px; color: var(--muted); }
 
   /* Filter Toolbar */
-  .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .filter-bar {
+    display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 14px;
+    background: rgba(14,19,32,0.88); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+  }
+  .fchip {
+    border: 1px solid #2b385a; background: #0c1222; color: #cbd5e1; border-radius: 999px;
+    padding: 4px 10px; font-size: 10.5px; font-weight: 700; cursor: pointer; transition: 0.12s;
+  }
+  .fchip:hover { border-color: var(--cyan); color: #bae6fd; }
+  .fchip.active { background: rgba(56,189,248,0.2); border-color: var(--cyan); color: #bae6fd; }
+  .ai-studio-bar {
+    background: linear-gradient(135deg, rgba(124,58,237,0.16), rgba(56,189,248,0.12) 55%, rgba(16,185,129,0.14));
+    border: 1px solid rgba(167,139,250,0.55); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .ai-studio-bar h2 { margin: 0 0 8px; font-size: 13px; font-family: var(--mono); color: #ddd6fe; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .tag.click { cursor: pointer; }
+  .tag.click:hover { border-color: var(--gold); color: #fef08a; }
   input[type=text], textarea, select {
     background: #0a0e1b; color: var(--ink); border: 1px solid #2b385a; border-radius: 7px; padding: 7px 10px; font: inherit; outline: none;
   }
@@ -267,49 +284,171 @@
     }
   }
 
-  // ==================== MAIN MARKETPLACE + MY SONGS + REVIEW & SUBMIT VIEW ====================
+  // ==================== MAIN MARKETPLACE + AI CREATOR STUDIO + FILTERS + OPEN CONTRIBUTE ====================
   let curTab = 'all';
+  let filterState = { genre: 'all', bpm: 'all', license: 'all', sort: 'featured', tag: '' };
+  let cachedItems = [];
+
+  const GENRE_MATCHERS = {
+    all: () => true,
+    dnb: (it) => /dnb|neuro|reese|bass|sub|174|drum|foghorn/i.test(_hay(it)),
+    orchestra: (it) => /orchestra|violin|cello|piano|string|brass|nordic|symphon|requiem/i.test(_hay(it)),
+    vocals: (it) => /vocal|voice|choir|vocoder|autotune|auto-tune|sing/i.test(_hay(it)),
+    synth: (it) => /synth|scifi|sci-fi|cyber|cs80|arp|pad|modular|wasm/i.test(_hay(it)),
+    fx: (it) => it.kind === 'effect' || /rack|reverb|hall|sidechain|mix|master|fx|shimmer|compressor/i.test(_hay(it)),
+    ai: (it) => /ai-created|ai:|aether-ai|ai mixer|ai-composed|ai-designed/i.test(_hay(it)),
+    open: (it) => /wasm|html|github|open|mit|federat/i.test(_hay(it)) || it.kind === 'wasm_plugin' || it.kind === 'html_page',
+  };
+  function _hay(it) {
+    return `${it.name || ''} ${it.subtitle || ''} ${it.description || ''} ${it.author || ''} ${(it.tags || []).join(' ')} ${it.kind || ''}`;
+  }
 
   async function renderMarketplaceHome() {
     const root = $('appRoot');
     root.innerHTML = `
       <div class="hero">
         <div>
-          <span class="tag song">★ FEATURED TRACK · 1-CLICK PLAY</span>
-          <h1>☢️ Sci-Fi Symphonic Reese + Auto-Tune &amp; Vocoder Vocals</h1>
+          <span class="tag song">★ OPEN-SOURCE DISTRIBUTED DAW · ANYONE CAN CREATE &amp; CONTRIBUTE</span>
+          <h1>🌑 Dark Sci-Fi Neuro DnB (174 BPM) &amp; Open Creator Marketplace</h1>
           <p>
-            13-track production inspired by Leif's own songs: Yamaha C5 Concert Grand, Stradivarius Violin, 24-Piece Strings, Auto-Tuned Ethereal Vocals, 16-Band Harmonic Vocoder Choir, Spoken Sci-Fi Pre-Drop Voice &amp; Automated Sidechained Neuro Reese Bass!
+            Experiment with AI to generate full songs, custom instruments &amp; presets right in your browser, connect your own AI agent over <b>MCP (<code>/mcp</code>)</b>,
+            or fork on <a href="https://github.com/Leif-Rydenfalk/aetherplant" target="_blank" style="color:#6ee7b7;font-weight:700">GitHub (MIT)</a> to host on your own domain!
           </p>
           <div class="hero-actions">
-            <a class="btn gold" href="composer.html?load_comp=scifi-symphonic-reese">▶ Open &amp; Play Bass Track (1-Click)</a>
-            <a class="btn em" href="marketplace.html?item=scifi-symphonic-reese">📋 View Track Page (All Instruments, Samples, Presets &amp; Credits)</a>
-            <a class="btn violet" href="effects.html?tpl=scifi_master">✨ Open 3-Band FX Rack</a>
+            <a class="btn gold" href="composer.html?load_comp=dark-scifi-dnb">▶ Play 174 BPM Dark Sci-Fi DnB</a>
+            <a class="btn em" href="composer.html?load_comp=scifi-symphonic-reese">☢️ Play Symphonic Reese</a>
+            <a class="btn cyan" href="federation.html">🌐 Connect AI (MCP) &amp; Fork</a>
+            <button class="btn violet" id="btnHeroContribute">⬆ Contribute Song / Instrument / Preset</button>
           </div>
         </div>
         <div class="stat-grid">
-          <div class="stat"><b id="stTotal">—</b><span>Marketplace Items</span></div>
-          <div class="stat"><b>104</b><span>Main Synth Presets</span></div>
-          <div class="stat"><b>RUST</b><span>Safe HTML Renderer</span></div>
-          <div class="stat"><b>1-CLICK</b><span>Instant Load &amp; Play</span></div>
+          <div class="stat"><b id="stTotal">—</b><span>Marketplace Creations</span></div>
+          <div class="stat"><b>25 TOOLS</b><span>Live Public MCP Server</span></div>
+          <div class="stat"><b>100+</b><span>DAW &amp; AI Mix Features</span></div>
+          <div class="stat"><b>RUST</b><span>Safe HTML + WASM Sandbox</span></div>
         </div>
       </div>
 
+      <!-- OPEN AI CREATOR & EXPERIMENT BAR (WORKS FOR ANYONE, ZERO SIGNUP!) -->
+      <div class="ai-studio-bar">
+        <h2>
+          <span>🤖 AI MUSIC &amp; SOUND LAB — Anyone Can Create Songs, Instruments &amp; Presets Instantly!</span>
+          <span class="tag song">FREE · ZERO SIGNUP · AUTO-MIXED</span>
+        </h2>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
+          <input type="text" id="aiPrompt" placeholder="Describe any song, synth instrument, or FX rack… e.g. 'Dark 174 BPM Sci-Fi DnB with heavy neuro Reese bass and eerie vocals'" style="flex:1;min-width:260px" />
+          <input type="text" id="aiAuthor" placeholder="Your name / handle" value="community" style="width:140px" />
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;cursor:pointer">
+            <input type="checkbox" id="aiAutoPublish" checked /> Publish to Marketplace
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+          <button class="btn sm gold" id="btnAiSong">🎵 AI Make Full Song</button>
+          <button class="btn sm cyan" id="btnAiInst">🎹 AI Design Instrument</button>
+          <button class="btn sm violet" id="btnAiPreset">✨ AI Build Preset / FX</button>
+          <span style="font-size:10.5px;color:var(--muted);margin-left:4px">Ideas:</span>
+          <button class="fchip" data-idea="Dark 174 BPM Sci-Fi Neuro DnB with heavy Reese bass, crisp two-step beat and ghostly vocals">🌑 Dark Neuro DnB</button>
+          <button class="fchip" data-idea="Epic Nordic orchestral violin and piano requiem with deep sub brass">🎻 Nordic Orchestra</button>
+          <button class="fchip" data-idea="Cyberpunk 128 BPM neon arpeggio bassline with vocoder choir">⚡ Cyberpunk Bass</button>
+          <button class="fchip" data-idea="Dark metallic foghorn neuro bass synth with notch sweep">☢️ Foghorn Synth</button>
+          <button class="fchip" data-idea="Wide shimmering cosmic concert hall 3-band mastering rack">✨ Shimmer Rack</button>
+        </div>
+        <div id="aiStudioResult" style="display:none;background:#090d18;border:1px solid rgba(52,211,153,0.5);border-radius:8px;padding:10px 12px;font-size:12px"></div>
+      </div>
+
       <div class="toolbar">
-        <input type="text" id="qSearch" placeholder="Search songs, Reese bass, vocoder, presets, effects racks, HTML pages…" style="flex:1;min-width:230px" />
+        <input type="text" id="qSearch" placeholder="Search songs, Reese bass, vocoder, presets, effects racks, authors, tags…" style="flex:1;min-width:230px" />
         <button class="btn sm active" data-tab="all">🌟 All</button>
-        <button class="btn sm" data-tab="song">🎵 Entire Songs</button>
+        <button class="btn sm" data-tab="song">🎵 Songs</button>
         <button class="btn sm" data-tab="preset">🎹 Presets</button>
         <button class="btn sm" data-tab="effect">✨ Effects &amp; Racks</button>
-        <button class="btn sm" data-tab="instrument">🎻 Instruments &amp; WASM</button>
+        <button class="btn sm" data-tab="instrument">🎻 Instruments</button>
+        <button class="btn sm" data-tab="wasm_plugin">🧩 WASM</button>
         <button class="btn sm" data-tab="html_page">🌐 Safe HTML</button>
-        <button class="btn sm cyan" data-tab="my_songs">📂 My Songs Library</button>
+        <button class="btn sm cyan" data-tab="my_songs">📂 My Songs</button>
         <button class="btn sm violet" data-tab="review">🛡 Review Queue</button>
-        <button class="btn sm em" data-tab="publish">⬆ Publish / Submit</button>
+        <button class="btn sm em" data-tab="publish">⬆ Contribute / Publish</button>
+      </div>
+
+      <!-- MULTI-FACET MARKETPLACE FILTER BAR -->
+      <div class="filter-bar" id="filterBar">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--gold);font-weight:800">FILTERS:</span>
+        <button class="fchip active" data-genre="all">All Genres</button>
+        <button class="fchip" data-genre="dnb">🌑 DnB &amp; Bass</button>
+        <button class="fchip" data-genre="orchestra">🎻 Orchestra</button>
+        <button class="fchip" data-genre="vocals">🎤 Vocals</button>
+        <button class="fchip" data-genre="synth">🎹 Synth &amp; Sci-Fi</button>
+        <button class="fchip" data-genre="fx">🎛 FX &amp; Mix</button>
+        <button class="fchip" data-genre="ai">🤖 AI-Created</button>
+        <button class="fchip" data-genre="open">🔌 Open Source</button>
+        <div class="spacer"></div>
+        <select id="fBpm" style="padding:4px 8px;font-size:11px" title="Filter by BPM">
+          <option value="all">Any BPM</option>
+          <option value="slow">Slow (&lt;100 BPM)</option>
+          <option value="mid">Mid (100–135 BPM)</option>
+          <option value="fast">Fast / DnB (135+ BPM)</option>
+        </select>
+        <select id="fLicense" style="padding:4px 8px;font-size:11px" title="Filter by License">
+          <option value="all">Any License</option>
+          <option value="MIT">MIT</option>
+          <option value="CC-BY">CC-BY</option>
+          <option value="CC0">CC0</option>
+        </select>
+        <select id="fSort" style="padding:4px 8px;font-size:11px" title="Sort Marketplace">
+          <option value="featured">★ Featured First</option>
+          <option value="newest">🕒 Newest</option>
+          <option value="songs">🎵 Songs First</option>
+          <option value="bpm_desc">⚡ High BPM → Low</option>
+          <option value="az">🔤 A → Z</option>
+        </select>
+        <span id="activeTagBadge" style="display:none"></span>
+        <button class="btn sm" id="btnResetFilters" style="display:none">✕ Clear</button>
+        <span class="meta" id="filterCountLbl" style="margin-left:4px"></span>
       </div>
 
       <div id="tabBody"></div>
     `;
 
+    $('btnHeroContribute').onclick = () => {
+      curTab = 'publish';
+      document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('active', x.dataset.tab === 'publish'));
+      refreshTab();
+      $('tabBody').scrollIntoView({ behavior: 'smooth' });
+    };
+
+    // Wire AI Studio idea chips & generator buttons
+    document.querySelectorAll('[data-idea]').forEach((b) => {
+      b.onclick = () => { $('aiPrompt').value = b.dataset.idea; $('aiPrompt').focus(); };
+    });
+    async function runAiCreator(opName, label) {
+      const prompt = $('aiPrompt').value.trim() || 'Dark 174 BPM Sci-Fi Neuro DnB with heavy Reese bass and atmospheric vocals';
+      const author = $('aiAuthor').value.trim() || 'community';
+      const publish = $('aiAutoPublish').checked;
+      const out = $('aiStudioResult');
+      out.style.display = 'block';
+      out.innerHTML = `⏳ <b>${label}</b> generating from: <em>"${prompt}"</em>…`;
+      const res = await S.CellClient.invoke(opName, { prompt, author, publish });
+      if (!res || !res.ok) {
+        out.innerHTML = `❌ ${res?.error || 'Generation failed'}`;
+        return;
+      }
+      const extra = res.mix_score ? ` · <b>AI Mix Score: ${res.mix_score}/100</b> · ${res.track_count} tracks · ${res.bpm} BPM` : '';
+      out.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div>✅ Created <b>${res.id}</b>${extra}${publish ? ' · <span style="color:#6ee7b7">Published LIVE on Marketplace!</span>' : ''}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a class="btn sm gold" href="${res.launch_url}">▶ Open &amp; Experiment Now</a>
+            <a class="btn sm" href="${res.marketplace_url}">📋 View Item Page</a>
+          </div>
+        </div>`;
+      toast(`✨ ${label} ready${publish ? ' & published to Marketplace!' : '!'}`);
+      if (publish) refreshTab();
+    }
+    $('btnAiSong').onclick = () => runAiCreator('ai_compose_song', 'AI Full Song');
+    $('btnAiInst').onclick = () => runAiCreator('ai_design_instrument', 'AI Instrument');
+    $('btnAiPreset').onclick = () => runAiCreator('ai_create_preset', 'AI Preset / FX');
+
+    // Wire Tabs & Multi-Facet Filters
     document.querySelectorAll('[data-tab]').forEach((b) => {
       b.onclick = () => {
         curTab = b.dataset.tab;
@@ -317,12 +456,119 @@
         refreshTab();
       };
     });
-    $('qSearch').oninput = () => { if (curTab !== 'publish') refreshTab(); };
+    document.querySelectorAll('[data-genre]').forEach((b) => {
+      b.onclick = () => {
+        filterState.genre = b.dataset.genre;
+        document.querySelectorAll('[data-genre]').forEach((x) => x.classList.toggle('active', x === b));
+        renderFilteredGrid();
+      };
+    });
+    $('fBpm').onchange = (e) => { filterState.bpm = e.target.value; renderFilteredGrid(); };
+    $('fLicense').onchange = (e) => { filterState.license = e.target.value; renderFilteredGrid(); };
+    $('fSort').onchange = (e) => { filterState.sort = e.target.value; renderFilteredGrid(); };
+    $('btnResetFilters').onclick = () => {
+      filterState = { genre: 'all', bpm: 'all', license: 'all', sort: 'featured', tag: '' };
+      if ($('qSearch')) $('qSearch').value = '';
+      $('fBpm').value = 'all'; $('fLicense').value = 'all'; $('fSort').value = 'featured';
+      document.querySelectorAll('[data-genre]').forEach((x) => x.classList.toggle('active', x.dataset.genre === 'all'));
+      refreshTab();
+    };
+    $('qSearch').oninput = () => { if (curTab !== 'publish' && curTab !== 'my_songs') refreshTab(); };
     refreshTab();
+  }
+
+  function applyClientFilters(items) {
+    const gm = GENRE_MATCHERS[filterState.genre] || GENRE_MATCHERS.all;
+    let out = items.filter((it) => {
+      if (!gm(it)) return false;
+      if (filterState.tag && !(it.tags || []).some((t) => t.toLowerCase() === filterState.tag.toLowerCase())) return false;
+      if (filterState.bpm !== 'all') {
+        const b = Number(it.bpm || 0);
+        if (filterState.bpm === 'slow' && (!b || b >= 100)) return false;
+        if (filterState.bpm === 'mid' && (b < 100 || b > 135)) return false;
+        if (filterState.bpm === 'fast' && b < 135) return false;
+      }
+      if (filterState.license !== 'all') {
+        if (!String(it.license || '').toUpperCase().includes(filterState.license.toUpperCase())) return false;
+      }
+      return true;
+    });
+    const sortMode = filterState.sort;
+    out = [...out].sort((a, b) => {
+      if (sortMode === 'newest') return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+      if (sortMode === 'az') return String(a.name || '').localeCompare(String(b.name || ''));
+      if (sortMode === 'bpm_desc') return (Number(b.bpm || 0) - Number(a.bpm || 0));
+      if (sortMode === 'songs') return (b.kind === 'song' ? 1 : 0) - (a.kind === 'song' ? 1 : 0);
+      return (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+    });
+    return out;
+  }
+
+  function renderFilteredGrid() {
+    const body = $('tabBody');
+    const isReview = curTab === 'review';
+    const items = applyClientFilters(cachedItems);
+    const hasFilter = filterState.genre !== 'all' || filterState.bpm !== 'all' || filterState.license !== 'all' || !!filterState.tag || !!($('qSearch')?.value.trim());
+    if ($('btnResetFilters')) $('btnResetFilters').style.display = hasFilter ? 'inline-flex' : 'none';
+    if ($('activeTagBadge')) {
+      if (filterState.tag) {
+        $('activeTagBadge').style.display = 'inline-flex';
+        $('activeTagBadge').innerHTML = `<span class="tag song">Tag: #${filterState.tag}</span>`;
+      } else {
+        $('activeTagBadge').style.display = 'none';
+      }
+    }
+    if ($('filterCountLbl')) $('filterCountLbl').textContent = `Showing ${items.length} of ${cachedItems.length}`;
+
+    if (!items.length) {
+      body.innerHTML = `<div class="box"><h2>${isReview ? '🛡 Review Queue is Clear!' : 'No matching items'}</h2><p style="color:var(--muted)">${isReview ? 'No pending submissions awaiting review.' : 'Try clearing filters, or use the 🤖 AI Music & Sound Lab above to create something brand new!'}</p></div>`;
+      return;
+    }
+
+    body.innerHTML = `<div class="grid">${items.map((it) => `
+      <div class="card ${it.featured ? 'featured' : ''}">
+        <div class="card-top">
+          <div class="card-title">${it.name}</div>
+          <span class="tag ${it.kind}">${it.kind}</span>
+        </div>
+        <div class="card-sub">${it.subtitle || ''}</div>
+        <div class="meta">by <b>${it.author || 'community'}</b> · ${it.license || 'MIT'}${it.bpm ? ` · ${it.bpm} BPM` : ''}</div>
+        <div class="desc">${it.description || ''}</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap">${(it.tags || []).slice(0, 6).map((t) => `<span class="tag click" data-ftag="${t}">#${t}</span>`).join('')}</div>
+        <div class="actions">
+          ${isReview ? `
+            <button class="btn sm em" data-rev="${it.id}" data-dec="published">✅ Approve &amp; Publish</button>
+            <button class="btn sm rose" data-rev="${it.id}" data-dec="rejected">✕ Reject</button>
+            <a class="btn sm" href="marketplace.html?item=${encodeURIComponent(it.id)}">👁 Inspect</a>
+          ` : `
+            <a class="btn sm gold" href="${it.launch_url || ('marketplace.html?item=' + encodeURIComponent(it.id))}">▶ Load (1-Click)</a>
+            <a class="btn sm" href="marketplace.html?item=${encodeURIComponent(it.id)}">📋 Details &amp; Credits</a>
+          `}
+        </div>
+      </div>
+    `).join('')}</div>`;
+
+    body.querySelectorAll('[data-ftag]').forEach((el) => {
+      el.onclick = () => {
+        filterState.tag = (filterState.tag === el.dataset.ftag) ? '' : el.dataset.ftag;
+        renderFilteredGrid();
+      };
+    });
+    if (isReview) {
+      body.querySelectorAll('[data-rev]').forEach((b) => {
+        b.onclick = async () => {
+          await S.CellClient.invoke('review_submission', { id: b.dataset.rev, decision: b.dataset.dec });
+          toast(`Submission ${b.dataset.dec}!`);
+          refreshTab();
+        };
+      });
+    }
   }
 
   async function refreshTab() {
     const body = $('tabBody');
+    const fb = $('filterBar');
+    if (fb) fb.style.display = (curTab === 'publish' || curTab === 'my_songs') ? 'none' : 'flex';
     if (curTab === 'publish') { renderPublishForm(body); return; }
 
     if (curTab === 'my_songs') {
@@ -330,7 +576,7 @@
       const songs = (r && r.cells) || [];
       body.innerHTML = `
         <div class="box">
-          <h2>📂 My Personal .cell/ Songs Library <span>${songs.length} Saved Composition(s)</span></h2>
+          <h2>📂 Saved .cell/ Songs Library <span>${songs.length} Composition(s)</span></h2>
           <div class="grid">
             ${songs.map((s) => `
               <div class="card">
@@ -344,17 +590,17 @@
                   <button class="btn sm em" data-pubsong="${s.id}" data-pubname="${(s.name || s.id).replace(/"/g, '&quot;')}">⬆ Publish to Marketplace</button>
                 </div>
               </div>
-            `).join('') || '<p style="color:var(--muted)">No saved compositions yet — open Composer and click Save .cell!</p>'}
+            `).join('') || '<p style="color:var(--muted)">No saved compositions yet — use the AI Music Lab above or open Composer!</p>'}
           </div>
         </div>`;
       body.querySelectorAll('[data-pubsong]').forEach((btn) => {
         btn.onclick = async () => {
           const sid = btn.dataset.pubsong, sname = btn.dataset.pubname;
           const res = await S.CellClient.invoke('submit_for_review', {
-            id: `song-${sid}`, kind: 'song', name: sname, author: 'leif@ce-net',
+            id: `song-${sid}`, kind: 'song', name: sname, author: $('aiAuthor')?.value.trim() || 'community',
             launch_url: `composer.html?load_comp=${encodeURIComponent(sid)}`,
             composition_id: sid, publish_immediately: true,
-            description: `Full multi-track .cell/ song published from My Songs Library.`,
+            description: `Full multi-track .cell/ song published from Songs Library.`,
             tags: ['song', 'community'],
           });
           if (res && res.ok) toast(`🚀 Published "${sname}" to Marketplace!`);
@@ -369,46 +615,9 @@
       status: isReview ? 'pending_review' : 'published',
       q: $('qSearch')?.value.trim() || '',
     });
-    const items = (r && r.items) || [];
-    if (curTab === 'all' && $('stTotal')) $('stTotal').textContent = String(items.length);
-
-    if (!items.length) {
-      body.innerHTML = `<div class="box"><h2>${isReview ? '🛡 Review Queue is Clear!' : 'No matching items'}</h2><p style="color:var(--muted)">${isReview ? 'No pending submissions awaiting review.' : 'Try clearing search or publish something new!'}</p></div>`;
-      return;
-    }
-
-    body.innerHTML = `<div class="grid">${items.map((it) => `
-      <div class="card ${it.featured ? 'featured' : ''}">
-        <div class="card-top">
-          <div class="card-title">${it.name}</div>
-          <span class="tag ${it.kind}">${it.kind}</span>
-        </div>
-        <div class="card-sub">${it.subtitle || ''}</div>
-        <div class="meta">by <b>${it.author || 'community'}</b> · ${it.license || 'MIT'}${it.bpm ? ` · ${it.bpm} BPM` : ''}</div>
-        <div class="desc">${it.description || ''}</div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap">${(it.tags || []).slice(0, 6).map((t) => `<span class="tag">#${t}</span>`).join('')}</div>
-        <div class="actions">
-          ${isReview ? `
-            <button class="btn sm em" data-rev="${it.id}" data-dec="published">✅ Approve &amp; Publish</button>
-            <button class="btn sm rose" data-rev="${it.id}" data-dec="rejected">✕ Reject</button>
-            <a class="btn sm" href="marketplace.html?item=${encodeURIComponent(it.id)}">👁 Inspect</a>
-          ` : `
-            <a class="btn sm gold" href="${it.launch_url || ('marketplace.html?item=' + encodeURIComponent(it.id))}">▶ Load (1-Click)</a>
-            <a class="btn sm" href="marketplace.html?item=${encodeURIComponent(it.id)}">📋 Details &amp; Credits</a>
-          `}
-        </div>
-      </div>
-    `).join('')}</div>`;
-
-    if (isReview) {
-      body.querySelectorAll('[data-rev]').forEach((b) => {
-        b.onclick = async () => {
-          await S.CellClient.invoke('review_submission', { id: b.dataset.rev, decision: b.dataset.dec });
-          toast(`Submission ${b.dataset.dec}!`);
-          refreshTab();
-        };
-      });
-    }
+    cachedItems = (r && r.items) || [];
+    if (curTab === 'all' && $('stTotal')) $('stTotal').textContent = String(cachedItems.length);
+    renderFilteredGrid();
   }
 
   function renderPublishForm(host) {
@@ -428,7 +637,7 @@
                 <option value="wasm_plugin">⚡ WASM Plugin</option>
               </select>
             </div>
-            <div class="form-row"><label>Author</label><input type="text" id="fAuthor" value="leif@ce-net" /></div>
+            <div class="form-row"><label>Author / Creator Handle</label><input type="text" id="fAuthor" value="community" /></div>
             <div class="form-row"><label>License</label><input type="text" id="fLic" value="MIT" /></div>
           </div>
           <div class="form-row"><label>Subtitle</label><input type="text" id="fSub" placeholder="Short tagline" /></div>

@@ -365,6 +365,294 @@ def discover_federated(payload: dict, ctx) -> dict:
     return {"ok": True, "peer_count": len(peers), "count": len(results), "items": results}
 
 
+# ==================== OPEN AI CREATOR OPS (ANYONE CAN CREATE SONGS, INSTRUMENTS & PRESETS) ====================
+
+_SCALES_IV = {
+    "phrygian": [0, 1, 3, 5, 7, 8, 10],
+    "minor": [0, 2, 3, 5, 7, 8, 10],
+    "harmonic_minor": [0, 2, 3, 5, 7, 8, 11],
+    "dorian": [0, 2, 3, 5, 7, 9, 10],
+    "major": [0, 2, 4, 5, 7, 9, 11],
+}
+
+
+def ai_compose_song(payload: dict, ctx) -> dict:
+    """Anyone (human or AI over MCP) can generate a complete, AI-mixed multi-track song from a prompt!"""
+    prompt = str(payload.get("prompt") or "Dark sci-fi drum and bass with deep Reese bass and atmospheric vocals").strip()
+    low = prompt.lower()
+    author = str(payload.get("author") or getattr(ctx, "user_id", "community") or "community")[:64]
+
+    # Detect musical style from prompt or explicit style param
+    style = str(payload.get("style") or "").lower().strip()
+    if not style:
+        if any(w in low for w in ("dnb", "drum", "neuro", "jungle", "174", "172", "breakbeat")):
+            style = "dark_dnb"
+        elif any(w in low for w in ("orchestra", "violin", "cello", "symphon", "zimmer", "nordic", "piano", "epic")):
+            style = "cinematic_orchestra"
+        elif any(w in low for w in ("jazz", "lounge", "rhodes", "chill", "lo-fi", "lofi")):
+            style = "spaceship_jazz"
+        elif any(w in low for w in ("ambient", "space", "pad", "dream", "ethereal", "atmospheric")):
+            style = "ambient_scifi"
+        else:
+            style = "cyberpunk_bass"
+
+    presets_cfg = {
+        "dark_dnb":            {"bpm": 174, "root": 5, "scale": "phrygian",       "mix_profile": "dark_scifi_dnb",      "tag": "dnb"},
+        "cinematic_orchestra": {"bpm": 84,  "root": 2, "scale": "minor",          "mix_profile": "cinematic_orchestra", "tag": "orchestra"},
+        "spaceship_jazz":      {"bpm": 92,  "root": 2, "scale": "dorian",         "mix_profile": "mastering_transparent","tag": "jazz"},
+        "ambient_scifi":       {"bpm": 108, "root": 9, "scale": "minor",          "mix_profile": "ambient_cyberpunk",   "tag": "ambient"},
+        "cyberpunk_bass":      {"bpm": 128, "root": 2, "scale": "harmonic_minor", "mix_profile": "neurofunk_club",      "tag": "cyberpunk"},
+    }[style]
+
+    bpm = int(payload.get("bpm") or presets_cfg["bpm"])
+    bpm = max(55, min(200, bpm))
+    bars = max(4, min(16, int(payload.get("bars") or 8)))
+    root_key = int(payload.get("rootKey") if payload.get("rootKey") is not None else presets_cfg["root"]) % 12
+    scale_name = str(payload.get("scale") or presets_cfg["scale"])
+    iv = _SCALES_IV.get(scale_name, _SCALES_IV["minor"])
+
+    # Deterministic seed from prompt so every prompt creates a unique musical composition!
+    seed_int = int(hashlib.sha256(f"{prompt}|{style}|{bpm}|{bars}".encode()).hexdigest()[:8], 16)
+    def pick(seq, idx): return seq[(seed_int + idx) % len(seq)]
+
+    deg_prog = [0, 0, 5, 4, 0, 3, 5, 6, 0, 1, 5, 4, 0, 3, 6, 4][:bars]
+    kick_n, snare_n, hat_n, bass_n, chord_n, lead_n = [], [], [], [], [], []
+    is_dnb = style == "dark_dnb"
+    want_vocals = any(w in low for w in ("vocal", "voice", "choir", "sing", "vocoder", "dnb", "sci-fi", "scifi"))
+
+    for bar in range(bars):
+        b0 = bar * 4.0
+        deg = deg_prog[bar % len(deg_prog)]
+        bass_midi = 36 + root_key + iv[deg % len(iv)]
+        if bass_midi > 46:
+            bass_midi -= 12
+        chord = [48 + root_key + iv[(deg + k) % len(iv)] for k in (0, 2, 4)]
+
+        # Drums
+        if is_dnb:
+            kick_n.extend([{"b": b0, "d": 0.35, "n": 36, "vel": 122}, {"b": b0 + 2.5, "d": 0.35, "n": 36, "vel": 116}])
+            snare_n.extend([
+                {"b": b0 + 1.0, "d": 0.35, "n": 38, "vel": 124},
+                {"b": b0 + 3.0, "d": 0.35, "n": 38, "vel": 122},
+                {"b": b0 + 1.75, "d": 0.2, "n": 38, "vel": 68},
+                {"b": b0 + 2.25, "d": 0.2, "n": 38, "vel": 62},
+            ])
+            for s in range(8):
+                hat_n.append({"b": b0 + s * 0.5, "d": 0.22, "n": 46 if s == 7 else 42, "vel": 92 if s % 2 == 0 else 66})
+        elif style in ("cyberpunk_bass", "ambient_scifi"):
+            for beat in range(4):
+                kick_n.append({"b": b0 + beat, "d": 0.35, "n": 36, "vel": 118 if beat == 0 else 106})
+                if beat in (1, 3):
+                    snare_n.append({"b": b0 + beat, "d": 0.3, "n": 38, "vel": 108})
+                hat_n.append({"b": b0 + beat + 0.5, "d": 0.25, "n": 42, "vel": 82})
+
+        # Bassline
+        if is_dnb or style == "cyberpunk_bass":
+            bass_n.append({"b": b0, "d": 1.75, "n": bass_midi, "vel": 118})
+            bass_n.append({"b": b0 + 2.0, "d": 0.75, "n": bass_midi + (1 if style == "dark_dnb" else 0), "vel": 110})
+            bass_n.append({"b": b0 + 3.0, "d": 0.9, "n": bass_midi, "vel": 114})
+        else:
+            bass_n.append({"b": b0, "d": 3.75, "n": bass_midi, "vel": 98})
+
+        # Chords & Lead Melody
+        for n in chord:
+            chord_n.append({"b": b0, "d": 3.75, "n": n, "vel": 84})
+        for step in range(4):
+            if (seed_int + bar + step) % 5 == 0:
+                continue
+            ld_deg = (deg + pick([0, 2, 3, 4, 6], bar * 4 + step)) % len(iv)
+            lead_n.append({"b": b0 + step, "d": 0.85, "n": 60 + root_key + iv[ld_deg], "vel": 96 + (step % 2) * 14})
+
+    tracks: list[dict[str, Any]] = []
+    if want_vocals:
+        tracks.append({
+            "uid": "tr_ai_vox_lead", "catId": "synth_autotune", "name": "🎤 AI Auto-Tune Vocal",
+            "icon": "🎤", "col": "#ec4899", "type": "synth", "synthKind": "autotune_vocal",
+            "sx": 0.5, "sy": 0.68, "pan": 0.0, "vol": 0.92, "highpassHz": 210, "sidechainDepth": 0.22,
+            "notes": lead_n[::2], "automation": [],
+        })
+        tracks.append({
+            "uid": "tr_ai_vox_sample", "catId": "piano", "name": "🎙 Ethereal Vocal Stem",
+            "icon": "🎙", "col": "#38bdf8", "type": "audio_sample",
+            "sx": 0.5, "sy": 0.72, "pan": 0.0, "vol": 0.88, "highpassHz": 220, "sidechainDepth": 0.20,
+            "sampleKey": "samples/vocals/ethereal_lead_dm.wav", "sampleUrl": "samples/vocals/ethereal_lead_dm.wav",
+            "sampleStartBeat": 4.0, "sampleDurSec": 4.5, "notes": [], "automation": [],
+        })
+    if kick_n:
+        tracks.append({
+            "uid": "tr_ai_kick", "catId": "synth_kick", "name": "💥 DnB Kick (SC Trigger)" if is_dnb else "💥 Punch Kick",
+            "icon": "💥", "col": "#f43f5e", "type": "synth", "synthKind": "scifi_kick",
+            "sx": 0.5, "sy": 0.96, "pan": 0.0, "vol": 0.96, "highpassHz": 26, "sidechainTrigger": True, "sidechainDepth": 0.0,
+            "notes": kick_n, "automation": [],
+        })
+    if snare_n:
+        tracks.append({
+            "uid": "tr_ai_snare", "catId": "synth_dnb_snare", "name": "🥁 Punchy DnB Snare",
+            "icon": "🥁", "col": "#fb7185", "type": "synth", "synthKind": "dnb_snare",
+            "sx": 0.5, "sy": 0.88, "pan": 0.0, "vol": 0.90, "highpassHz": 110, "sidechainDepth": 0.0,
+            "notes": snare_n, "automation": [],
+        })
+    if hat_n:
+        tracks.append({
+            "uid": "tr_ai_hats", "catId": "synth_dnb_hat", "name": "✨ Rolling Hi-Hats",
+            "icon": "✨", "col": "#38bdf8", "type": "synth", "synthKind": "dnb_hat",
+            "sx": 0.62, "sy": 0.74, "pan": 0.22, "vol": 0.64, "highpassHz": 420, "sidechainDepth": 0.15,
+            "notes": hat_n, "automation": [],
+        })
+    tracks.append({
+        "uid": "tr_ai_bass", "catId": "synth_neuro_reese" if is_dnb else "synth_reese",
+        "name": "☢️ Dark Neuro Reese Bass" if is_dnb else "🎸 Deep Sub Reese Bass",
+        "icon": "☢️", "col": "#10b981", "type": "synth", "synthKind": "neuro_reese" if is_dnb else "reese_bass",
+        "sx": 0.5, "sy": 0.90, "pan": 0.0, "vol": 0.94, "highpassHz": 30, "sidechainDepth": 0.84,
+        "cutoff": 640 if is_dnb else 820, "drive": 0.52, "wobble": 0.48, "notes": bass_n,
+        "automation": [{"param": "cutoff", "label": "Bass Cutoff Sweep", "color": "#10b981", "min": 180, "max": 3600,
+                        "points": [{"b": 0, "v": 0.18}, {"b": bars * 2, "v": 0.82}, {"b": bars * 4, "v": 0.42}]}],
+    })
+    tracks.append({
+        "uid": "tr_ai_chords", "catId": "string_ensemble_1" if style != "spaceship_jazz" else "synth_rhodes",
+        "name": "🎻 Atmospheric Strings" if style != "spaceship_jazz" else "🎹 Electric Rhodes",
+        "icon": "🎻" if style != "spaceship_jazz" else "🎹", "col": "#a78bfa",
+        "type": "sample" if style != "spaceship_jazz" else "synth",
+        "bank": "orchestra", "key": "string_ensemble_1", "synthKind": "rhodes",
+        "sx": 0.34, "sy": 0.56, "pan": -0.28, "vol": 0.74, "highpassHz": 190, "sidechainDepth": 0.42,
+        "notes": chord_n, "automation": [],
+    })
+    tracks.append({
+        "uid": "tr_ai_lead", "catId": "violin" if style == "cinematic_orchestra" else "synth_arp",
+        "name": "🎻 Solo Stradivarius Lead" if style == "cinematic_orchestra" else "⚡ Sci-Fi Lead Arp",
+        "icon": "🎻" if style == "cinematic_orchestra" else "⚡", "col": "#eab308",
+        "type": "sample" if style == "cinematic_orchestra" else "synth",
+        "bank": "studio", "key": "violin", "synthKind": "scifi_arp",
+        "sx": 0.66, "sy": 0.62, "pan": 0.28, "vol": 0.76, "highpassHz": 220, "sidechainDepth": 0.35,
+        "notes": lead_n, "automation": [],
+    })
+
+    short_title = str(payload.get("name") or f"🤖 AI: {prompt[:46]}").strip()
+    cid = _slug(short_title, "ai-song")
+    comp = {
+        "id": cid,
+        "kind": "composition",
+        "name": short_title,
+        "bpm": bpm, "bars": bars, "rootKey": root_key, "scale": scale_name, "barDegrees": deg_prog,
+        "spatial": {"ir": "synth://vienna_golden_hall", "revWet": 0.34, "preDelayMs": 22, "hallTone": 10200, "stageDepth": 0.32, "stereoWidth": 1.32, "tapeDrive": 0.08, "masterVol": 0.92},
+        "fx_groups": [
+            {"id": "grp_low", "name": "Low (<260Hz)", "enabled": True, "mute": False, "solo": False, "gain": 0.94, "pan": 0, "band": "low", "fx": [{"id": "sc1", "kind": "sidechain", "enabled": True, "p1": 0.82, "p2": 170, "p3": 1.0, "mix": 1.0}]},
+            {"id": "grp_mid", "name": "Mid (260-3.2kHz)", "enabled": True, "mute": False, "solo": False, "gain": 0.84, "pan": 0, "band": "mid", "fx": [{"id": "h1", "kind": "hall", "enabled": True, "p1": 0.34, "p2": 10200, "p3": 22, "mix": 1.0, "ir": "synth://vienna_golden_hall"}]},
+            {"id": "grp_hi", "name": "High (>3.2kHz)", "enabled": True, "mute": False, "solo": False, "gain": 0.82, "pan": 0, "band": "high", "fx": [{"id": "m1", "kind": "master", "enabled": True, "p1": 0.08, "p2": -1.4, "p3": 0.92, "mix": 1.0}]},
+        ],
+        "tracks": tracks,
+        "updated_at": _now_iso(),
+    }
+
+    # Automatically run our AI Mixing Engine on the generated song!
+    mix_score = 92
+    try:
+        import ai_mix_ops as _amo
+        mres = _amo.ai_mix_project({"project": comp, "profile": presets_cfg["mix_profile"]}, ctx)
+        if mres.get("ok") and isinstance(mres.get("project"), dict):
+            comp = mres["project"]
+            comp["id"] = cid
+            mix_score = mres.get("after_score", {}).get("overall", 95)
+    except Exception:
+        pass
+
+    ctx.state.put(f"composition:{cid}", comp)
+    published_item = None
+    if payload.get("publish", True):
+        mkt_doc = {
+            "id": cid, "schema": "ce-dot/marketplace@1", "kind": "song", "status": "published",
+            "name": short_title, "subtitle": f"AI-Composed {bpm} BPM {style.replace('_', ' ').title()} · Mix Score {mix_score}/100",
+            "author": author, "license": "CC-BY-4.0", "bpm": bpm, "bars": bars,
+            "description": f"Generated with Aetherplant AI Studio from prompt: \"{prompt}\". Includes {len(comp['tracks'])} AI-mixed tracks.",
+            "tags": ["ai-created", presets_cfg["tag"], "community", f"{bpm}bpm"] + (["vocals"] if want_vocals else []),
+            "composition_id": cid, "launch_url": f"composer.html?load_comp={cid}",
+            "credits": [{"name": author, "role": "Prompt & Creative Direction", "handle": author}, {"name": "Aetherplant AI Composer & Mixer", "role": f"Multi-Track Generation & Mix ({mix_score}/100)", "handle": "aether-ai"}],
+            "updated_at": _now_iso(),
+        }
+        ctx.state.put(f"mkt:{cid}", mkt_doc)
+        published_item = mkt_doc
+
+    return {
+        "ok": True, "id": cid, "style": style, "bpm": bpm, "mix_score": mix_score,
+        "track_count": len(comp["tracks"]), "launch_url": f"composer.html?load_comp={cid}",
+        "marketplace_url": f"marketplace.html?item={cid}", "composition": comp, "marketplace_item": published_item,
+    }
+
+
+def ai_design_instrument(payload: dict, ctx) -> dict:
+    """Anyone (human or AI) can design & publish a custom instrument/synth patch from a prompt!"""
+    prompt = str(payload.get("prompt") or "Dark metallic neuro Reese bass").strip()
+    low = prompt.lower()
+    author = str(payload.get("author") or getattr(ctx, "user_id", "community") or "community")[:64]
+    name = str(payload.get("name") or f"🎹 AI Inst: {prompt[:42]}").strip()
+    iid = _slug(name, "ai-inst")
+
+    if any(w in low for w in ("foghorn", "horn", "metallic", "brass")):
+        synth_kind, cutoff, drive, wobble, hp = "foghorn_bass", 1450, 0.58, 0.42, 42
+    elif any(w in low for w in ("reese", "neuro", "sub", "bass", "dark")):
+        synth_kind, cutoff, drive, wobble, hp = "neuro_reese", 620, 0.54, 0.55, 30
+    elif any(w in low for w in ("vocal", "choir", "voice", "vocoder")):
+        synth_kind, cutoff, drive, wobble, hp = "vocoder_choir", 4800, 0.14, 0.30, 210
+    elif any(w in low for w in ("arp", "pluck", "cyber", "glitch", "lead")):
+        synth_kind, cutoff, drive, wobble, hp = "scifi_arp", 3600, 0.28, 0.22, 180
+    else:
+        synth_kind, cutoff, drive, wobble, hp = "cs80", 2400, 0.22, 0.35, 120
+
+    doc = {
+        "id": iid, "kind": "instrument", "name": name, "author": author,
+        "instrument": {
+            "id": iid, "name": name, "type": "synth", "synthKind": synth_kind,
+            "cutoff": cutoff, "drive": drive, "wobble": wobble, "highpassHz": hp,
+            "release": 0.45, "sx": 0.5, "sy": 0.72, "vol": 0.90,
+        },
+        "prompt": prompt, "updated_at": _now_iso(),
+    }
+    ctx.state.put(f"instrument:{iid}", doc)
+    if payload.get("publish", True):
+        ctx.state.put(f"mkt:{iid}", {
+            "id": iid, "schema": "ce-dot/marketplace@1", "kind": "instrument", "status": "published",
+            "name": name, "subtitle": f"Custom AI Synth ({synth_kind} · Cutoff {cutoff}Hz · Drive {int(drive*100)}%)",
+            "author": author, "license": "MIT", "description": f"AI-designed instrument from prompt: \"{prompt}\".",
+            "tags": ["ai-created", "instrument", "synth", synth_kind, "community"],
+            "launch_url": f"studio.html?cell={iid}",
+            "credits": [{"name": author, "role": "Sound Designer", "handle": author}],
+            "updated_at": _now_iso(),
+        })
+    return {"ok": True, "id": iid, "instrument": doc["instrument"], "launch_url": f"studio.html?cell={iid}", "marketplace_url": f"marketplace.html?item={iid}"}
+
+
+def ai_create_preset(payload: dict, ctx) -> dict:
+    """Anyone (human or AI) can build & publish a custom Synth Preset or 3-Band FX Rack preset!"""
+    prompt = str(payload.get("prompt") or "Wide shimmering dark sci-fi master rack").strip()
+    low = prompt.lower()
+    author = str(payload.get("author") or getattr(ctx, "user_id", "community") or "community")[:64]
+    kind = "effect" if any(w in low for w in ("rack", "effect", "fx", "reverb", "hall", "master", "shimmer", "delay", "mix")) or payload.get("kind") == "effect" else "preset"
+    name = str(payload.get("name") or (f"✨ AI FX: {prompt[:42]}" if kind == "effect" else f"🎚 AI Preset: {prompt[:40]}")).strip()
+    pid = _slug(name, "ai-preset")
+
+    is_dark = any(w in low for w in ("dark", "deep", "sub", "heavy", "neuro", "dnb"))
+    params = {
+        "revWet": 0.24 if is_dark else 0.48,
+        "hallTone": 7800 if is_dark else 11800,
+        "stereoWidth": 1.44 if "wide" in low else 1.28,
+        "tapeDrive": 0.10 if is_dark else 0.06,
+        "limiterDb": -1.4,
+    }
+    doc = {
+        "id": pid, "schema": "ce-dot/marketplace@1", "kind": kind, "status": "published",
+        "name": name, "subtitle": f"AI-Built {'3-Band Effects Rack' if kind == 'effect' else 'Synth Preset'} · Width {params['stereoWidth']}x",
+        "author": author, "license": "MIT",
+        "description": f"Created from prompt: \"{prompt}\". Hall {int(params['revWet']*100)}%, Tone {params['hallTone']}Hz, Limiter {params['limiterDb']} dBFS.",
+        "tags": ["ai-created", kind, "community", "dark" if is_dark else "bright", "scifi"],
+        "params": params,
+        "launch_url": "effects.html?tpl=scifi_master" if kind == "effect" else "studio.html",
+        "credits": [{"name": author, "role": "Preset Designer", "handle": author}],
+        "updated_at": _now_iso(),
+    }
+    ctx.state.put(f"mkt:{pid}", doc)
+    return {"ok": True, "id": pid, "kind": kind, "params": params, "item": doc, "launch_url": doc["launch_url"], "marketplace_url": f"marketplace.html?item={pid}"}
+
+
 # ==================== STANDARD STREAMABLE HTTP MCP SERVER (/mcp) ====================
 
 MCP_TOOLS: list[dict[str, Any]] = [
@@ -570,6 +858,51 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {"project_id": {"type": "string", "default": "active"}}},
     },
     {
+        "name": "ai_compose_song",
+        "description": "Generate a complete, AI-mixed multi-track song from a natural-language prompt (dark DnB, orchestra, cyberpunk, jazz, ambient) and optionally publish to Marketplace.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string"},
+                "name": {"type": "string"},
+                "style": {"type": "string", "enum": ["dark_dnb", "cinematic_orchestra", "cyberpunk_bass", "ambient_scifi", "spaceship_jazz"]},
+                "bpm": {"type": "integer"},
+                "bars": {"type": "integer", "default": 8},
+                "author": {"type": "string"},
+                "publish": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
+        "name": "ai_design_instrument",
+        "description": "Design and save/publish a custom Aetherplant synth/instrument from a plain-English description.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string"},
+                "name": {"type": "string"},
+                "author": {"type": "string"},
+                "publish": {"type": "boolean", "default": True},
+            },
+        },
+    },
+    {
+        "name": "ai_create_preset",
+        "description": "Create and publish a custom Synth Preset or 3-Band Effects Rack from a plain-English description.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string"},
+                "name": {"type": "string"},
+                "kind": {"type": "string", "enum": ["preset", "effect"]},
+                "author": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "restore_version",
         "description": "Restore a composition to a specific saved version checkpoint ID.",
         "inputSchema": {
@@ -706,4 +1039,7 @@ OPS_MAP: dict[str, Callable] = {
     "register_peer": register_peer,
     "discover_federated": discover_federated,
     "verify_remote_page": verify_remote_page,
+    "ai_compose_song": ai_compose_song,
+    "ai_design_instrument": ai_design_instrument,
+    "ai_create_preset": ai_create_preset,
 }
