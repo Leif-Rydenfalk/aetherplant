@@ -28,7 +28,7 @@
     background: var(--bg); color: var(--text);
     font-family: var(--sans); font-size: 11.5px; overflow: hidden;
   }
-  .app { display: grid; grid-template-rows: 48px 1fr 112px; height: 100vh; }
+  .app { display: grid; grid-template-rows: 48px 1fr auto; height: 100vh; }
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px;
     background: linear-gradient(180deg, #111827, #070a10); border-bottom: 1px solid var(--line);
@@ -175,18 +175,36 @@
   button.rec-on { background: rgba(251,113,133,0.28); border-color: var(--rose); color: #fecdd3; animation: pulseRec 1s infinite; }
   @keyframes pulseRec { 0%,100% { opacity: 1; } 50% { opacity: 0.65; } }
 
-  /* Polyphonic MPE Keyboard Deck */
+  /* Polyphonic MPE Keyboard Deck + Chord/Arp/Melody/MIDI/Cancel Performance Board */
   .kbd-deck {
-    border-top: 1px solid var(--line); background: #080c15; padding: 6px 12px 8px;
-    display: grid; grid-template-columns: 240px 1fr; gap: 10px; align-items: center;
+    border-top: 1px solid var(--line); background: #080c15; padding: 6px 12px 7px;
+    display: flex; flex-direction: column; gap: 6px;
   }
+  .kbd-top { display: grid; grid-template-columns: 270px 1fr; gap: 10px; align-items: center; }
   .kbd-ctrl { display: flex; flex-direction: column; gap: 4px; }
   .kbd-ctrl-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-  .kbd-hint { font-family: var(--mono); font-size: 9px; color: var(--muted); line-height: 1.3; }
+  .kbd-hint { font-family: var(--mono); font-size: 8.8px; color: var(--muted); line-height: 1.25; }
   .piano {
-    position: relative; height: 92px; display: flex; user-select: none; touch-action: none;
+    position: relative; height: 76px; display: flex; user-select: none; touch-action: none;
     border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #04060b;
   }
+  .perf-board {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center;
+    background: #0a101d; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+  }
+  .chord-pads { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .chord-btn {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700; padding: 4px 7px;
+    background: #10192b; border: 1px solid #263654; color: #dbeafe; border-radius: 4px;
+  }
+  .chord-btn:hover { border-color: var(--cyan); background: rgba(56,189,248,0.16); }
+  .chord-btn.active { border-color: var(--amber); background: rgba(251,191,36,0.22); color: #fef08a; }
+  .perf-group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  button.cancel-btn {
+    background: rgba(251,113,133,0.20); border-color: rgba(251,113,133,0.75); color: #ffe4e6;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 4px 9px;
+  }
+  button.cancel-btn:hover { background: rgba(251,113,133,0.36); }
   .key-w {
     flex: 1; background: linear-gradient(180deg, #d8e1f0 0%, #f1f5f9 82%, #cbd5e1 100%);
     border-right: 1px solid #475569; position: relative; cursor: pointer;
@@ -271,8 +289,9 @@
             <option value="9">9: 🎺 Physical Orchestral French Horn / Brass</option>
             <option value="10">10: 🪈 Physical Breath Concert Flute / Clarinet</option>
             <option value="11">11: 🎸 Physical Nylon Acoustic Guitar / Harp</option>
-            <option value="12">12: 🎻 ★ REAL STUDIO MULTI-SAMPLER (209 Studio Recordings!)</option>
+            <option value="12">12: 🎻 ★ REAL STEREO MULTI-SAMPLER (29-Key Grand / 209 Studio Samples!)</option>
             <option value="13">13: 🎹 ★ Vintage Analog CS-80 / OB-Xa / Solina Synth Strings</option>
+            <option value="14">14: 🎷 ★ Spaceship Lounge Suitcase Rhodes (Warm Jazz EP!)</option>
           </select>
           <span class="val" data-sv="0">CUST</span>
         </div>
@@ -317,37 +336,63 @@
       </div>
 
       <div class="mod amber">
-        <h2>🎻 REAL STUDIO BANK &amp; NOTE GLIDE / PORTAMENTO <span id="mzBankStatus">READY · 209 REAL SAMPLES</span></h2>
+        <h2>🎻 REAL ORCHESTRA, STEREO PIANO, CONCERT HALL &amp; GLIDE <span id="mzBankStatus">READY · 209 STEREO SAMPLES</span></h2>
         <div class="row">
           <label>Real Studio Bank</label>
           <select id="selStudioBank">
-            <option value="studio:violin" selected>🎻 Solo Studio Violin (15 Real Recordings)</option>
+            <option value="studio:piano" selected>🎹 Salamander Yamaha C5 Concert Grand (29-Key Stereo!)</option>
+            <option value="studio:violin">🎻 Solo Studio Violin (15 Stereo Recordings)</option>
             <option value="orchestra:string_ensemble_1">🎻 Symphonic 24-Piece String Section</option>
-            <option value="studio:cello">🎻 Solo Studio Cello (Multi-Sampled)</option>
+            <option value="studio:cello">🎻 Solo Studio Cello (20 Stereo Recordings)</option>
             <option value="orchestra:viola">🎻 Orchestral Viola</option>
             <option value="studio:contrabass">🎻 Studio Contrabass</option>
             <option value="orchestra:pizzicato_strings">🎻 Pizzicato Strings</option>
-            <option value="studio:piano">🎹 Salamander Yamaha C5 Concert Grand</option>
             <option value="studio:french-horn">🎺 Studio Orchestral French Horn</option>
-            <option value="studio:harp">🎵 Concert Orchestral Harp</option>
+            <option value="studio:harp">🎵 Concert Orchestral Harp (23 Stereo)</option>
             <option value="orchestra:timpani">🥁 Symphonic Timpani</option>
           </select>
           <button id="btnLoadStudioBank" class="mini primary" style="padding:2px 6px">Load</button>
         </div>
+        <div class="row">
+          <label>🎻 Orchestra Stack</label>
+          <select id="selOrchLayer">
+            <option value="" selected>OFF (Single Instrument)</option>
+            <option value="orchestra:string_ensemble_1">🎻 + 24-Piece Real String Section</option>
+            <option value="studio:violin">🎻 + Real Solo Violin Oct+1</option>
+            <option value="studio:cello">🎻 + Real Warm Studio Cello</option>
+            <option value="studio:contrabass">🎻 + Real Contrabass Sub</option>
+            <option value="studio:french-horn">🎺 + Real Orchestral French Horn</option>
+            <option value="studio:harp">🎵 + Real Concert Harp Sparkle</option>
+          </select>
+          <span class="val" id="vOrchLayer">OFF</span>
+        </div>
+        <div class="row"><label>Orchestra Stack Vol</label><input type="range" id="pOrchLayerVol" min="0" max="1.2" step="0.02" value="0.55" /><span class="val" id="vOrchLayerVol">0.55</span></div>
+        <div class="row">
+          <label>🏛 Real Hall Conv IR</label>
+          <select id="selHallIr">
+            <option value="">OFF (Dry Modular)</option>
+            <option value="samples/ir/berlin_tunnel_ir.wav" selected>🏛 Berlin Cathedral Tunnel (Real WAV)</option>
+            <option value="samples/ir/matrix-reverb3.mp3">🎼 Matrix Symphony Concert Hall</option>
+            <option value="samples/ir/cosmic-ping-long.mp3">🌌 Cosmic 13s Space Cathedral</option>
+            <option value="samples/ir/spatialized2.mp3">🎻 Spatialized Orchestra Chamber</option>
+          </select>
+          <span class="val" id="vHallIr">HALL</span>
+        </div>
+        <div class="row"><label>Real Hall Conv Wet</label><input type="range" id="pHallWet" min="0" max="1" step="0.01" value="0.42" /><span class="val" id="vHallWet">0.42</span></div>
         <div class="row"><label>Divisi Ensemble Spread</label><input type="range" data-sp="80" min="0" max="1" step="0.01" value="0.45" /><span class="val" data-sv="80">0.45</span></div>
         <div class="row"><label>Dynamic Bow Swell</label><input type="range" data-sp="81" min="0" max="1" step="0.01" value="0.22" /><span class="val" data-sv="81">0.22</span></div>
         <div class="row">
           <label>🎹 Glide / Voice Mode</label>
           <select data-sp="78" id="selGlideMode">
-            <option value="0">0: Polyphonic (Chords)</option>
+            <option value="0" selected>0: Polyphonic (Chords)</option>
             <option value="1">1: Poly Glide (Chords Slide)</option>
-            <option value="2" selected>2: ★ Mono Legato Glide (Slide!)</option>
+            <option value="2">2: ★ Mono Legato Glide (Slide!)</option>
             <option value="3">3: Mono Always Glide</option>
           </select>
-          <span class="val" data-sv="78">LEG</span>
+          <span class="val" data-sv="78">POLY</span>
         </div>
         <div class="row"><label>Glide Time (ms)</label><input type="range" data-sp="57" min="0" max="1200" step="5" value="120" /><span class="val" data-sv="57">120</span></div>
-        <div class="row"><label>Human Finger Vibrato</label><input type="range" data-sp="79" min="0" max="1" step="0.01" value="0.32" /><span class="val" data-sv="79">0.32</span></div>
+        <div class="row"><label>Human Finger Vibrato</label><input type="range" data-sp="79" min="0" max="1" step="0.01" value="0.25" /><span class="val" data-sv="79">0.25</span></div>
       </div>
 
       <div class="mod emerald">
@@ -437,7 +482,7 @@
 
       <div class="mod amber">
         <h2>
-          📚 CATEGORIZED PRESET LIBRARY (92 PRO SOUNDS · REAL SAMPLES + GLIDE)
+          📚 CATEGORIZED PRESET LIBRARY (98 PRO SOUNDS · REAL STEREO PIANO, ORCHESTRA &amp; JAZZ)
           <span style="display:flex;gap:4px">
             <button id="btnPrevPreset" class="mini">◀</button>
             <button id="btnNextPreset" class="mini">▶</button>
@@ -544,26 +589,67 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     </div>
   </div>
 
-  <!-- BOTTOM 8-VOICE POLYPHONIC MPE KEYBOARD DECK -->
+  <!-- BOTTOM 8-VOICE POLYPHONIC MPE KEYBOARD + CHORD PAD / ARP / MELODY / MIDI / CANCEL BOARD -->
   <div class="kbd-deck">
-    <div class="kbd-ctrl">
-      <div class="kbd-ctrl-row">
-        <button id="btnHold" class="mini active">🔒 Chord Hold: ON</button>
-        <button id="btnQuickGlide" class="mini active" title="Toggle Mono Legato Note Gliding">〰 Glide: LEGATO</button>
-        <button id="btnPanic" class="mini">■ All Off</button>
+    <div class="kbd-top">
+      <div class="kbd-ctrl">
+        <div class="kbd-ctrl-row">
+          <button id="btnPanic" class="cancel-btn" title="Cancel all held notes, chords, arps, melodies &amp; MIDI (Esc)">⏹ Cancel Notes</button>
+          <button id="btnHold" class="mini" title="Latch keys &amp; chords when clicked">🔓 Hold: OFF</button>
+          <button id="btnQuickGlide" class="mini" title="Cycle Poly / Poly-Glide / Mono Legato / Mono">〰 Glide: POLY</button>
+        </div>
+        <div class="kbd-ctrl-row">
+          <button id="btnOctDown" class="mini">Oct −</button>
+          <span class="badge" id="octBadge">OCT 3 (C3–E5)</span>
+          <button id="btnOctUp" class="mini">Oct +</button>
+          <select id="selPresetPlay" title="Behavior when clicking a preset" style="width:108px;padding:2px 4px;font-size:9.5px">
+            <option value="ping" selected>🔔 Preset: Ping 0.9s</option>
+            <option value="silent">🔇 Preset: Silent</option>
+            <option value="hold">🔒 Preset: Hold</option>
+          </select>
+        </div>
+        <div class="kbd-hint">Drag horizontally across keys to GLIDE · Esc cancels all notes · Hardware MIDI live!</div>
       </div>
-      <div class="kbd-ctrl-row">
-        <button id="btnOctDown" class="mini">Oct −</button>
-        <span class="badge" id="octBadge">OCT 3 (C3–E5)</span>
-        <button id="btnOctUp" class="mini">Oct +</button>
-      </div>
-      <div class="kbd-hint">8-Voice Poly / Mono Legato Glide · Drag horizontally across keys to GLIDE violin/lead · Drag vertically for MPE Slide!</div>
+      <div class="piano" id="piano"></div>
     </div>
-    <div class="piano" id="piano"></div>
+
+    <!-- CHORD PLAYER, ARPEGGIATOR, MELODY SEQUENCER & .MID MIDI FILE PLAYER -->
+    <div class="perf-board">
+      <div class="perf-group">
+        <span style="font-family:var(--mono);font-size:9px;color:var(--amber);font-weight:700">🎹 CHORDS</span>
+        <select id="selChordMode" style="width:94px;padding:2px 4px;font-size:9.5px" title="How chord buttons play">
+          <option value="block" selected>Block Chord</option>
+          <option value="strum">Harp Strum</option>
+          <option value="arp_up">Arp Up</option>
+          <option value="arp_dn">Arp Down</option>
+          <option value="arp_ud">Arp Up/Down</option>
+          <option value="jazz">Jazz Comp</option>
+        </select>
+        <input type="number" id="inpPerfBpm" min="45" max="200" value="96" title="Arp / Melody / MIDI BPM" style="width:46px;background:#060911;color:#e2e8f5;border:1px solid var(--line);border-radius:4px;padding:2px 4px;font-family:var(--mono);font-size:9.5px" />
+        <button id="btnCancelChord" class="cancel-btn" style="padding:3px 7px;font-size:9px" title="Cancel active chord / arpeggio / melody">✕ Stop</button>
+      </div>
+      <div class="chord-pads" id="chordPads"></div>
+      <div class="perf-group">
+        <select id="selMelody" style="width:186px;padding:2px 5px;font-size:9.5px" title="Built-in Melodies &amp; Spaceship Jazz Progressions">
+          <option value="0">🎷 Spaceship Lounge Jazz (Dm9–G13–Cmaj9)</option>
+          <option value="1">🌌 Revelation Space Noir Jazz (Cm9–Ab–G7)</option>
+          <option value="2">🎻 Symphonic Space Odyssey (Dm–Bb–F–C)</option>
+          <option value="3">🎹 Interstellar Grand Piano (C#m Arp)</option>
+          <option value="4">🎹 Moonlight Concert Grand Nocturne</option>
+          <option value="5">🎻 Nordic Requiem Solo Violin (Legato)</option>
+          <option value="6">🌙 Midnight Solo Cello Adagio</option>
+          <option value="7">⚡ Bach C-Major Prelude Arpeggio</option>
+        </select>
+        <button id="btnPlayMelody" class="mini primary" style="padding:3px 8px">▶ Play</button>
+        <button id="btnLoadMidi" class="mini vi" style="padding:3px 8px" title="Load &amp; play any Standard .MID MIDI file through the synth!">📂 .MID</button>
+        <input type="file" id="midiFileInput" accept=".mid,.midi" style="display:none" />
+        <span class="badge" id="midiPlayStatus" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">READY</span>
+      </div>
+    </div>
   </div>
 </div>
 
-<script src="aether-presets.js?v=80"></script>
+<script src="aether-presets.js?v=81"></script>
 <script>
 (() => {
   const MOD_SOURCES = ['LFO 1','LFO 2','MSEG 1','MSEG 2','Amp Env','Mod Env 2','Chaos S&H','Env Follower','Macro 1','Macro 2','Macro 3','Macro 4','Velocity','Keytrack','★ Lorenz X','★ Lorenz Y'];
@@ -625,8 +711,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   }
 
   const state = {
-    running: false, hold: true, octave: 3, activeWtFrame: 0, activeMseg: 0,
-    heldNotes: new Set([62]),
+    running: false, hold: false, octave: 3, activeWtFrame: 0, activeMseg: 0,
+    heldNotes: new Set(),
     sp: new Float32Array(84),
     ep: { 22: 0.95, 23: 1.15, 24: 0.25, 31: 0.88, 32: 0.38, 37: 0.30, 38: 0.32, 39: 0.35, 40: 1.45, 41: 0.55, 42: 0.55, 46: 1.15, 47: 1.05, 53: 0.55 },
     modSlots: [
@@ -650,11 +736,155 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   state.sp[64] = 0; state.sp[65] = 0; state.sp[66] = 0; state.sp[67] = 128; state.sp[68] = 5; state.sp[69] = 8; state.sp[70] = 0; state.sp[71] = 2;
   state.sp[72] = 1.2; state.sp[73] = 1.0; state.sp[74] = 0.28; state.sp[75] = 0.55;
   state.sp[76] = 0; state.sp[77] = 1;
-  state.sp[78] = 2; state.sp[79] = 0.32; state.sp[80] = 0.45; state.sp[81] = 0.22; state.sp[57] = 120;
+  state.sp[78] = 0; state.sp[79] = 0.25; state.sp[80] = 0.45; state.sp[81] = 0.22; state.sp[57] = 120;
   state.sp[19] = 0.14; state.sp[25] = 0.28; state.sp[26] = 0.22; state.sp[27] = 2.4; state.sp[28] = 0.05; state.sp[29] = 0.1;
   state.sp[33] = 1.8; state.sp[36] = 1; state.sp[38] = 0.85; state.sp[42] = 340; state.sp[43] = 0.42; state.sp[44] = 0.65;
 
   let audioCtx = null, workletNode = null, analyser = null, timeBuf = null, freqBuf = null;
+  let masterSumBus = null, masterOutBus = null, hallSend = null, hallPreDelay = null, hallConvolver = null, hallTone = null, orchLayerBus = null;
+  const hallIrCache = new Map();
+  let curHallIrUrl = 'samples/ir/berlin_tunnel_ir.wav';
+  let curOrchLayer = '', curOrchVol = 0.55;
+  const activeOrchVoices = new Map(); // midi -> Array<{src, g}>
+
+  async function loadRealHallIr(url) {
+    curHallIrUrl = url || '';
+    const vTag = document.getElementById('vHallIr');
+    if (!url) {
+      if (hallSend) hallSend.gain.value = 0;
+      if (vTag) vTag.textContent = 'OFF';
+      return;
+    }
+    if (vTag) vTag.textContent = 'LOAD…';
+    if (!audioCtx) return;
+    try {
+      if (!hallIrCache.has(url)) {
+        const resp = await fetch(url);
+        const dec = await audioCtx.decodeAudioData(await resp.arrayBuffer());
+        hallIrCache.set(url, dec);
+      }
+      if (hallConvolver) hallConvolver.buffer = hallIrCache.get(url);
+      if (hallSend) hallSend.gain.value = parseFloat(document.getElementById('pHallWet').value || '0.42');
+      if (vTag) vTag.textContent = 'HALL';
+    } catch (_) {
+      if (vTag) vTag.textContent = 'ERR';
+    }
+  }
+
+  document.getElementById('selHallIr').addEventListener('change', async (e) => {
+    if (!audioCtx) await startEngine();
+    loadRealHallIr(e.target.value);
+  });
+  document.getElementById('pHallWet').addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('vHallWet').textContent = v.toFixed(2);
+    if (hallSend) hallSend.gain.value = curHallIrUrl ? v : 0;
+  });
+  document.getElementById('selOrchLayer').addEventListener('change', async (e) => {
+    curOrchLayer = e.target.value;
+    document.getElementById('vOrchLayer').textContent = curOrchLayer ? 'ON' : 'OFF';
+    if (curOrchLayer) {
+      if (!audioCtx) await startEngine();
+      ensureOrchLayerBuffers(curOrchLayer);
+    } else {
+      stopAllOrchLayerNotes();
+    }
+  });
+  document.getElementById('pOrchLayerVol').addEventListener('input', (e) => {
+    curOrchVol = parseFloat(e.target.value);
+    document.getElementById('vOrchLayerVol').textContent = curOrchVol.toFixed(2);
+    if (orchLayerBus) orchLayerBus.gain.value = curOrchVol;
+  });
+
+  // Real Studio Orchestra Stack Layer (layers real stereo studio strings/horn/cello/harp right inside the synth!)
+  const orchBufCache = new Map();
+  async function ensureOrchLayerBuffers(bankKey) {
+    if (!bankKey || !audioCtx) return;
+    await ensureStudioManifests();
+    const [folder, key] = bankKey.split(':');
+    const zones = (studioManifests[folder] && studioManifests[folder][key]) || [];
+    const pick = zones.length <= 12 ? zones : Array.from({ length: 12 }, (_, i) => zones[Math.round(i * (zones.length - 1) / 11)]);
+    await Promise.all(pick.map(async (z) => {
+      const url = `samples/${folder}/${z.file}`;
+      if (orchBufCache.has(url)) return;
+      try {
+        const buf = await audioCtx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        orchBufCache.set(url, buf);
+      } catch (_) {}
+    }));
+  }
+
+  function findOrchZone(bankKey, midi) {
+    const [folder, key] = bankKey.split(':');
+    const zones = (studioManifests[folder] && studioManifests[folder][key]) || [];
+    if (!zones.length) return null;
+    let best = zones[0], bd = Math.abs(zones[0].midi - midi);
+    for (let i = 1; i < zones.length; i++) {
+      const d = Math.abs(zones[i].midi - midi);
+      if (d < bd) { bd = d; best = zones[i]; }
+    }
+    return { url: `samples/${folder}/${best.file}`, semi: midi - best.midi, sustain: SUSTAIN_BANKS.has(bankKey) };
+  }
+
+  async function triggerOrchLayerNote(midi, vel = 0.85) {
+    if (!curOrchLayer || !audioCtx || !orchLayerBus) return;
+    await ensureStudioManifests();
+    const mEff = curOrchLayer === 'studio:violin' ? Math.min(96, midi + 12) : curOrchLayer === 'studio:contrabass' ? Math.max(28, midi - 12) : midi;
+    const z = findOrchZone(curOrchLayer, mEff);
+    if (!z) return;
+    let buf = orchBufCache.get(z.url);
+    if (!buf) {
+      try {
+        buf = await audioCtx.decodeAudioData(await (await fetch(z.url)).arrayBuffer());
+        orchBufCache.set(z.url, buf);
+      } catch (_) { return; }
+    }
+    const now = audioCtx.currentTime + 0.004;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = Math.pow(2, z.semi / 12);
+    if (z.sustain && buf.duration > 1.2) {
+      src.loop = true; src.loopStart = buf.duration * 0.28; src.loopEnd = buf.duration * 0.78;
+    }
+    const g = audioCtx.createGain();
+    const pk = Math.max(0.02, vel * 0.42);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(pk, now + (z.sustain ? 0.14 : 0.005));
+    src.connect(g); g.connect(orchLayerBus);
+    src.start(now);
+    const list = activeOrchVoices.get(midi) || [];
+    list.push({ src, g, sustain: z.sustain });
+    activeOrchVoices.set(midi, list);
+  }
+
+  function releaseOrchLayerNote(midi) {
+    if (!audioCtx) return;
+    const list = activeOrchVoices.get(midi);
+    if (!list) return;
+    activeOrchVoices.delete(midi);
+    const now = audioCtx.currentTime;
+    for (const v of list) {
+      try {
+        v.g.gain.cancelScheduledValues(now);
+        v.g.gain.setValueAtTime(Math.max(0.0001, v.g.gain.value), now);
+        v.g.gain.exponentialRampToValueAtTime(0.0001, now + (v.sustain ? 0.65 : 0.35));
+        v.src.stop(now + 0.72);
+      } catch (_) {}
+    }
+  }
+
+  function stopAllOrchLayerNotes() {
+    for (const m of Array.from(activeOrchVoices.keys())) releaseOrchLayerNote(m);
+  }
+
+  function triggerNoteAll(midi, vel = 0.92, slide = 0, press = 0) {
+    sendWorklet({ type: 'note_on', midi, vel, slide, press });
+    if (curOrchLayer) triggerOrchLayerNote(midi, vel);
+  }
+  function releaseNoteAll(midi) {
+    sendWorklet({ type: 'note_off', midi });
+    releaseOrchLayerNote(midi);
+  }
   function sendWorklet(msg, transfer) {
     if (!workletNode) return;
     if (transfer) workletNode.port.postMessage(msg, transfer);
@@ -662,7 +892,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   }
 
   const SEL_TAGS = {
-    0: ['SAW','WT','BIO','BELL','CUST','ADD','KS','VLN','PNO','BRS','FLT','GTR','REAL','CS80'], 8: ['SAW','WT','BIO','BELL','CUST','ADD'],
+    0: ['SAW','WT','BIO','BELL','CUST','ADD','KS','VLN','PNO','BRS','FLT','GTR','REAL','CS80','RHOD'], 8: ['SAW','WT','BIO','BELL','CUST','ADD'],
     34: ['LP','BP','HP','NTCH','VOWL'], 39: ['CHR','MIN','MAJ','DOR','PHR','LYD','PNT'],
     60: ['L1','L2','L3'], 61: ['L1','L2','L3'], 62: ['L1','L2','L3'],
     66: ['OFF','ON'], 70: ['UP','DN','PND','RND','CHD'],
@@ -751,14 +981,31 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=80_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=80_' + ts),
+      fetch('aether_ship.wasm?v=81_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=81_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+
+    // Real Recorded Stereo Convolution Concert Hall Bus + Orchestra Stack Layer!
+    masterSumBus = audioCtx.createGain(); masterSumBus.gain.value = 1.0;
+    orchLayerBus = audioCtx.createGain(); orchLayerBus.gain.value = curOrchVol;
+    hallSend = audioCtx.createGain(); hallSend.gain.value = curHallIrUrl ? parseFloat(document.getElementById('pHallWet').value || '0.42') : 0;
+    hallPreDelay = audioCtx.createDelay(0.15); hallPreDelay.delayTime.value = 0.022;
+    hallConvolver = audioCtx.createConvolver();
+    hallTone = audioCtx.createBiquadFilter(); hallTone.type = 'lowpass'; hallTone.frequency.value = 11500;
+    masterOutBus = audioCtx.createGain(); masterOutBus.gain.value = 1.0;
+
     analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024;
     timeBuf = new Float32Array(analyser.fftSize); freqBuf = new Uint8Array(analyser.frequencyBinCount);
-    workletNode.connect(analyser); analyser.connect(audioCtx.destination);
+
+    workletNode.connect(masterSumBus);
+    orchLayerBus.connect(masterSumBus);
+    masterSumBus.connect(masterOutBus);
+    masterSumBus.connect(hallSend);
+    hallSend.connect(hallPreDelay); hallPreDelay.connect(hallConvolver); hallConvolver.connect(hallTone); hallTone.connect(masterOutBus);
+    masterOutBus.connect(analyser); analyser.connect(audioCtx.destination);
+    if (curHallIrUrl) loadRealHallIr(curHallIrUrl);
     workletNode.port.onmessage = (ev) => {
       const m = ev.data; if (!m) return;
       if (m.type === 'ready') {
@@ -910,10 +1157,10 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
             const cmd = st & 0xf0;
             if (cmd === 0x90 && d2 > 0) {
               if (!state.running) startEngine();
-              sendWorklet({ type: 'note_on', midi: d1, vel: d2 / 127 });
+              triggerNoteAll(d1, d2 / 127);
               state.heldNotes.add(d1); refreshKeys();
             } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
-              if (!state.hold) { sendWorklet({ type: 'note_off', midi: d1 }); state.heldNotes.delete(d1); refreshKeys(); }
+              if (!state.hold) { releaseNoteAll(d1); state.heldNotes.delete(d1); refreshKeys(); }
             } else if (cmd === 0xe0) {
               const bend = (((d2 << 7) | d1) - 8192) / 8192 * 12;
               sendWorklet({ type: 'mpe_expr', midi: -1, bend, slide: 0, press: 0 });
@@ -1228,8 +1475,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
 
     let decodedZones = studioBankCache.get(bankKey);
     if (!decodedZones) {
-      // Pick up to 14 evenly-spaced real recordings across pitch range (<= 2..3 semitones per zone!)
-      const maxZones = 14;
+      // Load up to 29 TRUE STEREO zones for 85-key Yamaha C5 Grand, 20 for Cello, 23 for Harp, all zones for <=15!
+      const maxZones = bankKey === 'studio:piano' ? 29 : bankKey === 'studio:cello' ? 20 : 24;
       const picked = [];
       if (allZones.length <= maxZones) {
         picked.push(...allZones);
@@ -1246,15 +1493,14 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
           const arr = await resp.arrayBuffer();
           const buf = await audioCtx.decodeAudioData(arr);
           const n = Math.min(480000, buf.length);
-          const mono = new Float32Array(n);
-          const c0 = buf.getChannelData(0);
+          const pcmL = new Float32Array(n);
+          pcmL.set(buf.getChannelData(0).subarray(0, n));
+          let pcmR = null;
           if (buf.numberOfChannels > 1) {
-            const c1 = buf.getChannelData(1);
-            for (let i = 0; i < n; i++) mono[i] = 0.5 * (c0[i] + c1[i]);
-          } else {
-            mono.set(c0.subarray(0, n));
+            pcmR = new Float32Array(n);
+            pcmR.set(buf.getChannelData(1).subarray(0, n));
           }
-          return { rootMidi: z.midi, sustain, pcm: mono };
+          return { rootMidi: z.midi, sustain, pcmL, pcmR };
         } catch (_) { return null; }
       }))).filter(Boolean);
       studioBankCache.set(bankKey, decodedZones);
@@ -1262,12 +1508,17 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
 
     sendWorklet({ type: 'mz_clear' });
     for (const dz of decodedZones) {
-      const copy = new Float32Array(dz.pcm);
-      sendWorklet({ type: 'mz_zone', rootMidi: dz.rootMidi, sustain: dz.sustain, bank: bankKey, pcm: copy }, [copy.buffer]);
+      const copyL = new Float32Array(dz.pcmL);
+      if (dz.pcmR) {
+        const copyR = new Float32Array(dz.pcmR);
+        sendWorklet({ type: 'mz_zone', rootMidi: dz.rootMidi, sustain: dz.sustain, bank: bankKey, pcm: copyL, pcmR: copyR }, [copyL.buffer, copyR.buffer]);
+      } else {
+        sendWorklet({ type: 'mz_zone', rootMidi: dz.rootMidi, sustain: dz.sustain, bank: bankKey, pcm: copyL }, [copyL.buffer]);
+      }
     }
     activeStudioBank = bankKey;
     if (switchGen) setSynthParam(0, 12, true);
-    if (status) status.textContent = `LIVE · ${decodedZones.length} REAL STUDIO ZONES`;
+    if (status) status.textContent = `LIVE · ${decodedZones.length} STEREO ZONES`;
   }
 
   document.getElementById('btnLoadStudioBank').addEventListener('click', () => {
@@ -1277,8 +1528,10 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     loadStudioBankIntoWasm(document.getElementById('selStudioBank').value, true);
   });
 
+  let presetPingTimer = null;
   async function applyPatch(patch) {
     stopRiff();
+    if (presetPingTimer) { clearTimeout(presetPingTimer); presetPingTimer = null; }
     if (!audioCtx) await startEngine();
     else if (!state.running && audioCtx.state === 'suspended') {
       await audioCtx.resume(); state.running = true;
@@ -1304,13 +1557,45 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       renderLanes(); pushAllLanes();
     }
     if (patch.mods) { state.modSlots = patch.mods.map((m) => ({ ...m })); renderModMatrix(); pushAllModSlots(); }
+
+    // Apply Real Convolution Concert Hall IR & Orchestra Stack Layer if specified!
+    if (patch.hallIr !== undefined) {
+      document.getElementById('selHallIr').value = patch.hallIr;
+      if (patch.hallWet != null) { document.getElementById('pHallWet').value = patch.hallWet; document.getElementById('vHallWet').textContent = (+patch.hallWet).toFixed(2); }
+      await loadRealHallIr(patch.hallIr);
+    }
+    const wantOrch = patch.orchLayer || '';
+    curOrchLayer = wantOrch;
+    document.getElementById('selOrchLayer').value = wantOrch;
+    document.getElementById('vOrchLayer').textContent = wantOrch ? 'ON' : 'OFF';
+    if (patch.orchVol != null) {
+      curOrchVol = patch.orchVol;
+      document.getElementById('pOrchLayerVol').value = curOrchVol;
+      document.getElementById('vOrchLayerVol').textContent = curOrchVol.toFixed(2);
+      if (orchLayerBus) orchLayerBus.gain.value = curOrchVol;
+    }
+    if (wantOrch) await ensureOrchLayerBuffers(wantOrch);
+    else stopAllOrchLayerNotes();
+
     if (patch.studioBank) {
       await loadStudioBankIntoWasm(patch.studioBank, false);
     }
-    if (patch.notes) {
-      sendWorklet({ type: 'note_off' }); state.heldNotes.clear();
-      patch.notes.forEach((m) => { state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 }); });
+
+    // Respect configurable Preset Preview behavior (Ping 0.9s | Silent | Hold)!
+    const previewMode = document.getElementById('selPresetPlay') ? document.getElementById('selPresetPlay').value : 'ping';
+    if (patch.notes && previewMode !== 'silent') {
+      sendWorklet({ type: 'note_off' }); stopAllOrchLayerNotes(); state.heldNotes.clear();
+      patch.notes.forEach((m) => { state.heldNotes.add(m); triggerNoteAll(m, 0.90); });
       refreshKeys();
+      if (previewMode === 'ping') {
+        presetPingTimer = setTimeout(() => {
+          patch.notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
+          refreshKeys();
+          presetPingTimer = null;
+        }, 900);
+      }
+    } else if (previewMode === 'silent') {
+      sendWorklet({ type: 'note_off' }); stopAllOrchLayerNotes(); state.heldNotes.clear(); refreshKeys();
     }
     if (patch.autoFreezeMs) {
       setTimeout(() => { state.lanes[0].slots[0].p1 = 1; renderLanes(); pushAllLanes(); }, patch.autoFreezeMs);
@@ -1429,11 +1714,11 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
         recL.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
         recR.push(new Float32Array(ev.inputBuffer.getChannelData(1)));
       };
-      workletNode.connect(recNode); recNode.connect(audioCtx.destination);
+      (masterOutBus || workletNode).connect(recNode); recNode.connect(audioCtx.destination);
       btn.classList.add('rec-on'); btn.textContent = '⏹ Stop & Save WAV';
     } else {
       recording = false;
-      if (recNode) { try { workletNode.disconnect(recNode); recNode.disconnect(); } catch (_) {} recNode = null; }
+      if (recNode) { try { (masterOutBus || workletNode).disconnect(recNode); recNode.disconnect(); } catch (_) {} recNode = null; }
       btn.classList.remove('rec-on'); btn.textContent = '⏺ Rec WAV';
       const total = recL.reduce((a, b) => a + b.length, 0);
       if (total < 128) return;
@@ -1514,17 +1799,16 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       const slide = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
       const isMono = Math.round(state.sp[78] || 0) >= 2;
       if (state.hold && state.heldNotes.has(m) && !isMono) {
-        state.heldNotes.delete(m); sendWorklet({ type: 'note_off', midi: m });
+        state.heldNotes.delete(m); releaseNoteAll(m);
       } else {
         if (isMono) state.heldNotes.clear();
-        state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92, slide, press: slide * 0.6 });
+        state.heldNotes.add(m); triggerNoteAll(m, 0.92, slide, slide * 0.6);
       }
       dragMidi = m;
       refreshKeys();
     };
     const enterKey = (m, ev, el) => {
       if (!ev.buttons || dragMidi === m) return;
-      // Smooth drag-to-glissando across keys!
       const prev = dragMidi;
       dragMidi = m;
       const r = el.getBoundingClientRect();
@@ -1532,8 +1816,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       const isMono = Math.round(state.sp[78] || 0) >= 2;
       if (isMono) state.heldNotes.clear();
       state.heldNotes.add(m);
-      sendWorklet({ type: 'note_on', midi: m, vel: 0.90, slide, press: slide * 0.6 });
-      if (prev != null && !state.hold) { state.heldNotes.delete(prev); sendWorklet({ type: 'note_off', midi: prev }); }
+      triggerNoteAll(m, 0.90, slide, slide * 0.6);
+      if (prev != null && !state.hold) { state.heldNotes.delete(prev); releaseNoteAll(prev); }
       refreshKeys();
     };
     const moveMpe = (m, ev, el) => {
@@ -1544,7 +1828,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     };
     const rel = (m) => {
       dragMidi = null;
-      if (!state.hold) { state.heldNotes.delete(m); sendWorklet({ type: 'note_off', midi: m }); refreshKeys(); }
+      if (!state.hold) { state.heldNotes.delete(m); releaseNoteAll(m); refreshKeys(); }
     };
 
     let wIdx = 0;
@@ -1563,6 +1847,48 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     refreshKeys();
   }
   buildPiano();
+  window.addEventListener('pointerup', () => {
+    if (!state.hold && state.heldNotes.size > 0 && !chordArpTimer && !melodyTimer) {
+      for (const m of Array.from(state.heldNotes)) { state.heldNotes.delete(m); releaseNoteAll(m); }
+      refreshKeys();
+    }
+  });
+
+  // ---------------- MASTER CANCEL ALL NOTES + CHORD PAD + ARPEGGIATOR + MELODY & .MID MIDI PLAYER ----------------
+  let chordArpTimer = null, activeChordIdx = -1, melodyTimer = null, customMidiSong = null;
+  const scheduledTimeouts = new Set();
+  function schedTimeout(fn, ms) {
+    const id = setTimeout(() => { scheduledTimeouts.delete(id); fn(); }, ms);
+    scheduledTimeouts.add(id); return id;
+  }
+  function clearScheduled() {
+    for (const id of scheduledTimeouts) clearTimeout(id);
+    scheduledTimeouts.clear();
+  }
+
+  function stopChordPlayer() {
+    if (chordArpTimer) { clearInterval(chordArpTimer); chordArpTimer = null; }
+    activeChordIdx = -1;
+    document.querySelectorAll('.chord-btn').forEach((b) => b.classList.remove('active'));
+  }
+  function stopMelodyPlayer() {
+    if (melodyTimer) { clearInterval(melodyTimer); melodyTimer = null; }
+    const b = document.getElementById('btnPlayMelody');
+    if (b) { b.textContent = '▶ Play'; b.classList.remove('playing'); }
+    const st = document.getElementById('midiPlayStatus');
+    if (st && !customMidiSong) st.textContent = 'READY';
+  }
+  function cancelAllNotes() {
+    stopRiff();
+    stopChordPlayer();
+    stopMelodyPlayer();
+    clearScheduled();
+    if (presetPingTimer) { clearTimeout(presetPingTimer); presetPingTimer = null; }
+    state.heldNotes.clear();
+    sendWorklet({ type: 'note_off' });
+    stopAllOrchLayerNotes();
+    refreshKeys();
+  }
 
   document.getElementById('btnQuickGlide').addEventListener('click', () => {
     const next = (Math.round(state.sp[78] || 0) + 1) % 4;
@@ -1574,31 +1900,328 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   const btnHold = document.getElementById('btnHold');
   btnHold.addEventListener('click', () => {
     state.hold = !state.hold; btnHold.classList.toggle('active', state.hold);
-    btnHold.textContent = state.hold ? '🔒 Chord Hold: ON' : '🔓 Chord Hold: OFF';
-    if (!state.hold) { state.heldNotes.clear(); sendWorklet({ type: 'note_off' }); refreshKeys(); }
+    btnHold.textContent = state.hold ? '🔒 Hold: ON' : '🔓 Hold: OFF';
+    if (!state.hold) cancelAllNotes();
   });
   document.getElementById('btnPanic').addEventListener('click', () => {
-    state.hold = false; btnHold.classList.remove('active'); btnHold.textContent = '🔓 Chord Hold: OFF';
-    state.heldNotes.clear(); sendWorklet({ type: 'note_off' }); refreshKeys();
+    state.hold = false; btnHold.classList.remove('active'); btnHold.textContent = '🔓 Hold: OFF';
+    cancelAllNotes();
   });
+  document.getElementById('btnCancelChord').addEventListener('click', cancelAllNotes);
   document.getElementById('btnOctDown').addEventListener('click', () => { state.octave = Math.max(0, state.octave - 1); buildPiano(); });
   document.getElementById('btnOctUp').addEventListener('click', () => { state.octave = Math.min(5, state.octave + 1); buildPiano(); });
 
+  // 10 Lush Diatonic / Jazz / Cinematic Chord Pads (auto-transposed to Global Root Key!)
+  const CHORD_DEFS = [
+    { name: 'I maj7',   iv: [0, 4, 7, 11, 14] },
+    { name: 'ii m9',    iv: [2, 5, 9, 12, 16] },
+    { name: 'iii m7',   iv: [4, 7, 11, 14] },
+    { name: 'IV maj9',  iv: [5, 9, 12, 16, 19] },
+    { name: 'V 9sus4',  iv: [7, 12, 14, 17, 21] },
+    { name: 'vi m9',    iv: [9, 12, 16, 19, 23] },
+    { name: 'bVI Epic', iv: [8, 12, 15, 19] },
+    { name: 'bVII Hero',iv: [10, 14, 17, 21] },
+    { name: 'i m11',    iv: [0, 3, 7, 10, 14, 17] },
+    { name: 'Dm9 Jazz', iv: [2, 5, 9, 12, 16] },
+  ];
+
+  async function playChordPad(idx) {
+    if (!audioCtx) await startEngine();
+    else if (!state.running && audioCtx.state === 'suspended') { await audioCtx.resume(); state.running = true; }
+    // Clicking the already-active chord cancels it cleanly!
+    if (activeChordIdx === idx && (chordArpTimer || state.hold)) { cancelAllNotes(); return; }
+    stopChordPlayer(); stopMelodyPlayer(); clearScheduled();
+    sendWorklet({ type: 'note_off' }); stopAllOrchLayerNotes(); state.heldNotes.clear();
+
+    const def = CHORD_DEFS[idx];
+    const rootKey = Math.round(state.sp[76] || 0);
+    const baseMidi = Math.max(36, Math.min(60, (state.octave + 1) * 12 + rootKey));
+    const notes = def.iv.map((d) => baseMidi + d);
+    const mode = document.getElementById('selChordMode').value;
+    const bpm = Math.max(45, Math.min(200, parseFloat(document.getElementById('inpPerfBpm').value) || 96));
+    const stepMs = Math.round((60000 / bpm) * 0.5); // 8th-note grid
+
+    activeChordIdx = idx;
+    document.querySelectorAll('.chord-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+
+    if (mode === 'block') {
+      notes.forEach((m) => { state.heldNotes.add(m); triggerNoteAll(m, 0.88); });
+      refreshKeys();
+      if (!state.hold) {
+        schedTimeout(() => {
+          notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
+          activeChordIdx = -1; document.querySelectorAll('.chord-btn').forEach((b) => b.classList.remove('active'));
+          refreshKeys();
+        }, Math.max(900, stepMs * 4));
+      }
+    } else if (mode === 'strum') {
+      notes.forEach((m, i) => {
+        schedTimeout(() => { state.heldNotes.add(m); triggerNoteAll(m, 0.86); refreshKeys(); }, i * 52);
+      });
+      if (!state.hold) {
+        schedTimeout(() => {
+          notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
+          activeChordIdx = -1; document.querySelectorAll('.chord-btn').forEach((b) => b.classList.remove('active'));
+          refreshKeys();
+        }, notes.length * 52 + 1250);
+      }
+    } else if (mode === 'jazz') {
+      const pat = [
+        () => { triggerNoteAll(notes[0] - 12, 0.88); state.heldNotes.add(notes[0] - 12); },
+        () => { notes.slice(1).forEach((m) => { triggerNoteAll(m, 0.78); state.heldNotes.add(m); }); },
+        () => { notes.slice(1).forEach((m) => { releaseNoteAll(m); state.heldNotes.delete(m); }); },
+        () => { notes.slice(1).forEach((m) => { triggerNoteAll(m, 0.72); state.heldNotes.add(m); }); },
+        () => { triggerNoteAll(notes[0] - 5, 0.80); state.heldNotes.add(notes[0] - 5); },
+        () => { notes.forEach((m) => { releaseNoteAll(m); state.heldNotes.delete(m); }); releaseNoteAll(notes[0] - 12); releaseNoteAll(notes[0] - 5); state.heldNotes.clear(); },
+      ];
+      let step = 0;
+      const tickJazz = () => { pat[step % pat.length](); step++; refreshKeys(); };
+      tickJazz();
+      chordArpTimer = setInterval(tickJazz, Math.round(stepMs * 1.15));
+    } else {
+      // Arpeggiator Up / Down / Up-Down
+      const seq = mode === 'arp_dn' ? [...notes].reverse()
+        : mode === 'arp_ud' ? [...notes, ...notes.slice(1, -1).reverse()]
+        : [...notes, notes[0] + 12];
+      let step = 0, prevM = null;
+      const tickArp = () => {
+        const m = seq[step % seq.length]; step++;
+        const isLeg = Math.round(state.sp[78] || 0) >= 2;
+        if (!isLeg && prevM != null) { state.heldNotes.delete(prevM); releaseNoteAll(prevM); }
+        state.heldNotes.add(m); triggerNoteAll(m, 0.88);
+        if (isLeg && prevM != null && prevM !== m) {
+          const old = prevM;
+          schedTimeout(() => { state.heldNotes.delete(old); releaseNoteAll(old); refreshKeys(); }, 40);
+        }
+        prevM = m; refreshKeys();
+      };
+      tickArp();
+      chordArpTimer = setInterval(tickArp, stepMs);
+    }
+  }
+
+  function renderChordPads() {
+    const host = document.getElementById('chordPads'); if (!host) return;
+    host.innerHTML = '';
+    CHORD_DEFS.forEach((c, idx) => {
+      const b = document.createElement('button');
+      b.className = 'chord-btn';
+      b.textContent = c.name;
+      b.addEventListener('click', () => playChordPad(idx));
+      host.appendChild(b);
+    });
+  }
+  renderChordPads();
+
+  // ---------------- 8 BUILT-IN MELODIES (INCL. SPACESHIP DREADNOUGHT JAZZ!) + STANDARD .MID FILE PARSER ----------------
+  function buildBuiltInMelodies() {
+    // 0: Exact Spacegame Dreadnought Midnight Space Jazz (PROGS[0]: Dm9 -> G13 -> Cmaj9 -> A7alt)
+    const jazz0 = [];
+    const j0Bars = [
+      { bs:[38,45,41,43], ch:[53,57,60,64,67], ld:[69,72,74,76,79,76] },
+      { bs:[43,47,50,41], ch:[53,57,59,64,69], ld:[74,71,69,71,74,76] },
+      { bs:[36,40,43,47], ch:[52,55,59,62,67], ld:[76,74,71,67,71,74] },
+      { bs:[45,43,41,40], ch:[55,58,61,64,69], ld:[72,69,67,64,67,69] },
+    ];
+    j0Bars.forEach((bar, bi) => {
+      const b0 = bi * 4;
+      bar.bs.forEach((n, j) => jazz0.push({ b: b0 + j, d: 0.9, n, v: 0.78 }));
+      bar.ch.forEach((n, j) => jazz0.push({ b: b0 + j * 0.04, d: 1.7, n, v: 0.62 }));
+      bar.ch.forEach((n, j) => jazz0.push({ b: b0 + 2.5 + j * 0.03, d: 1.3, n, v: 0.56 }));
+      bar.ld.forEach((n, j) => jazz0.push({ b: b0 + 0.5 + j * 0.55, d: 0.52, n, v: 0.80 }));
+    });
+    // 1: Revelation Space Noir Jazz (PROGS[1])
+    const jazz1 = [];
+    const j1Bars = [
+      { bs:[36,43,39,41], ch:[51,55,58,62,67], ld:[67,70,72,74,75] },
+      { bs:[44,48,51,43], ch:[51,55,56,60,63], ld:[75,72,68,67,72] },
+      { bs:[41,44,48,46], ch:[51,53,56,60,67], ld:[72,70,68,65,67] },
+      { bs:[43,47,50,38], ch:[53,56,59,62,67], ld:[71,74,75,74,71] },
+    ];
+    j1Bars.forEach((bar, bi) => {
+      const b0 = bi * 4;
+      bar.bs.forEach((n, j) => jazz1.push({ b: b0 + j, d: 0.9, n, v: 0.78 }));
+      bar.ch.forEach((n, j) => jazz1.push({ b: b0 + j * 0.05, d: 3.2, n, v: 0.58 }));
+      bar.ld.forEach((n, j) => jazz1.push({ b: b0 + 0.5 + j * 0.65, d: 0.62, n, v: 0.80 }));
+    });
+    // 2: Symphonic Space Odyssey (PROGS[2])
+    const symph2 = [];
+    [[38,[50,57,62,65,69]],[34,[50,53,57,62,69]],[41,[52,57,60,64,69]],[36,[52,55,60,62,67]]].forEach(([rt, ch], bi) => {
+      const b0 = bi * 4;
+      symph2.push({ b: b0, d: 3.8, n: rt, v: 0.88 });
+      ch.forEach((n, j) => symph2.push({ b: b0 + j * 0.12, d: 3.5, n, v: 0.68 }));
+    });
+    // 3: Interstellar Piano Arpeggio (C#m)
+    const inter3 = [];
+    [[45,69,76],[47,71,76],[49,73,76],[47,71,76]].forEach(([bs, a, c], bi) => {
+      const b0 = bi * 4;
+      inter3.push({ b: b0, d: 3.8, n: bs, v: 0.85 }, { b: b0, d: 3.8, n: bs + 12, v: 0.72 });
+      for (let s = 0; s < 8; s++) inter3.push({ b: b0 + s * 0.5, d: 0.65, n: s % 2 === 0 ? a : c, v: s % 2 === 0 ? 0.78 : 0.66 });
+    });
+    // 4: Moonlight Concert Grand Nocturne
+    const moon4 = [];
+    [[49,[56,61,64]],[47,[56,61,64]],[45,[57,61,64]],[44,[56,60,63]]].forEach(([bs, tr], bi) => {
+      const b0 = bi * 4;
+      moon4.push({ b: b0, d: 3.8, n: bs, v: 0.82 }, { b: b0, d: 3.8, n: bs - 12, v: 0.74 });
+      for (let t = 0; t < 12; t++) moon4.push({ b: b0 + t / 3, d: 0.55, n: tr[t % 3], v: 0.62 });
+    });
+    // 5: Nordic Requiem Solo Violin (overlapping legato phrases!)
+    const vln5 = [[0,2.2,69],[2,1.2,70],[3,1.2,74],[4,2.2,72],[6,2.2,69],[8,2.2,65],[10,1.2,67],[11,1.2,69],[12,2.2,67],[14,2.2,64],[16,3.8,62]].map(([b,d,n]) => ({ b, d, n, v: 0.90 }));
+    // 6: Midnight Solo Cello Adagio
+    const cel6 = [[0,2.2,45],[2,2.2,48],[4,2.2,52],[6,2.2,50],[8,2.2,48],[10,2.2,45],[12,2.2,43],[14,2.2,45]].map(([b,d,n]) => ({ b, d, n, v: 0.90 }));
+    // 7: Bach C-Major Prelude Arpeggio
+    const bach7 = [];
+    [[48,52,55,60,64],[48,50,57,62,65],[47,50,55,62,65],[48,52,55,60,64]].forEach((ch, bi) => {
+      const b0 = bi * 4;
+      const pat = [ch[0],ch[1],ch[2],ch[3],ch[4],ch[2],ch[3],ch[4]];
+      for (let rep = 0; rep < 2; rep++) pat.forEach((n, j) => bach7.push({ b: b0 + rep * 2 + j * 0.25, d: 0.45, n, v: j === 0 ? 0.84 : 0.68 }));
+    });
+    return [
+      { name: 'Spaceship Jazz', bpm: 88, beats: 16, evs: jazz0 },
+      { name: 'Space Noir Jazz', bpm: 80, beats: 16, evs: jazz1 },
+      { name: 'Space Odyssey', bpm: 72, beats: 16, evs: symph2 },
+      { name: 'Interstellar Piano', bpm: 92, beats: 16, evs: inter3 },
+      { name: 'Moonlight Grand', bpm: 64, beats: 16, evs: moon4 },
+      { name: 'Nordic Violin', bpm: 78, beats: 20, evs: vln5 },
+      { name: 'Cello Adagio', bpm: 68, beats: 16, evs: cel6 },
+      { name: 'Bach Prelude', bpm: 94, beats: 16, evs: bach7 },
+    ];
+  }
+  const MELODIES = buildBuiltInMelodies();
+
+  // Pure-JS Standard MIDI File (.mid Type 0 & Type 1) Binary Parser!
+  function parseStandardMidi(arrayBuf, fileName) {
+    const dv = new DataView(arrayBuf);
+    const str = (o, n) => String.fromCharCode(...new Uint8Array(arrayBuf, o, n));
+    if (str(0, 4) !== 'MThd') throw new Error('Not a valid .MID file');
+    const nTracks = dv.getUint16(10);
+    const division = dv.getUint16(12);
+    const tpq = (division & 0x8000) ? 480 : division;
+    let off = 8 + dv.getUint32(4), bpm = 110;
+    const evs = [];
+    for (let t = 0; t < nTracks && off + 8 <= dv.byteLength; t++) {
+      const id = str(off, 4), len = dv.getUint32(off + 4); off += 8;
+      const end = Math.min(dv.byteLength, off + len);
+      if (id !== 'MTrk') { off = end; continue; }
+      let p = off, tick = 0, run = 0;
+      const openNotes = new Map();
+      const readVar = () => { let v = 0, b; do { b = dv.getUint8(p++); v = (v << 7) | (b & 0x7f); } while ((b & 0x80) && p < end); return v; };
+      while (p < end) {
+        tick += readVar();
+        if (p >= end) break;
+        let st = dv.getUint8(p);
+        if (st & 0x80) { p++; if (st < 0xf0) run = st; } else { st = run; }
+        const hi = st & 0xf0;
+        if (st === 0xff) {
+          const mt = dv.getUint8(p++), ml = readVar();
+          if (mt === 0x51 && ml === 3) {
+            const us = (dv.getUint8(p) << 16) | (dv.getUint8(p + 1) << 8) | dv.getUint8(p + 2);
+            if (us > 0) bpm = Math.round(60000000 / us);
+          }
+          p += ml;
+        } else if (st === 0xf0 || st === 0xf7) {
+          p += readVar();
+        } else if (hi === 0x90 || hi === 0x80) {
+          const note = dv.getUint8(p++), vel = dv.getUint8(p++);
+          const beat = tick / tpq;
+          if (hi === 0x90 && vel > 0) {
+            openNotes.set(note, { b: beat, v: vel / 127 });
+          } else {
+            const on = openNotes.get(note);
+            if (on) { evs.push({ b: on.b, d: Math.max(0.12, beat - on.b), n: note, v: on.v }); openNotes.delete(note); }
+          }
+        } else if (hi === 0xc0 || hi === 0xd0) {
+          p += 1;
+        } else {
+          p += 2;
+        }
+      }
+      off = end;
+    }
+    evs.sort((a, b) => a.b - b.b);
+    const maxBeat = evs.reduce((mx, e) => Math.max(mx, e.b + e.d), 8);
+    return { name: fileName.replace(/\.midi?$/i, ''), bpm, beats: Math.ceil(maxBeat / 4) * 4, evs };
+  }
+
+  async function startMelodySong(song) {
+    if (!song || !song.evs.length) return;
+    if (!audioCtx) await startEngine();
+    else if (!state.running && audioCtx.state === 'suspended') { await audioCtx.resume(); state.running = true; }
+    stopChordPlayer(); stopMelodyPlayer(); clearScheduled();
+    sendWorklet({ type: 'note_off' }); stopAllOrchLayerNotes(); state.heldNotes.clear();
+
+    document.getElementById('inpPerfBpm').value = song.bpm;
+    const btn = document.getElementById('btnPlayMelody');
+    btn.textContent = '⏹ Stop'; btn.classList.add('playing');
+    document.getElementById('midiPlayStatus').textContent = `▶ ${song.name.slice(0, 14)}`;
+
+    let curBeat = 0, lastMs = performance.now();
+    const tick = () => {
+      const now = performance.now(), dt = Math.min(0.12, (now - lastMs) * 0.001); lastMs = now;
+      const bpm = Math.max(45, Math.min(200, parseFloat(document.getElementById('inpPerfBpm').value) || song.bpm));
+      const spb = 60 / bpm;
+      const prev = curBeat, next = prev + dt * (bpm / 60);
+      const wrap = next >= song.beats;
+      const endB = wrap ? next - song.beats : next;
+      for (const ev of song.evs) {
+        const hit = !wrap ? (ev.b >= prev && ev.b < next) : (ev.b >= prev || ev.b < endB);
+        if (hit) {
+          state.heldNotes.add(ev.n);
+          triggerNoteAll(ev.n, ev.v || 0.85);
+          refreshKeys();
+          schedTimeout(() => {
+            state.heldNotes.delete(ev.n);
+            releaseNoteAll(ev.n);
+            refreshKeys();
+          }, Math.max(80, ev.d * spb * 1000));
+        }
+      }
+      curBeat = endB;
+    };
+    tick();
+    melodyTimer = setInterval(tick, 28);
+  }
+
+  document.getElementById('btnPlayMelody').addEventListener('click', () => {
+    if (melodyTimer) { cancelAllNotes(); return; }
+    const selVal = document.getElementById('selMelody').value;
+    if (selVal === 'custom' && customMidiSong) startMelodySong(customMidiSong);
+    else startMelodySong(MELODIES[parseInt(selVal, 10) || 0]);
+  });
+  const midiIn = document.getElementById('midiFileInput');
+  document.getElementById('btnLoadMidi').addEventListener('click', () => midiIn.click());
+  midiIn.addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      customMidiSong = parseStandardMidi(await f.arrayBuffer(), f.name);
+      const sel = document.getElementById('selMelody');
+      let opt = sel.querySelector('option[value="custom"]');
+      if (!opt) { opt = document.createElement('option'); opt.value = 'custom'; sel.prepend(opt); }
+      opt.textContent = `🎵 MIDI: ${customMidiSong.name} (${customMidiSong.evs.length} notes)`;
+      sel.value = 'custom';
+      document.getElementById('midiPlayStatus').textContent = `MIDI ${customMidiSong.evs.length}n`;
+      startMelodySong(customMidiSong);
+    } catch (err) {
+      document.getElementById('midiPlayStatus').textContent = 'BAD .MID';
+    }
+  });
+
   const KEY_MAP = { z:0, s:1, x:2, d:3, c:4, v:5, g:6, b:7, h:8, n:9, j:10, m:11, q:12, '2':13, w:14, '3':15, e:16, r:17, '5':18, t:19, '6':20, y:21, '7':22, u:23 };
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'Escape') { cancelAllNotes(); return; }
+    if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
     if (k in KEY_MAP) {
       if (!state.running) startEngine();
       const m = (state.octave + 1) * 12 + KEY_MAP[k];
-      state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 }); refreshKeys();
+      state.heldNotes.add(m); triggerNoteAll(m, 0.92); refreshKeys();
     }
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
     if ((k in KEY_MAP) && !state.hold) {
       const m = (state.octave + 1) * 12 + KEY_MAP[k];
-      state.heldNotes.delete(m); sendWorklet({ type: 'note_off', midi: m }); refreshKeys();
+      state.heldNotes.delete(m); releaseNoteAll(m); refreshKeys();
     }
   });
 

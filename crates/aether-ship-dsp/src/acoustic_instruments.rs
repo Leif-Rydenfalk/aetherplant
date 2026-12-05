@@ -342,6 +342,63 @@ impl VintageAnalogStringVoice {
     }
 }
 
+
+/// 1C. Spaceship Lounge Suitcase Rhodes & Warm Jazz Electric Piano Voice!
+/// Exact soulful Rhodes tine + warm bell fundamental + stereo suitcase tremolo (3.6 Hz) from the Dreadnought Quarters!
+#[derive(Clone)]
+pub struct SpaceshipJazzRhodesVoice {
+    ph: f32,
+    tine_ph: f32,
+    trem_ph: f32,
+    sub_ph: f32,
+    rng: RngA,
+}
+impl Default for SpaceshipJazzRhodesVoice {
+    fn default() -> Self {
+        Self { ph: 0.0, tine_ph: 0.0, trem_ph: 0.0, sub_ph: 0.0, rng: RngA::new(0x1940_1A22) }
+    }
+}
+impl SpaceshipJazzRhodesVoice {
+    pub fn reset(&mut self, seed: u32) {
+        self.ph = 0.0; self.tine_ph = 0.0; self.sub_ph = 0.0;
+        self.rng = RngA::new(seed ^ 0x1940_1A22);
+    }
+    /// `morph`: 0.0 = Warm Dry Fender Rhodes, 0.5 = Spaceship Lounge Stereo Suitcase Tremolo, 1.0 = Bell-Tine Dreamy Jazz EP + Sub!
+    #[inline(always)]
+    pub fn tick(&mut self, f0: f32, age_s: f32, vel: f32, morph: f32, sr: f32) -> (f32, f32) {
+        let dt = 1.0 / sr;
+        let m = clamp(morph, 0.0, 1.0);
+        let f = clamp(f0, 28.0, sr * 0.40);
+        self.ph = (self.ph + TAU * f * dt).rem_euclid(TAU * 64.0);
+        self.tine_ph = (self.tine_ph + TAU * (f * 7.0) * dt).rem_euclid(TAU * 64.0);
+        self.sub_ph = (self.sub_ph + TAU * (f * 0.5) * dt).rem_euclid(TAU * 64.0);
+        self.trem_ph = (self.trem_ph + TAU * (2.6 + 2.2 * m) * dt).rem_euclid(TAU);
+
+        let pitch_dec = (260.0 / f.max(60.0)).powf(0.45).clamp(0.35, 2.2);
+        let atk = clamp(age_s / 0.006, 0.0, 1.0);
+        let body_env = atk * (-age_s / (1.55 * pitch_dec)).exp();
+        let h2_env = (-age_s * 3.4).exp();
+        let tine_env = (-age_s * (15.5 - 4.5 * m)).exp();
+        let bark = (0.14 + 0.24 * vel + 0.10 * m) * h2_env;
+        let tine = (0.11 + 0.16 * vel + 0.14 * m) * tine_env;
+        let thump = (-age_s * 95.0).exp() * (0.12 + 0.08 * vel) * self.rng.s();
+
+        let core = self.ph.sin() * 0.80
+            + (self.ph * 2.0).sin() * bark
+            + (self.ph * 3.0).sin() * (0.05 * vel * h2_env)
+            + self.tine_ph.sin() * tine
+            + self.sub_ph.sin() * (0.16 * m * body_env);
+        let warm = ((core * body_env + thump) * 1.32).tanh();
+
+        // Classic Stereo Suitcase Auto-Pan Tremolo!
+        let depth = 0.08 + 0.42 * m;
+        let pan_s = self.trem_ph.sin() * depth;
+        let l = warm * (1.0 - pan_s);
+        let r = warm * (1.0 + pan_s);
+        (l, r)
+    }
+}
+
 /// 2. Realistic Physically Modeled Concert Grand Piano / Intimate Felt Piano Voice!
 /// 3-string detuned trichord unison + real steel-wire inharmonicity + nonlinear felt hammer + spruce soundboard!
 #[derive(Clone)]

@@ -2273,6 +2273,10 @@ fn eng() -> &'static mut AetherShipEngine {
     eng().modular.mz_sampler.commit_zone(len as usize, root_midi, sustain != 0) as u32
 }
 #[no_mangle] pub extern "C" fn aether_mz_zone_count() -> u32 { eng().modular.mz_sampler.zone_count() as u32 }
+#[no_mangle] pub extern "C" fn aether_mz_staging_r_ptr() -> *mut f32 { eng().modular.mz_sampler.staging_r.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn aether_mz_commit_zone_stereo(len: u32, root_midi: f32, sustain: u32, has_stereo: u32) -> u32 {
+    eng().modular.mz_sampler.commit_zone_stereo(len as usize, root_midi, sustain != 0, has_stereo != 0) as u32
+}
 #[no_mangle] pub extern "C" fn aether_synth_param(idx: u32, val: f32) {
     let i = idx as usize;
     if i < modular_synth::NUM_SYNTH_PARAMS && val.is_finite() { eng().modular.p[i] = val; }

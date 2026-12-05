@@ -216,14 +216,20 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           if (w.aether_mz_clear) w.aether_mz_clear();
           break;
         case 'mz_zone':
-          if (w.aether_mz_staging_ptr && w.aether_mz_commit_zone && m.pcm) {
-            const ptr = w.aether_mz_staging_ptr();
+          if (w.aether_mz_staging_ptr && m.pcm) {
             const maxN = 480000;
             const n = Math.min(maxN, m.pcm.length);
-            const dst = new Float32Array(this.mem.buffer, ptr, n);
-            dst.set(m.pcm.subarray(0, n));
-            const cnt = w.aether_mz_commit_zone(n, +m.rootMidi, m.sustain ? 1 : 0);
-            this.port.postMessage({ type: 'mz_loaded', count: cnt, bank: m.bank || '' });
+            new Float32Array(this.mem.buffer, w.aether_mz_staging_ptr(), n).set(m.pcm.subarray(0, n));
+            const hasStereo = !!(m.pcmR && w.aether_mz_staging_r_ptr && w.aether_mz_commit_zone_stereo);
+            if (hasStereo) {
+              const nr = Math.min(n, m.pcmR.length);
+              new Float32Array(this.mem.buffer, w.aether_mz_staging_r_ptr(), nr).set(m.pcmR.subarray(0, nr));
+              const cnt = w.aether_mz_commit_zone_stereo(nr, +m.rootMidi, m.sustain ? 1 : 0, 1);
+              this.port.postMessage({ type: 'mz_loaded', count: cnt, bank: m.bank || '' });
+            } else if (w.aether_mz_commit_zone) {
+              const cnt = w.aether_mz_commit_zone(n, +m.rootMidi, m.sustain ? 1 : 0);
+              this.port.postMessage({ type: 'mz_loaded', count: cnt, bank: m.bank || '' });
+            }
           }
           break;
         case 'comp_preset':

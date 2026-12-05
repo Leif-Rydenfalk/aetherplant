@@ -22,7 +22,7 @@
 //!     Psychoacoustic Harmonic Exciter & Mono-Sub Phase Guard!
 
 use core::f32::consts::PI;
-use crate::acoustic_instruments::{AcousticBodyConvolution, AcousticPluckVoice, BowedStringVoice, BrassHornVoice, ConcertGrandVoice, OrchestralEnsembleChorus, RhythmicMultiDelay, StudioParametricEq4, TransformerTapeWarmth, VintageAnalogStringVoice, WoodwindFluteVoice};
+use crate::acoustic_instruments::{AcousticBodyConvolution, AcousticPluckVoice, BowedStringVoice, BrassHornVoice, ConcertGrandVoice, OrchestralEnsembleChorus, RhythmicMultiDelay, StudioParametricEq4, TransformerTapeWarmth, SpaceshipJazzRhodesVoice, VintageAnalogStringVoice, WoodwindFluteVoice};
 use crate::plugins::{AutoTuneHarmonizer, KeyHarmonicResonator, LiquidShimmerCloud, ReverseCrystalDelay, SpectralBlurDiffuser, SpectralResonator16, StutterGlitchSlicer, Sub808Punch, SympatheticHarp12, TalkboxVocoder, VinylTapeStop};
 
 const TAU: f32 = 2.0 * PI;
@@ -846,70 +846,89 @@ pub struct ModSlot {
 }
 
 
-/// Real Studio Multi-Zone Sample Zone (pitch-mapped real recording with automatic zero-crossing loop!)
+/// Real Studio Multi-Zone Sample Zone (TRUE STEREO pitch-mapped studio recording + zero-crossing loop!)
 #[derive(Clone)]
 pub struct StudioZone {
     pub root_midi: f32,
-    pub pcm: Vec<f32>,
+    pub pcm_l: Vec<f32>,
+    pub pcm_r: Vec<f32>,
     pub loop_start: f32,
     pub loop_end: f32,
     pub sustain: bool,
 }
 
-/// Real Studio Multi-Zone Instrument Sampler (Generator 12 inside AetherModularSynth!)
-/// Holds up to 16 pitch-mapped studio recordings (Solo Violin, Cello, Viola, Contrabass,
-/// Symphonic Strings, Pizzicato, Yamaha C5 Concert Grand, French Horn, Harp, Timpani) with:
-///   - Automatic silence trimming + upward zero-crossing loop point detection
+/// Real Studio TRUE-STEREO Multi-Zone Instrument Sampler (Generator 12 inside AetherModularSynth!)
+/// Holds up to 36 pitch-mapped TRUE STEREO studio recordings (29-key Yamaha C5 Concert Grand,
+/// 15-zone Solo Violin, 24-zone Studio Cello, Contrabass, Symphonic Strings, Viola, French Horn, Harp, Timpani!)
+///   - Automatic silence trimming + peak normalization + upward zero-crossing loop point detection
 ///   - 4096-sample equal-power cosine crossfade looping (infinite seamless bowed sustain!)
-///   - Continuous real-time pitch gliding (legato fingerboard slides on REAL studio recordings!)
+///   - 4-point Catmull-Rom cubic interpolation for ultra-clean real-time note gliding!
 ///   - 3-layer stereo divisi ensemble doubling (Solo -> Quartet -> 24-Piece Hollywood Strings!)
 pub struct MultiZoneSampler {
     pub zones: Vec<StudioZone>,
     pub staging: Vec<f32>,
+    pub staging_r: Vec<f32>,
 }
 
 impl MultiZoneSampler {
     pub fn new() -> Self {
-        Self { zones: Vec::with_capacity(16), staging: vec![0.0; MAX_SAMPLE_FRAMES] }
+        Self {
+            zones: Vec::with_capacity(36),
+            staging: vec![0.0; MAX_SAMPLE_FRAMES],
+            staging_r: vec![0.0; MAX_SAMPLE_FRAMES],
+        }
     }
     pub fn clear(&mut self) { self.zones.clear(); }
     pub fn zone_count(&self) -> usize { self.zones.len() }
 
     pub fn commit_zone(&mut self, raw_len: usize, root_midi: f32, sustain: bool) -> usize {
+        self.commit_zone_stereo(raw_len, root_midi, sustain, false)
+    }
+
+    pub fn commit_zone_stereo(&mut self, raw_len: usize, root_midi: f32, sustain: bool, has_stereo: bool) -> usize {
         let n = raw_len.min(self.staging.len());
-        if n < 256 || self.zones.len() >= 16 { return self.zones.len(); }
+        if n < 256 || self.zones.len() >= 36 { return self.zones.len(); }
         // 1. Trim leading silence so real studio notes fire with crisp zero-latency attack!
         let mut start = 0usize;
-        while start + 256 < n && self.staging[start].abs() < 0.004 { start += 1; }
-        let start = start.saturating_sub(32); // preserve 0.7ms natural bow lead-in
-        let slice = &self.staging[start..n];
-        let len = slice.len();
+        while start + 256 < n && self.staging[start].abs().max(if has_stereo { self.staging_r[start].abs() } else { 0.0 }) < 0.0035 {
+            start += 1;
+        }
+        let start = start.saturating_sub(32);
+        let sl_l = &self.staging[start..n];
+        let sl_r = if has_stereo { &self.staging_r[start..n] } else { sl_l };
+        let len = sl_l.len();
         if len < 256 { return self.zones.len(); }
 
-        // Normalize peak gently to ~0.92 for consistent modular synth gain staging
+        // Normalize stereo pair together (preserving exact L/R microphone balance!)
         let mut peak = 0.001f32;
-        for &v in slice { let a = v.abs(); if a > peak { peak = a; } }
-        let gain = (0.92 / peak).min(4.0);
-        let mut pcm = Vec::with_capacity(len);
-        for &v in slice { pcm.push(clamp(v * gain, -1.0, 1.0)); }
+        for i in 0..len {
+            let a = sl_l[i].abs().max(sl_r[i].abs());
+            if a > peak { peak = a; }
+        }
+        let gain = (0.94 / peak).min(3.5);
+        let mut pcm_l = Vec::with_capacity(len);
+        let mut pcm_r = Vec::with_capacity(len);
+        for i in 0..len {
+            pcm_l.push(clamp(sl_l[i] * gain, -1.0, 1.0));
+            pcm_r.push(clamp(sl_r[i] * gain, -1.0, 1.0));
+        }
 
         // 2. Find clean upward zero-crossing loop points inside steady-state sustain region!
         let mut ls = (len as f32 * 0.28) as usize;
         let mut le = (len as f32 * 0.78) as usize;
         let search = (len / 12).min(4096);
         for i in ls..(ls + search).min(len.saturating_sub(2)) {
-            if pcm[i] <= 0.0 && pcm[i + 1] > 0.0 { ls = i; break; }
+            if pcm_l[i] <= 0.0 && pcm_l[i + 1] > 0.0 { ls = i; break; }
         }
         for i in le.saturating_sub(search)..le.min(len.saturating_sub(2)) {
-            if pcm[i] <= 0.0 && pcm[i + 1] > 0.0 { le = i; break; }
+            if pcm_l[i] <= 0.0 && pcm_l[i + 1] > 0.0 { le = i; break; }
         }
-        if le <= ls + 1024 {
-            ls = len / 4;
-            le = (len * 3) / 4;
-        }
+        if le <= ls + 1024 { ls = len / 4; le = (len * 3) / 4; }
+
         self.zones.push(StudioZone {
             root_midi: clamp(root_midi, 12.0, 114.0),
-            pcm,
+            pcm_l,
+            pcm_r,
             loop_start: ls as f32,
             loop_end: le as f32,
             sustain,
@@ -935,7 +954,6 @@ impl MultiZoneSampler {
         let p = clamp(pos, 0.0, (len - 2) as f32);
         let i = p as usize;
         let f = p - i as f32;
-        // 4-point Catmull-Rom / cubic Hermite interpolation (ultra-clean real pitch gliding!)
         let i0 = i.saturating_sub(1);
         let i1 = i;
         let i2 = (i + 1).min(len - 1);
@@ -948,7 +966,7 @@ impl MultiZoneSampler {
         ((c3 * f + c2) * f + c1) * f + c0
     }
 
-    /// Tick one voice across 1..3 stereo divisi playheads with seamless crossfade sustain looping!
+    /// Tick one voice across 1..3 TRUE STEREO divisi playheads with seamless crossfade sustain looping!
     #[inline(always)]
     pub fn tick_voice(
         &self,
@@ -965,13 +983,13 @@ impl MultiZoneSampler {
     ) -> (f32, f32) {
         if zone_idx >= self.zones.len() { return (0.0, 0.0); }
         let z = &self.zones[zone_idx];
-        let len = z.pcm.len();
+        let len = z.pcm_l.len();
         if len < 8 { return (0.0, 0.0); }
         let base_rate = 2.0f32.powf(clamp(cur_midi - z.root_midi, -36.0, 36.0) / 12.0);
         let ens = clamp(ens_spread, 0.0, 1.0);
         let n_layers = if ens < 0.12 { 1 } else { 3 };
         let dets = [1.0, 1.0 + 0.0038 * ens, 1.0 - 0.0035 * ens];
-        let pans = [0.5, 0.5 - 0.36 * ens, 0.5 + 0.36 * ens];
+        let pans = [0.5, 0.5 - 0.34 * ens, 0.5 + 0.34 * ens];
         let norm = 1.0 / (n_layers as f32).sqrt();
         let xfade = ((z.loop_end - z.loop_start) * 0.22).clamp(256.0, 4096.0);
         let mut ol = 0.0f32;
@@ -979,35 +997,42 @@ impl MultiZoneSampler {
 
         for k in 0..n_layers {
             let mut pk = pos[k];
-            let s = if z.sustain && z.loop_end > z.loop_start + 512.0 {
+            let (sl, sr_s) = if z.sustain && z.loop_end > z.loop_start + 512.0 {
                 if pk >= z.loop_end {
                     pk = z.loop_start + (pk - z.loop_end) % (z.loop_end - z.loop_start).max(1.0);
                 }
-                let main_s = Self::read_interp(&z.pcm, pk);
-                // Equal-power cosine crossfade approaching loop_end -> zero click forever!
+                let ml = Self::read_interp(&z.pcm_l, pk);
+                let mr = Self::read_interp(&z.pcm_r, pk);
                 if pk > z.loop_end - xfade {
                     let t = clamp((pk - (z.loop_end - xfade)) / xfade, 0.0, 1.0);
                     let w_in = (t * PI * 0.5).sin();
                     let w_out = (t * PI * 0.5).cos();
                     let alt_pos = (z.loop_start - xfade + t * xfade).max(0.0);
-                    main_s * w_out + Self::read_interp(&z.pcm, alt_pos) * w_in
+                    (
+                        ml * w_out + Self::read_interp(&z.pcm_l, alt_pos) * w_in,
+                        mr * w_out + Self::read_interp(&z.pcm_r, alt_pos) * w_in,
+                    )
                 } else {
-                    main_s
+                    (ml, mr)
                 }
             } else {
                 if pk >= (len - 2) as f32 {
-                    0.0
+                    (0.0, 0.0)
                 } else {
-                    Self::read_interp(&z.pcm, pk)
+                    (Self::read_interp(&z.pcm_l, pk), Self::read_interp(&z.pcm_r, pk))
                 }
             };
             pos[k] = pk + base_rate * dets[k];
-            let pan = pans[k];
-            ol += s * (1.0 - pan) * 1.414 * norm;
-            or += s * pan * 1.414 * norm;
+            if n_layers == 1 {
+                ol += sl;
+                or += sr_s;
+            } else {
+                let pan = pans[k];
+                ol += sl * (1.25 - pan * 0.55) * norm;
+                or += sr_s * (0.70 + pan * 0.55) * norm;
+            }
         }
 
-        // Dynamic Bow Swell / Air lowpass filter (expressive crescendo bloom!)
         let sw = clamp(bow_swell, 0.0, 1.0);
         if sw > 0.02 {
             let bloom = clamp(age_s / (0.06 + sw * 0.55), 0.0, 1.0);
@@ -1033,6 +1058,7 @@ struct PolySynthVoice {
     ks_buf: [f32; 512], ks_w: usize, ks_lp: f32,
     violin: BowedStringVoice,
     analog_str: VintageAnalogStringVoice,
+    rhodes: SpaceshipJazzRhodesVoice,
     piano: ConcertGrandVoice,
     brass: BrassHornVoice,
     flute: WoodwindFluteVoice,
@@ -1054,6 +1080,7 @@ impl Default for PolySynthVoice {
             ks_buf: [0.0; 512], ks_w: 0, ks_lp: 0.0,
             violin: BowedStringVoice::default(),
             analog_str: VintageAnalogStringVoice::default(),
+            rhodes: SpaceshipJazzRhodesVoice::default(),
             piano: ConcertGrandVoice::default(),
             brass: BrassHornVoice::default(),
             flute: WoodwindFluteVoice::default(),
@@ -1219,7 +1246,7 @@ impl AetherModularSynth {
             v.mz_zone = mz; v.mz_pos = [0.0, 720.0, 1480.0]; v.mz_lp_l = 0.0; v.mz_lp_r = 0.0;
             for k in 0..512 { v.ks_buf[k] = self.rng.s() * 0.85; }
             v.ks_w = 0; v.ks_lp = 0.0;
-            v.violin.reset(seed); v.analog_str.reset(seed); v.piano.reset(seed);
+            v.violin.reset(seed); v.analog_str.reset(seed); v.rhodes.reset(seed); v.piano.reset(seed);
             v.brass.reset(); v.flute.reset(); v.guitar.pluck(v.vel, self.p[5], seed);
             if self.p[52] < 0.5 { self.mseg1_ph = 0.0; }
             if self.p[54] < 0.5 { self.mseg2_ph = 0.0; }
@@ -1242,7 +1269,7 @@ impl AetherModularSynth {
         v.mz_zone = mz; v.mz_pos = [0.0, 720.0, 1480.0]; v.mz_lp_l = 0.0; v.mz_lp_r = 0.0;
         for k in 0..512 { v.ks_buf[k] = self.rng.s() * 0.85; }
         v.ks_w = 0; v.ks_lp = 0.0;
-        v.violin.reset(seed); v.analog_str.reset(seed); v.piano.reset(seed);
+        v.violin.reset(seed); v.analog_str.reset(seed); v.rhodes.reset(seed); v.piano.reset(seed);
         v.brass.reset(); v.flute.reset(); v.guitar.pluck(v.vel, self.p[5], seed);
         if self.p[52] < 0.5 { self.mseg1_ph = 0.0; }
         if self.p[54] < 0.5 { self.mseg2_ph = 0.0; }
@@ -1552,6 +1579,10 @@ impl AetherModularSynth {
                 // GENERATOR 13: Vintage Analog CS-80 / OB-Xa / Solina Synth Strings & Brass!
                 let (al, ar) = self.voices[vi].analog_str.tick(f1, v_age, v_vel, m1, sr);
                 o1_l = al; o1_r = ar;
+            } else if t1 == 14 {
+                // GENERATOR 14: Spaceship Lounge Suitcase Rhodes & Warm Jazz Electric Piano!
+                let (rl, rr) = self.voices[vi].rhodes.tick(f1, v_age, v_vel, m1, sr);
+                o1_l = rl; o1_r = rr;
             } else if t1 == 7 {
                 let (vl, vr) = self.voices[vi].violin.tick(f1, v_age, v_vel, m1, sr);
                 o1_l = vl; o1_r = vr;
