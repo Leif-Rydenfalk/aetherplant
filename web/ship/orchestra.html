@@ -135,6 +135,13 @@
   .cv-btn:hover { background: transparent; }
   .cv-k { display: inline-block; background: #eab308; color: #111; font-weight: 900; padding: 1px 4px; border-radius: 3px; margin-right: 4px; font-size: 9px; }
   .cv-slot select { font-size: 8.5px; padding: 1px 2px; width: 52px; }
+  .dyn-chord-bar { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; background: #141022; border: 1px solid #352950; border-radius: 6px; padding: 4px 8px; }
+  .dyn-pads { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .dyn-pad { font-family: var(--mono); font-size: 9.5px; font-weight: 700; padding: 4px 6px; background: #1c1630; border: 1px solid #3a2d5c; color: #e0f2fe; border-radius: 4px; text-align: center; }
+  .dyn-pad:hover { border-color: var(--cyan); background: rgba(56,189,248,0.16); }
+  .dyn-pad.down { border-color: var(--gold); background: rgba(234,179,8,0.28); color: #fef08a; }
+  .dyn-pad small { display: block; font-size: 7.8px; color: var(--muted); font-weight: 400; }
+  button.capture-ready { background: rgba(52,211,153,0.24); border-color: rgba(52,211,153,0.85); color: #a7f3d0; box-shadow: 0 0 10px rgba(52,211,153,0.35); }
 </style>
 </head>
 <body>
@@ -158,6 +165,7 @@
     <div class="hdr-r">
       <button id="btnPlay" class="primary">▶ PLAY ORCHESTRA</button>
       <button id="btnStopAll" class="stop-all" title="Immediately stop EVERY ringing note, synth, chord &amp; symphony (Esc)">⏹ STOP ALL NOTES</button>
+      <button id="btnCaptureMelody" class="mini" title="Always recording! 1 click opens your latest played riff in Melody Studio">✨ Capture → Melody (0n)</button>
       <button id="btnSaveCell" class="mini" style="border-color:rgba(52,211,153,0.6);color:#a7f3d0" title="Save exact Orchestra + Synths + FX Rack + MIDI as .cell on ce-net profile">💾 Save .cell</button>
       <select id="selLoadCell" style="width:136px" title="Load .cell Instrument or Orchestra from leif@ce-net profile">
         <option value="">📂 ce-net .cell…</option>
@@ -273,8 +281,24 @@
       <div class="piano" id="piano"></div>
     </div>
 
+    <div class="dyn-chord-bar">
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+        <button id="btnAutoChord" class="mini" title="When ON, pressing ANY single key plays its full scale chord automatically!">🎹 Auto-Chord: OFF</button>
+        <select id="selDynVoicing" style="width:82px" title="Voicing for Auto-Chord &amp; 1–7 Dynamic Scale Chord Row">
+          <option value="triad">Triad</option>
+          <option value="7th">7th</option>
+          <option value="9th" selected>Lush 9th</option>
+          <option value="maj7_open">Open Orch</option>
+          <option value="sus4">Sus4</option>
+          <option value="add9">Add9</option>
+          <option value="power">Power 5th</option>
+        </select>
+      </div>
+      <div class="dyn-pads" id="dynChordPads" title="Keys 1–7 play all 7 scale-degree chords instantly!"></div>
+    </div>
+
     <div class="cvbnm-bar">
-      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);font-weight:700">🎹 SCALE CHORDS<br/><span style="color:var(--muted);font-weight:400">keys C V B N M</span></div>
+      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);font-weight:700">🎹 CUSTOM CHORDS<br/><span style="color:var(--muted);font-weight:400">keys C V B N M</span></div>
       <div class="cvbnm-slots" id="cvbnmSlots"></div>
     </div>
   </div>
@@ -430,8 +454,26 @@
     curBeat: 0,
     pulses: [],
     playVel: 96, // 0..127 MIDI velocity
+    autoChord: false,
+    dynVoicing: '9th',
     cvbnm: S.loadCvbnmConfig(),
   };
+
+  // ALWAYS-ON RETROSPECTIVE MIDI CAPTURE -> 1-CLICK MELODY STUDIO!
+  const midiCapture = new S.AetherMidiCapture((cnt) => {
+    const b = document.getElementById('btnCaptureMelody');
+    if (!b) return;
+    b.textContent = `✨ Capture → Melody (${cnt}n)`;
+    b.classList.toggle('capture-ready', cnt > 0);
+  });
+  document.getElementById('btnCaptureMelody').addEventListener('click', () => {
+    const inst = getSelInst();
+    midiCapture.captureAndOpenMelodyStudio({
+      bpm: Math.round((SONGS[state.selSong]?.bpm || 84) * state.tempoScale),
+      rootKey: state.rootKey, scale: state.scale, sourceApp: 'orchestra',
+      instKey: `builtin:${inst.catId}`,
+    });
+  });
 
   let myMelodies = [], myMelTimer = null;
   async function loadMyMelodies() {
@@ -815,10 +857,32 @@
     e.target.value = '';
   });
 
-  // ---------------- LIVE PLAYING (ABLETON KEYS + LEGATO GLIDE + C V B N M SCALE CHORDS!) ----------------
-  async function liveNoteOn(midi, vel = 0.90) {
+  // ---------------- LIVE PLAYING (ABLETON KEYS + DYNAMIC AUTO-CHORD + 1-7 SCALE CHORD ROW + C V B N M!) ----------------
+  const activeAutoChordMap = new Map(); // triggerMidi -> { notes, vs }
+  const activeDynDegVoices = new Map(); // deg 0..6 -> { notes, vs }
+
+  async function liveNoteOn(midi, vel = state.playVel) {
     await engine.ensureReady();
     const inst = getSelInst();
+
+    // Dynamic One-Finger Auto-Chord Mode! Press ANY single key -> plays full scale chord for that key!
+    if (state.autoChord) {
+      liveNoteOff(midi);
+      const ch = S.buildDynamicChordForMidi(midi, state.rootKey, state.scale, state.dynVoicing);
+      const vs = [];
+      for (const n of ch.notes) {
+        midiCapture.noteOn(n, vel);
+        const v = await engine.triggerInstrument(inst, n, vel, null);
+        if (v) vs.push(v);
+        const kel = keyEls.get(n); if (kel) kel.classList.add('down');
+      }
+      activeAutoChordMap.set(midi, { notes: ch.notes, vs });
+      document.getElementById('hudSolo').textContent = `${inst.name.toUpperCase()} · AUTO-CHORD ${ch.label}`;
+      inst.glow = 1.0; state.pulses.push({ x: inst.sx, y: inst.sy, col: inst.col, t: 0 });
+      return;
+    }
+
+    midiCapture.noteOn(midi, vel);
     if (state.legato && inst.sustain) {
       const idx = engine.legatoStack.indexOf(midi);
       if (idx >= 0) engine.legatoStack.splice(idx, 1);
@@ -839,6 +903,14 @@
   }
 
   function liveNoteOff(midi) {
+    const acItem = activeAutoChordMap.get(midi);
+    if (acItem) {
+      acItem.vs.forEach((v) => engine.releaseVoice(v));
+      acItem.notes.forEach((n) => { midiCapture.noteOff(n); const kel = keyEls.get(n); if (kel) kel.classList.remove('down'); });
+      activeAutoChordMap.delete(midi);
+      return;
+    }
+    midiCapture.noteOff(midi);
     const inst = getSelInst();
     if (state.legato && inst.sustain) {
       const idx = engine.legatoStack.indexOf(midi);
@@ -853,6 +925,54 @@
     if (v) { engine.releaseVoice(v); activeKeyVoices.delete(midi); }
   }
 
+  async function triggerDynDegChord(deg) {
+    await engine.ensureReady();
+    releaseDynDegChord(deg);
+    const ch = S.buildScaleChord(state.rootKey, state.scale, (state.octave + 1) * 12, deg, state.dynVoicing);
+    const inst = getSelInst();
+    const vs = [];
+    for (const m of ch.notes) {
+      midiCapture.noteOn(m, state.playVel);
+      const v = await engine.triggerInstrument(inst, m, state.playVel, null);
+      if (v) vs.push(v);
+      const kel = keyEls.get(m); if (kel) kel.classList.add('down');
+    }
+    activeDynDegVoices.set(deg, { vs, notes: ch.notes });
+    const pad = document.querySelector(`[data-dyndeg="${deg}"]`); if (pad) pad.classList.add('down');
+    inst.glow = 1.0; state.pulses.push({ x: inst.sx, y: inst.sy, col: inst.col, t: 0 });
+  }
+  function releaseDynDegChord(deg) {
+    const it = activeDynDegVoices.get(deg);
+    if (it) {
+      it.vs.forEach((v) => engine.releaseVoice(v));
+      it.notes.forEach((m) => { midiCapture.noteOff(m); const kel = keyEls.get(m); if (kel) kel.classList.remove('down'); });
+      activeDynDegVoices.delete(deg);
+    }
+    const pad = document.querySelector(`[data-dyndeg="${deg}"]`); if (pad) pad.classList.remove('down');
+  }
+
+  function renderDynChordPads() {
+    const host = document.getElementById('dynChordPads'); if (!host) return;
+    host.innerHTML = '';
+    const octBase = (state.octave + 1) * 12;
+    for (let d = 0; d < 7; d++) {
+      const ch = S.buildScaleChord(state.rootKey, state.scale, octBase, d, state.dynVoicing);
+      const b = document.createElement('button');
+      b.className = 'dyn-pad'; b.dataset.dyndeg = String(d);
+      b.innerHTML = `[${d + 1}] ${ch.label}<small>${ch.roman} · scale deg</small>`;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerDynDegChord(d); });
+      b.addEventListener('pointerup', () => releaseDynDegChord(d));
+      b.addEventListener('pointerleave', () => releaseDynDegChord(d));
+      host.appendChild(b);
+    }
+  }
+  document.getElementById('btnAutoChord').addEventListener('click', (e) => {
+    state.autoChord = !state.autoChord;
+    e.target.classList.toggle('active', state.autoChord);
+    e.target.textContent = state.autoChord ? '🎹 Auto-Chord: ON' : '🎹 Auto-Chord: OFF';
+  });
+  document.getElementById('selDynVoicing').addEventListener('change', (e) => { state.dynVoicing = e.target.value; renderDynChordPads(); });
+
   async function triggerCvbnmSlot(slotIdx) {
     const cfg = state.cvbnm[slotIdx]; if (!cfg) return;
     await engine.ensureReady();
@@ -862,7 +982,8 @@
     const inst = getSelInst();
     const vs = [];
     for (const m of ch.notes) {
-      const v = await engine.triggerInstrument(inst, m, 0.82, null);
+      midiCapture.noteOn(m, state.playVel);
+      const v = await engine.triggerInstrument(inst, m, state.playVel, null);
       if (v) vs.push(v);
       const kel = keyEls.get(m); if (kel) kel.classList.add('down');
     }
@@ -875,7 +996,7 @@
     const item = activeChordVoices.get(slotIdx);
     if (item) {
       item.vs.forEach((v) => engine.releaseVoice(v));
-      item.notes.forEach((m) => { const kel = keyEls.get(m); if (kel) kel.classList.remove('down'); });
+      item.notes.forEach((m) => { midiCapture.noteOff(m); const kel = keyEls.get(m); if (kel) kel.classList.remove('down'); });
       activeChordVoices.delete(slotIdx);
     }
     const sl = document.querySelector(`[data-cvslot="${slotIdx}"]`); if (sl) sl.classList.remove('down');
@@ -904,8 +1025,8 @@
     });
   }
 
-  document.getElementById('selRootKey').addEventListener('change', (e) => { state.rootKey = parseInt(e.target.value, 10); renderCvbnmBar(); });
-  document.getElementById('selScale').addEventListener('change', (e) => { state.scale = e.target.value; renderCvbnmBar(); });
+  document.getElementById('selRootKey').addEventListener('change', (e) => { state.rootKey = parseInt(e.target.value, 10); renderCvbnmBar(); renderDynChordPads(); });
+  document.getElementById('selScale').addEventListener('change', (e) => { state.scale = e.target.value; renderCvbnmBar(); renderDynChordPads(); });
 
   // ---------------- PLAYABLE 3-OCTAVE ABLETON KEYBOARD ----------------
   const piano = document.getElementById('piano');
@@ -958,6 +1079,7 @@
     if (k === 'x') { octUp(); return; }
     if (k === '[') { setPlayVel(state.playVel - 12); return; }
     if (k === ']') { setPlayVel(state.playVel + 12); return; }
+    if (k >= '1' && k <= '7') { triggerDynDegChord(parseInt(k, 10) - 1); return; }
     const cvIdx = S.CHORD_KEYS.indexOf(k);
     if (cvIdx >= 0) { triggerCvbnmSlot(cvIdx); return; }
     if (k in S.ABLETON_NOTE_KEYS) {
@@ -968,6 +1090,7 @@
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
+    if (k >= '1' && k <= '7') { releaseDynDegChord(parseInt(k, 10) - 1); return; }
     const cvIdx = S.CHORD_KEYS.indexOf(k);
     if (cvIdx >= 0) { releaseCvbnmSlot(cvIdx); return; }
     if (k in S.ABLETON_NOTE_KEYS) {
@@ -1036,7 +1159,7 @@
       list.appendChild(b);
     });
   }
-  renderInstList(); renderSongs(); renderCvbnmBar();
+  renderInstList(); renderSongs(); renderCvbnmBar(); renderDynChordPads();
 
   function draw() {
     const w = hallC.width, h = hallC.height;

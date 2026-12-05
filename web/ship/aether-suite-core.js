@@ -72,11 +72,34 @@
 
     if (voicing === 'triad') return { notes: [n0, n2, n4], label: `${rootName}${qual}`, roman: ROMAN[deg % 7] };
     if (voicing === 'power') return { notes: [n0 - 12, n0, n4, n0 + 12], label: `${rootName}5`, roman: ROMAN[deg % 7] };
+    if (voicing === 'oct5')  return { notes: [n0 - 12, n0, n4, n0 + 12], label: `${rootName}8+5`, roman: ROMAN[deg % 7] };
     if (voicing === 'sus4')  return { notes: [n0, n3, n4, n6], label: `${rootName}7sus4`, roman: ROMAN[deg % 7] };
     if (voicing === 'add9')  return { notes: [n0, n2, n4, n8], label: `${rootName}${qual}add9`, roman: ROMAN[deg % 7] };
     if (voicing === '9th')   return { notes: [n0 - 12, n0, n2, n4, n6, n8], label: `${rootName}${qual}9`, roman: ROMAN[deg % 7] };
     if (voicing === 'maj7_open') return { notes: [n0 - 12, n4 - 12, n0, n2, n6], label: `${rootName}${qual}7`, roman: ROMAN[deg % 7] };
     return { notes: [n0, n2, n4, n6], label: `${rootName}${qual}7`, roman: ROMAN[deg % 7] };
+  }
+
+  // Dynamic One-Finger Scale Chord Engine: press ANY single MIDI note -> plays the exact diatonic chord in (rootKey, scaleId)!
+  function buildDynamicChordForMidi(midi, rootKey, scaleId, voicing = '7th') {
+    const sc = (SCALES[scaleId] || SCALES.minor).iv;
+    const rel = ((Math.round(midi) - rootKey) % 12 + 12) % 12;
+    let bestDeg = 0, bestDist = 99;
+    for (let i = 0; i < Math.min(7, sc.length); i++) {
+      const sMod = ((sc[i] % 12) + 12) % 12;
+      const dist = Math.min(Math.abs(sMod - rel), 12 - Math.abs(sMod - rel));
+      if (dist < bestDist) { bestDist = dist; bestDeg = i; }
+    }
+    const baseOct = Math.floor((Math.round(midi) - rootKey) / 12) * 12;
+    const ch = buildScaleChord(rootKey, scaleId, baseOct, bestDeg, voicing);
+    // Keep chord centered cleanly around the played octave
+    const shift = Math.round((midi - ch.notes[ch.notes.length > 4 ? 1 : 0]) / 12) * 12;
+    return {
+      notes: ch.notes.map((n) => Math.max(24, Math.min(104, n + shift))),
+      label: ch.label,
+      roman: ch.roman,
+      deg: bestDeg,
+    };
   }
 
   function midiToName(m) {
@@ -894,9 +917,95 @@
     },
   };
 
+  // ---------------- ALWAYS-ON RETROSPECTIVE MIDI CAPTURE (ABLETON CAPTURE MIDI -> 1-CLICK MELODY STUDIO!) ----------------
+  class AetherMidiCapture {
+    constructor(onChange = null) {
+      this.events = []; // completed + active { n, vel, tOn, tOff }
+      this.open = new Map(); // midi -> event
+      this.phraseStartIdx = 0;
+      this.lastActivityMs = 0;
+      this.onChange = onChange;
+    }
+    noteOn(midi, vel = 96) {
+      const now = performance.now();
+      const v127 = velTo127(vel);
+      // If user paused > 4.2s and starts a fresh riff, start a clean new phrase window!
+      if (this.events.length > 0 && this.open.size === 0 && (now - this.lastActivityMs) > 4200) {
+        this.phraseStartIdx = this.events.length;
+      }
+      const ev = { n: Math.round(midi), vel: v127, tOn: now, tOff: null };
+      this.events.push(ev);
+      this.open.set(ev.n, ev);
+      this.lastActivityMs = now;
+      if (this.events.length > 320) {
+        const drop = this.events.length - 320;
+        this.events.splice(0, drop);
+        this.phraseStartIdx = Math.max(0, this.phraseStartIdx - drop);
+      }
+      if (this.onChange) this.onChange(this.phraseCount());
+    }
+    noteOff(midi) {
+      const now = performance.now();
+      const k = Math.round(midi);
+      const ev = this.open.get(k);
+      if (ev) {
+        ev.tOff = now;
+        this.open.delete(k);
+        this.lastActivityMs = now;
+      }
+    }
+    closeAll() {
+      const now = performance.now();
+      for (const ev of this.open.values()) ev.tOff = now;
+      this.open.clear();
+    }
+    clear() {
+      this.events = []; this.open.clear(); this.phraseStartIdx = 0; this.lastActivityMs = 0;
+      if (this.onChange) this.onChange(0);
+    }
+    phraseCount() {
+      return Math.max(0, this.events.length - this.phraseStartIdx);
+    }
+    exportNotes(bpm = 90) {
+      this.closeAll();
+      const slice = this.events.slice(this.phraseStartIdx);
+      if (!slice.length) return { notes: [], bars: 4 };
+      const t0 = slice[0].tOn;
+      const msPerBeat = 60000 / Math.max(40, Math.min(200, bpm));
+      const notes = slice.map((ev) => {
+        const bRaw = Math.max(0, (ev.tOn - t0) / msPerBeat);
+        const b = Math.round(bRaw * 16) / 16; // gentle 1/64 preservation of human feel
+        const durMs = ev.tOff ? Math.max(80, ev.tOff - ev.tOn) : 450;
+        const d = Math.max(0.18, Math.round((durMs / msPerBeat) * 8) / 8);
+        return { b, d, n: ev.n, vel: ev.vel };
+      });
+      const maxEnd = notes.reduce((mx, x) => Math.max(mx, x.b + x.d), 4);
+      const bars = maxEnd <= 8 ? 2 : maxEnd <= 16 ? 4 : 8;
+      return { notes, bars };
+    }
+    async captureAndOpenMelodyStudio({ bpm = 90, rootKey = 2, scale = 'minor', sourceApp = 'orchestra', instKey = '', instCell = null } = {}) {
+      const { notes, bars } = this.exportNotes(bpm);
+      if (!notes.length) { window.location.href = 'melody.html'; return; }
+      const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+      const id = `capture-${sourceApp}-${stamp}`;
+      let instParam = instKey || '';
+      if (instCell) {
+        const savedInst = await CellClient.save(instCell);
+        if (savedInst.ok) instParam = `cell:${savedInst.id}`;
+      }
+      await CellClient.save({
+        id, schema: 'ce-net.music.cell/v1', kind: 'melody',
+        name: `Captured Riff ${new Date().toTimeString().slice(0, 5)} (${notes.length}n)`,
+        author: 'leif@ce-net', engine_version: 'aetherplant-v82', source_app: sourceApp,
+        bpm, bars, rootKey, scale, notes,
+      });
+      window.location.href = `melody.html?load=${encodeURIComponent(id)}${instParam ? '&inst=' + encodeURIComponent(instParam) : ''}`;
+    }
+  }
+
   global.AetherSuite = {
     NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, FX_CATALOG,
-    loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, scaleNote, midiToName, velTo127, velToNorm,
-    AetherConcertEngine, AetherWasmSynthBridge, CellClient, DawClient,
+    loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, buildDynamicChordForMidi, scaleNote, midiToName, velTo127, velToNorm,
+    AetherConcertEngine, AetherWasmSynthBridge, AetherMidiCapture, CellClient, DawClient,
   };
 })(window);

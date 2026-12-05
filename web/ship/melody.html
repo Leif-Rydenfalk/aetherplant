@@ -110,6 +110,11 @@
   .cv-btn { flex: 1; text-align: left; background: transparent; border: none; padding: 2px; font-family: var(--mono); font-size: 9px; color: #fde68a; }
   .cv-k { display: inline-block; background: #eab308; color: #111; font-weight: 900; padding: 1px 4px; border-radius: 3px; margin-right: 3px; font-size: 8.5px; }
   .cv-slot select { font-size: 8px; padding: 1px 2px; width: 48px; }
+  .dyn-chord-bar { display: grid; grid-template-columns: auto 1fr; gap: 7px; align-items: center; background: #101627; border: 1px solid #2b385c; border-radius: 5px; padding: 3px 7px; }
+  .dyn-pads { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dyn-pad { font-family: var(--mono); font-size: 9px; font-weight: 700; padding: 3px 5px; background: #182238; border: 1px solid #304269; color: #e0f2fe; border-radius: 4px; text-align: center; }
+  .dyn-pad.down { border-color: var(--gold); background: rgba(234,179,8,0.28); color: #fef08a; }
+  button.active { background: rgba(56,189,248,0.24); border-color: var(--cyan); color: #bae6fd; }
 </style>
 </head>
 <body>
@@ -220,6 +225,15 @@
       </div>
       <div class="piano" id="piano"></div>
     </div>
+    <div class="dyn-chord-bar">
+      <div style="display:flex;align-items:center;gap:4px">
+        <button id="btnAutoChord" class="mini" title="Press ANY key to play its full scale chord automatically!">🎹 Auto-Chord: OFF</button>
+        <select id="selDynVoicing" style="width:76px;font-size:9px">
+          <option value="triad">Triad</option><option value="7th">7th</option><option value="9th" selected>Lush 9th</option><option value="maj7_open">Open Orch</option><option value="sus4">Sus4</option><option value="add9">Add9</option>
+        </select>
+      </div>
+      <div class="dyn-pads" id="dynChordPads"></div>
+    </div>
     <div class="cvbnm-bar">
       <div style="font-family:var(--mono);font-size:8.8px;color:var(--amber);font-weight:700">🎹 C V B N M CHORDS</div>
       <div class="cvbnm-slots" id="cvbnmSlots"></div>
@@ -253,6 +267,8 @@
     octave: 3,
     prLowMidi: 36,
     prHighMidi: 84,
+    autoChord: false,
+    dynVoicing: '9th',
     cvbnm: S.loadCvbnmConfig(),
   };
 
@@ -357,11 +373,36 @@
   }
 
   async function loadAllCeNetAssets() {
+    const qs = new URLSearchParams(window.location.search);
+    const wantLoad = qs.get('load');
+    const wantInst = qs.get('inst');
     const [mels, insts] = await Promise.all([S.DawClient.listMelodies(), S.DawClient.listInstruments()]);
     state.melodies = mels;
     state.ceInstruments = insts;
     renderMelList();
     renderInstLists();
+
+    // Auto-select the exact instrument passed from Orchestra or Synth Lab Capture!
+    if (wantInst) {
+      if (wantInst.startsWith('cell:')) {
+        const cid = wantInst.slice(5);
+        const found = insts.find((x) => x.id === cid);
+        if (found) selectActiveInst(cellToPlayableInst(found));
+      } else if (wantInst.startsWith('builtin:')) {
+        const bid = wantInst.slice(8);
+        const b = S.INSTRUMENT_CATALOG.find((x) => x.id === bid);
+        if (b) selectActiveInst({ ...b, _uid: `builtin:${b.id}`, catId: b.id });
+      }
+    }
+    // Auto-load the exact captured melody if ?load=<id> was passed!
+    if (wantLoad) {
+      const target = mels.find((x) => x.id === wantLoad);
+      if (target) {
+        loadMelodyIntoEditor(target);
+        document.getElementById('velHoverBadge').textContent = `✨ CAPTURED TAKE LOADED (${target.notes.length}n)`;
+        return;
+      }
+    }
     if (mels.length && !state.notes.length) {
       const first = mels.find((x) => x.id === state.curMelId) || mels[0];
       loadMelodyIntoEditor(first);
@@ -463,8 +504,8 @@
   document.getElementById('btnRec').addEventListener('click', () => { state.recording = !state.recording; document.getElementById('btnRec').classList.toggle('on', state.recording); if (state.recording && !state.playing) startPlay(); });
   document.getElementById('inpBpm').addEventListener('change', (e) => { state.bpm = Math.max(40, Math.min(200, +e.target.value || 76)); });
   document.getElementById('selBars').addEventListener('change', (e) => { state.bars = +e.target.value; });
-  document.getElementById('selRootKey').addEventListener('change', (e) => { state.rootKey = +e.target.value; renderCvbnmBar(); });
-  document.getElementById('selScale').addEventListener('change', (e) => { state.scale = e.target.value; renderCvbnmBar(); });
+  document.getElementById('selRootKey').addEventListener('change', (e) => { state.rootKey = +e.target.value; renderCvbnmBar(); renderDynChordPads(); });
+  document.getElementById('selScale').addEventListener('change', (e) => { state.scale = e.target.value; renderCvbnmBar(); renderDynChordPads(); });
   document.getElementById('selGrid').addEventListener('change', (e) => { state.snap = +e.target.value; });
 
   // Velocity Expression Shaping Tools (0-127!)
@@ -544,17 +585,43 @@
   velC.addEventListener('pointermove', (e) => { if (e.buttons) editVel(e); });
 
   // ---------------- ABLETON LIVE KEYBOARD + C-V-B-N-M CHORDS ----------------
-  const liveVoices = new Map(), liveChordVoices = new Map();
+  const liveVoices = new Map(), liveChordVoices = new Map(), liveAutoVoices = new Map(), liveDynVoices = new Map();
   const piano = document.getElementById('piano');
   const REV_CAP = {}; for (const [k, sm] of Object.entries(S.ABLETON_NOTE_KEYS)) REV_CAP[sm] = k.toUpperCase();
   let keyEls = new Map();
 
   async function playLiveKey(midi, vel127 = state.drawVel) {
+    if (state.autoChord) {
+      releaseLiveKey(midi);
+      const ch = S.buildDynamicChordForMidi(midi, state.rootKey, state.scale, state.dynVoicing);
+      const vs = [], sb = state.curBeat;
+      for (const n of ch.notes) {
+        const v = await engine.triggerInstrument(state.activeInst, n, vel127, null);
+        if (v) vs.push(v);
+        const el = keyEls.get(n); if (el) el.classList.add('down');
+      }
+      liveAutoVoices.set(midi, { vs, notes: ch.notes, sb, vel: vel127 });
+      document.getElementById('velHoverBadge').textContent = `AUTO-CHORD ${ch.label} · v${vel127}`;
+      return;
+    }
     const v = await engine.triggerInstrument(state.activeInst, midi, vel127, null);
     if (v) liveVoices.set(midi, { v, sb: state.curBeat, vel: vel127 });
     const el = keyEls.get(midi); if (el) el.classList.add('down');
   }
   function releaseLiveKey(midi) {
+    const au = liveAutoVoices.get(midi);
+    if (au) {
+      au.vs.forEach((v, idx) => { if (v.isWasm) engine.wasmBridge.releaseNote(au.notes[idx]); else engine.releaseVoice(v); });
+      if (state.recording && state.playing) {
+        const b = Math.round(au.sb / state.snap) * state.snap;
+        let dur = state.curBeat - au.sb; if (dur < 0) dur += state.bars * 4;
+        const d = Math.max(state.snap, Math.round(dur / state.snap) * state.snap);
+        au.notes.forEach((n) => state.notes.push({ b, d, n, vel: au.vel }));
+      }
+      au.notes.forEach((n) => { const el = keyEls.get(n); if (el) el.classList.remove('down'); });
+      liveAutoVoices.delete(midi);
+      return;
+    }
     const it = liveVoices.get(midi);
     if (it) {
       if (it.v.isWasm) engine.wasmBridge.releaseNote(midi); else engine.releaseVoice(it.v);
@@ -567,6 +634,51 @@
     }
     const el = keyEls.get(midi); if (el) el.classList.remove('down');
   }
+  async function triggerDynDeg(deg) {
+    releaseDynDeg(deg);
+    const ch = S.buildScaleChord(state.rootKey, state.scale, (state.octave + 1) * 12, deg, state.dynVoicing);
+    const vs = [], sb = state.curBeat;
+    for (const n of ch.notes) {
+      const v = await engine.triggerInstrument(state.activeInst, n, state.drawVel, null);
+      if (v) vs.push(v);
+      const el = keyEls.get(n); if (el) el.classList.add('down');
+    }
+    liveDynVoices.set(deg, { vs, notes: ch.notes, sb });
+    const pad = document.querySelector(`[data-dyndeg="${deg}"]`); if (pad) pad.classList.add('down');
+  }
+  function releaseDynDeg(deg) {
+    const it = liveDynVoices.get(deg);
+    if (it) {
+      it.vs.forEach((v, idx) => { if (v.isWasm) engine.wasmBridge.releaseNote(it.notes[idx]); else engine.releaseVoice(v); });
+      if (state.recording && state.playing) {
+        const b = Math.round(it.sb / state.snap) * state.snap;
+        let dur = state.curBeat - it.sb; if (dur < 0) dur += state.bars * 4;
+        const d = Math.max(state.snap, Math.round(dur / state.snap) * state.snap);
+        it.notes.forEach((n) => state.notes.push({ b, d, n, vel: state.drawVel }));
+      }
+      it.notes.forEach((n) => { const el = keyEls.get(n); if (el) el.classList.remove('down'); });
+      liveDynVoices.delete(deg);
+    }
+    const pad = document.querySelector(`[data-dyndeg="${deg}"]`); if (pad) pad.classList.remove('down');
+  }
+  function renderDynChordPads() {
+    const host = document.getElementById('dynChordPads'); if (!host) return;
+    host.innerHTML = '';
+    for (let d = 0; d < 7; d++) {
+      const ch = S.buildScaleChord(state.rootKey, state.scale, (state.octave + 1) * 12, d, state.dynVoicing);
+      const b = document.createElement('button'); b.className = 'dyn-pad'; b.dataset.dyndeg = String(d);
+      b.textContent = `[${d + 1}] ${ch.label} (${ch.roman})`;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerDynDeg(d); });
+      b.addEventListener('pointerup', () => releaseDynDeg(d));
+      b.addEventListener('pointerleave', () => releaseDynDeg(d));
+      host.appendChild(b);
+    }
+  }
+  document.getElementById('btnAutoChord').addEventListener('click', (e) => {
+    state.autoChord = !state.autoChord; e.target.classList.toggle('active', state.autoChord);
+    e.target.textContent = state.autoChord ? '🎹 Auto-Chord: ON' : '🎹 Auto-Chord: OFF';
+  });
+  document.getElementById('selDynVoicing').addEventListener('change', (e) => { state.dynVoicing = e.target.value; renderDynChordPads(); });
   async function triggerCvSlot(i) {
     const cfg = state.cvbnm[i]; if (!cfg) return;
     releaseCvSlot(i);
@@ -645,12 +757,14 @@
     if (k === 'x') { octUp(); return; }
     if (k === '[') { setDrawVel(state.drawVel - 12); return; }
     if (k === ']') { setDrawVel(state.drawVel + 12); return; }
+    if (k >= '1' && k <= '7') { triggerDynDeg(parseInt(k, 10) - 1); return; }
     const cvi = S.CHORD_KEYS.indexOf(k);
     if (cvi >= 0) { triggerCvSlot(cvi); return; }
     if (k in S.ABLETON_NOTE_KEYS) playLiveKey((state.octave + 1) * 12 + S.ABLETON_NOTE_KEYS[k], state.drawVel);
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
+    if (k >= '1' && k <= '7') { releaseDynDeg(parseInt(k, 10) - 1); return; }
     const cvi = S.CHORD_KEYS.indexOf(k);
     if (cvi >= 0) { releaseCvSlot(cvi); return; }
     if (k in S.ABLETON_NOTE_KEYS) releaseLiveKey((state.octave + 1) * 12 + S.ABLETON_NOTE_KEYS[k]);
@@ -732,7 +846,7 @@
     }
     requestAnimationFrame(draw);
   }
-  buildKbd(); renderCvbnmBar(); requestAnimationFrame(draw);
+  buildKbd(); renderCvbnmBar(); renderDynChordPads(); requestAnimationFrame(draw);
 })();
 </script>
 </body>
