@@ -18,6 +18,7 @@ pub mod forest_scene;
 pub mod modular_synth;
 pub mod composer;
 pub mod plugins;
+pub mod acoustic_instruments;
 use modular_synth::AetherModularSynth;
 use composer::ComposerEngine;
 use instruments::{BowedMetalRack, Instrument};
@@ -2923,5 +2924,49 @@ mod tests {
             us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), peak
         );
         assert!(peak > 0.08 && peak <= 0.99);
+    }
+
+    #[test]
+    fn realistic_violin_piano_brass_flute_convolution_and_orchestral_songs() {
+        // 1. Test all 5 physically modeled acoustic generators (7..11) + Snapins 32..36!
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 2.0;
+        e.modular.set_snapin(0, 0, 32, true, 0.0, 1.0, 0.65, 0.72); // Stradivarius Body Convolution IR
+        e.modular.set_snapin(0, 1, 33, true, 0.55, 1.0, 0.85, 0.55);// 6-Voice Orchestral String Ensemble
+        e.modular.set_snapin(1, 0, 34, true, 0.25, 0.15, 0.35, 0.8);// 4-Band Studio Parametric EQ
+        e.modular.set_snapin(1, 1, 35, true, 0.45, 0.55, 0.35, 0.7);// Transformer Tape Warmth
+        e.modular.set_snapin(2, 0, 36, true, 92.0, 0.42, 0.38, 0.5);// Golden-Ratio Rhythmic Multi-Delay
+        for gen in 7..=11u32 {
+            e.modular.p[0] = gen as f32;
+            e.modular.note_on_mpe(57.0, 0.90, 0.3, 0.4);
+            let mut pk = 0.0f32;
+            for _ in 0..80 {
+                e.process(128);
+                for i in 0..128 {
+                    assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                    pk = pk.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+                }
+            }
+            assert!(pk > 0.05 && pk <= 0.99, "Acoustic Gen {} peak {}", gen, pk);
+        }
+
+        // 2. Test all 3 brand-new Realistic Orchestral & Piano Songs (presets 5, 6, 7)!
+        e.params[P_SCENE_MODE] = 3.0;
+        for pid in 5..=7u32 {
+            e.composer.load_preset(pid);
+            e.composer.playing = true;
+            let t0 = Instant::now();
+            let mut pk = 0.0f32;
+            for _ in 0..375 {
+                e.process(128);
+                for i in 0..128 {
+                    assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                    pk = pk.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+                }
+            }
+            let us = t0.elapsed().as_secs_f64() * 1e6 / 375.0;
+            println!("ORCHESTRAL SONG PRESET {} PERF: {:.1} us/block ({:.1}% CPU, {:.2}x RT) | peak={:.3}", pid, us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), pk);
+            assert!(pk > 0.08 && pk <= 0.99, "Orchestral preset {} peak {}", pid, pk);
+        }
     }
 }

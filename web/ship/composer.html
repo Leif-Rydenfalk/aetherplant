@@ -147,6 +147,7 @@
       <a class="nav-btn" href="ship.html">🚀 Ship</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
       <a class="nav-btn" href="studio.html">🎛 Synth Lab</a>
+      <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
     </div>
   </header>
 
@@ -254,6 +255,9 @@
       <div class="card am">
         <h2>FULL SONGS &amp; 3D/2D SOUNDSCAPES <span>instant templates</span></h2>
         <div class="preset-list">
+          <button data-song="5" style="border-color:rgba(251,191,36,0.55);color:#fde68a">🎻 Nordic Requiem (Piano &amp; Violin) <span>3D Orchestra</span></button>
+          <button data-song="6" style="border-color:rgba(56,189,248,0.55);color:#bae6fd">🎹 Midnight Felt Piano &amp; Rain <span>Intimate Nocturne</span></button>
+          <button data-song="7" style="border-color:rgba(167,139,250,0.55);color:#ddd6fe">🎺 Starfall Symphony (3D Brass) <span>Epic Cinema</span></button>
           <button data-song="0">🌌 Dreadnought Orbital Battle <span>3D Song + Combat</span></button>
           <button data-song="1">🌲 Alien Forest Symphony <span>3D River/Choir/40m Alien</span></button>
           <button data-song="2">⚡ Cyberpunk Hyper-FM Groove <span>2D Studio Track</span></button>
@@ -292,7 +296,7 @@
   const ENGINE_NAMES = ['PolySynth', 'DrumKit', 'BowedMetal', 'ShipFX', 'ForestFX', 'Sample'];
   const ENGINE_ICONS = ['🎹', '🥁', '⚙️', '🚀', '🌲', '🎙'];
   const VOICES_BY_ENGINE = {
-    0: ['0: Analog Saw/PWM', '1: Spectral Wavetable Pad', '2: Alien Bio-Vocal Choir', '3: Crystalline FM Bell', '4: Warm Electric Rhodes', '5: Deep Reese/Sub Bass', '6: Plucked Harp/Arp'],
+    0: ['0: Analog Saw/PWM', '1: Spectral Wavetable Pad', '2: Alien Bio-Vocal Choir', '3: Crystalline FM Bell', '4: Warm Electric Rhodes', '5: Deep Reese/Sub Bass', '6: Plucked Harp/Arp', '7: 🎻 Physical Violin / Cello / Strings', '8: 🎹 Yamaha Concert Grand / Felt Piano', '9: 🎺 Orchestral French Horn / Brass', '10: 🪈 Breath Concert Flute', '11: 🎸 Acoustic Nylon Guitar'],
     1: ['0: Studio + Industrial Drum Kit'],
     2: ['0: Titanic Hull Scrape', '1: Subterranean Plate', '2: Dread Foghorn', '3: Crystal Frost', '4: Reactor Bell', '5: Void Saw', '6: Abyssal Gong', '7: Bio-Hull Groan', '8: Anchor Chain', '9: World-Tree Creak', '10: 10-Param Metal Collision', '11: Singularity Gravity Fold'],
     3: ['0: 155mm Cannon + Reload', '1: Railgun + Sabot', '2: Plasma Laser', '3: Heavy Ricochet', '4: Airlock Blast', '5: Ship Alarm', '6: Droid Emotion', '7: Hull Alien Growl', '8: Armory Factory (Bed)', '9: Rocket Thrusters (Bed)', '10: HVAC/Reactor (Bed)', '11: 30mm Heavy MG Burst', '12: Dark Dread Wave (Bed)'],
@@ -408,6 +412,77 @@
           { id:1, name:'2D Warm Rhodes', engine:0, voice:4, vol:0.82, pan:-0.15, space_3d:false, x:-1, y:0, z:2, motion:0, motion_spd:0.2, motion_rad:2, atk:0.012, rel:1.8, fm:0.16, detune:0.14, morph:0.35, cutoff:3800, q:1.0, drive:0.14, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.36, rev_send:0.82 },
           { id:2, name:'2D Lo-Fi Beat', engine:1, voice:0, vol:0.65, pan:0, space_3d:false, x:0, y:0, z:2, motion:0, motion_spd:0.2, motion_rad:2, cutoff:4600, q:0.8, drive:0.12, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.08, rev_send:0.35 },
           { id:3, name:'3D Thunder & Owl', engine:4, voice:6, vol:0.78, pan:0, space_3d:true, x:7, y:3.5, z:8, motion:3, motion_spd:0.12, motion_rad:6, cutoff:3500, q:0.8, drive:0, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.20, rev_send:1.10 },
+        ],
+        events: evs,
+      };
+    }
+    if (id === 5) {
+      const evs = [];
+      const prog = [[38,[50,57,62,65]],[34,[46,53,58,62]],[41,[48,53,57,60]],[36,[48,55,60,64]],[43,[50,55,58,62]],[38,[50,57,62,65]],[33,[45,52,57,61]],[38,[50,57,62,65]]];
+      prog.forEach(([bass, arp], bar) => {
+        const b = bar * 4;
+        evs.push({ track:3, beat:b, dur:3.7, note:bass, vel:0.88 });
+        evs.push({ track:2, beat:b, dur:3.8, note:arp[0], vel:0.58 }, { track:2, beat:b, dur:3.8, note:arp[1], vel:0.55 }, { track:2, beat:b, dur:3.8, note:arp[2], vel:0.52 });
+        [arp[0],arp[1],arp[2],arp[3],arp[2],arp[1],arp[3],arp[2]].forEach((n, k) => evs.push({ track:0, beat:b+k*0.5, dur:1.4, note:n, vel:k===0?0.82:0.64 }));
+        if (bar % 2 === 1) evs.push({ track:4, beat:b+1.5, dur:2.2, note:arp[3]+12, vel:0.55 });
+      });
+      [[0.5,2.5,69],[3,1,70],[4,2.5,74],[6.5,1.5,72],[8,2.5,69],[10.5,1.5,67],[12,3.5,64],[16,2,70],[18,2,74],[20,2.5,77],[22.5,1.5,76],[24,2,73],[26,2,76],[28,3.8,74]].forEach(([bt,dur,n]) => evs.push({ track:1, beat:bt, dur, note:n, vel:0.90 }));
+      return {
+        name: 'Nordic Requiem (Grand Piano & Solo Violin)', bpm: 76, loop_beats: 32,
+        master: { reverb: 1.38, conv_mix: 0.48, shimmer: 0.22, chorus: 0.28, width: 1.48, volume: 0.92, delay_ms: 395, delay_fb: 0.36 },
+        tracks: [
+          { id:0, name:'Concert Grand Piano', engine:0, voice:8, vol:0.92, pan:-0.18, space_3d:true, x:-2.2, y:0.2, z:3.2, motion:0, motion_spd:0.1, motion_rad:2, atk:0.004, rel:2.4, fm:0, detune:0.1, morph:0.45, cutoff:12500, q:0.8, drive:0.04, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.18, rev_send:0.95 },
+          { id:1, name:'Stradivarius Violin', engine:0, voice:7, vol:0.88, pan:0.22, space_3d:true, x:1.8, y:0.5, z:2.6, motion:3, motion_spd:0.12, motion_rad:1.5, atk:0.18, rel:1.2, fm:0, detune:0.1, morph:0.12, cutoff:11500, q:0.8, drive:0.02, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.22, rev_send:1.15 },
+          { id:2, name:'3D String Section', engine:0, voice:7, vol:0.72, pan:0, space_3d:true, x:0, y:1.0, z:6.2, motion:3, motion_spd:0.08, motion_rad:3, atk:0.55, rel:2.2, fm:0, detune:0.2, morph:0.95, cutoff:8500, q:0.8, drive:0.02, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.20, rev_send:1.25 },
+          { id:3, name:'Expressive Cello', engine:0, voice:7, vol:0.85, pan:-0.25, space_3d:true, x:-2.5, y:-0.4, z:4, motion:0, motion_spd:0.1, motion_rad:2, atk:0.24, rel:1.6, fm:0, detune:0.1, morph:0.42, cutoff:4200, q:0.8, drive:0.04, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.08, rev_send:0.82 },
+          { id:4, name:'Concert Flute', engine:0, voice:10, vol:0.55, pan:0.35, space_3d:true, x:3.2, y:1.2, z:4.5, motion:3, motion_spd:0.14, motion_rad:2.5, atk:0.12, rel:0.9, fm:0, detune:0.1, morph:0.22, cutoff:9800, q:0.8, drive:0, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.28, rev_send:1.10 },
+        ],
+        events: evs,
+      };
+    }
+    if (id === 6) {
+      const evs = [];
+      const chords = [[45,52,57,60,64],[41,48,53,57,60],[48,55,60,64,67],[43,50,55,59,62]];
+      for (let rep = 0; rep < 2; rep++) chords.forEach((ch, ci) => {
+        const b = (rep * 4 + ci) * 4;
+        ch.forEach((n, j) => evs.push({ track:0, beat:b+j*0.12, dur:3.6, note:n, vel:0.68 }));
+        evs.push({ track:0, beat:b+2, dur:1.5, note:ch[4]+5, vel:0.72 }, { track:0, beat:b+3, dur:1.2, note:ch[3]+12, vel:0.62 });
+        evs.push({ track:2, beat:b+0.5, dur:3.3, note:ch[0], vel:0.78 }, { track:3, beat:b+1.5, dur:1.8, note:ch[2]+12, vel:0.65 }, { track:3, beat:b+2.5, dur:1.6, note:ch[4]+12, vel:0.58 });
+      });
+      return {
+        name: 'Midnight Felt Piano & Rain Nocturne', bpm: 66, loop_beats: 32,
+        master: { reverb: 1.32, conv_mix: 0.44, shimmer: 0.24, chorus: 0.30, width: 1.45, volume: 0.92, delay_ms: 454, delay_fb: 0.40 },
+        tracks: [
+          { id:0, name:'Intimate Felt Piano', engine:0, voice:8, vol:0.96, pan:0, space_3d:false, x:0, y:0, z:2, motion:0, motion_spd:0.1, motion_rad:2, atk:0.006, rel:2.8, fm:0, detune:0.08, morph:0.12, cutoff:6800, q:0.7, drive:0.04, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.22, rev_send:0.95 },
+          { id:1, name:'3D Rain on Leaves', engine:4, voice:2, vol:0.72, pan:0, space_3d:true, x:0, y:3, z:3.5, motion:0, motion_spd:0.1, motion_rad:2, cutoff:8200, q:0.7, drive:0, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.08, rev_send:0.62 },
+          { id:2, name:'Warm Cello Swells', engine:0, voice:7, vol:0.76, pan:-0.25, space_3d:true, x:-2.5, y:-0.2, z:3.8, motion:3, motion_spd:0.1, motion_rad:2, atk:0.45, rel:2.2, fm:0, detune:0.12, morph:0.45, cutoff:4600, q:0.8, drive:0.02, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.15, rev_send:1.05 },
+          { id:3, name:'Nylon Guitar Bell', engine:0, voice:11, vol:0.62, pan:0.3, space_3d:true, x:2.8, y:0.3, z:3.2, motion:0, motion_spd:0.1, motion_rad:2, atk:0.003, rel:2.2, fm:0, detune:0.05, morph:0.72, cutoff:8800, q:0.8, drive:0, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.30, rev_send:1.00 },
+        ],
+        events: evs,
+      };
+    }
+    if (id === 7) {
+      const evs = [];
+      const roots = [38,38,34,34,36,36,33,38];
+      roots.forEach((rt, bar) => {
+        const b = bar * 4;
+        for (let s = 0; s < 8; s++) evs.push({ track:0, beat:b+s*0.5, dur:0.36, note:s%2===0?rt+12:rt+19, vel:s%4===0?0.88:0.62 });
+        evs.push({ track:2, beat:b, dur:3.5, note:rt, vel:0.90 }, { track:2, beat:b, dur:3.5, note:rt+12, vel:0.78 }, { track:2, beat:b, dur:3.5, note:rt+19, vel:0.72 });
+        evs.push({ track:3, beat:b, dur:0.4, note:64, vel:0.95 }, { track:3, beat:b+1.5, dur:0.25, note:45, vel:0.72 }, { track:3, beat:b+2.5, dur:0.25, note:48, vel:0.78 });
+        if (bar % 2 === 1) evs.push({ track:3, beat:b+3.5, dur:0.25, note:56, vel:0.62 });
+      });
+      [[0,3.5,50],[4,2,57],[6,2,55],[8,3.5,53],[12,3.5,58],[16,2.5,60],[18.5,1.5,55],[20,3.5,57],[24,3.5,61],[28,3.8,62]].forEach(([bt,dur,n]) => {
+        evs.push({ track:1, beat:bt, dur, note:n, vel:0.92 }, { track:4, beat:bt, dur, note:n+12, vel:0.75 });
+      });
+      return {
+        name: 'Starfall Symphony (Full 3D Orchestra & Brass)', bpm: 108, loop_beats: 32,
+        master: { reverb: 1.42, conv_mix: 0.50, shimmer: 0.28, chorus: 0.32, width: 1.50, volume: 0.92, delay_ms: 277, delay_fb: 0.38 },
+        tracks: [
+          { id:0, name:'3D String Ostinato', engine:0, voice:7, vol:0.85, pan:-0.3, space_3d:true, x:-3.5, y:0.4, z:4.2, motion:0, motion_spd:0.1, motion_rad:2, atk:0.025, rel:0.35, fm:0, detune:0.15, morph:0.85, cutoff:9500, q:0.9, drive:0.08, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.18, rev_send:0.95 },
+          { id:1, name:'3D French Horn Brass', engine:0, voice:9, vol:0.92, pan:0.25, space_3d:true, x:3.2, y:0.8, z:5.2, motion:3, motion_spd:0.12, motion_rad:2.5, atk:0.14, rel:1.2, fm:0, detune:0.12, morph:0.55, cutoff:7800, q:0.9, drive:0.12, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.22, rev_send:1.18 },
+          { id:2, name:'Concert Grand Piano', engine:0, voice:8, vol:0.86, pan:0, space_3d:false, x:0, y:0, z:2.5, motion:0, motion_spd:0.1, motion_rad:2, atk:0.004, rel:1.8, fm:0, detune:0.1, morph:0.62, cutoff:11500, q:0.8, drive:0.06, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.18, rev_send:0.92 },
+          { id:3, name:'Timpani & Anvils', engine:1, voice:0, vol:0.92, pan:0, space_3d:false, x:0, y:0, z:2, motion:0, motion_spd:0.1, motion_rad:2, cutoff:9500, q:0.8, drive:0.18, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.10, rev_send:0.68 },
+          { id:4, name:'Soaring Solo Violin', engine:0, voice:7, vol:0.82, pan:0.15, space_3d:true, x:1.5, y:1.2, z:3.5, motion:3, motion_spd:0.15, motion_rad:2, atk:0.12, rel:1.1, fm:0, detune:0.1, morph:0.15, cutoff:12000, q:0.8, drive:0.02, bode_hz:0, bode_mix:0, autotune:0, autotune_scale:1, delay_send:0.26, rev_send:1.15 },
         ],
         events: evs,
       };
@@ -578,8 +653,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=78_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=78_' + ts),
+        fetch('aether_ship.wasm?v=79_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=79_' + ts),
       ]);
       const wasmBytes = await wasmResp.arrayBuffer();
       state.wasmBytesCache = wasmBytes.slice(0);
@@ -739,7 +814,7 @@
     btn.textContent = '⏳ Rendering WAV…';
     try {
       let bytes = state.wasmBytesCache;
-      if (!bytes) { const r = await fetch('aether_ship.wasm?v=78_' + Date.now()); bytes = await r.arrayBuffer(); state.wasmBytesCache = bytes.slice(0); }
+      if (!bytes) { const r = await fetch('aether_ship.wasm?v=79_' + Date.now()); bytes = await r.arrayBuffer(); state.wasmBytesCache = bytes.slice(0); }
       const { instance } = await WebAssembly.instantiate(bytes.slice(0), {});
       const w = instance.exports;
       const sr = 48000;

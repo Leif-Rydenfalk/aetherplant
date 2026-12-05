@@ -353,6 +353,9 @@ fn preset_id_from_name(name: &str) -> u32 {
         "2" | "cyberpunk" | "groove" | "fm" => 2,
         "3" | "rain" | "rhodes" | "chill" => 3,
         "4" | "leviathan" | "abyss" | "horror" => 4,
+        "5" | "nordic" | "orchestra" | "violin" => 5,
+        "6" | "piano" | "nocturne" | "felt" => 6,
+        "7" | "starfall" | "cinema" | "epic" => 7,
         _ => 0,
     }
 }
@@ -373,7 +376,7 @@ fn print_catalogue() {
   }},
   "spatial": {{ "space_3d": "false=2D Studio Pan(-1..1) | true=3D Meters(x,y,z)+AirAbsorb+BinauralITD", "motion": ["static", "orbit", "flyby", "sway", "figure8"] }},
   "snapin_fx_per_track": ["cutoff", "q", "drive", "bode_hz(-1500..1500)", "bode_mix", "autotune(0..1)", "autotune_scale(0..6)", "delay_send", "rev_send"],
-  "presets": ["dreadnought", "forest", "cyberpunk", "rain", "leviathan"]
+  "presets": ["dreadnought", "forest", "cyberpunk", "rain", "leviathan", "nordic", "piano", "starfall"]
 }}"#);
 }
 

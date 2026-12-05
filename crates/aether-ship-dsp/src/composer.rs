@@ -28,6 +28,7 @@
 //!     + Shared Stereo Ping-Pong Tape Delay + Shared 3x FFT Convolution Reverb + Cosmic Shimmer + 3-Band Auto-Mixer!
 
 use core::f32::consts::PI;
+use crate::acoustic_instruments::{AcousticPluckVoice, BowedStringVoice, BrassHornVoice, ConcertGrandVoice, WoodwindFluteVoice};
 
 use crate::combat_ambience::{
     ArmoryFactoryEngine, CombatBank, DarkDreadEngine, RainPlayer, ShipHvacNetwork, ShipThrusterArray,
@@ -81,7 +82,7 @@ impl Svf1 {
 }
 
 /// 1-Voice Polyphonic Phase-Plant Synth Voice (6 voices per PolySynth track!)
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct PolyVoice {
     active: bool,
     midi: f32,
@@ -93,6 +94,11 @@ struct PolyVoice {
     ph2: f32,
     ph_m: f32,
     flt: Svf1,
+    violin: BowedStringVoice,
+    piano: ConcertGrandVoice,
+    brass: BrassHornVoice,
+    flute: WoodwindFluteVoice,
+    guitar: AcousticPluckVoice,
 }
 
 impl PolyVoice {
@@ -103,9 +109,9 @@ impl PolyVoice {
         self.age_s = 0.0;
         self.dur_s = dur_s.max(0.04);
         self.env = 0.001;
-        self.ph1 = 0.0;
-        self.ph2 = 0.17;
-        self.ph_m = 0.0;
+        self.ph1 = 0.0; self.ph2 = 0.17; self.ph_m = 0.0;
+        let sd = (midi as u32).wrapping_mul(2654435761);
+        self.violin.reset(sd); self.piano.reset(sd); self.brass.reset(); self.flute.reset(); self.guitar.pluck(vel, 0.55, sd);
     }
 
     #[inline(always)]
@@ -205,8 +211,14 @@ impl PolyVoice {
             }
         };
 
-        let raw_l = wave(self.ph1);
-        let raw_r = wave(self.ph2);
+        let (raw_l, raw_r) = match voice_type {
+            7 => self.violin.tick(f, self.age_s, self.vel, morph, sr),
+            8 => self.piano.tick(f, self.age_s, self.vel, morph, sr),
+            9 => self.brass.tick(f, self.age_s, self.vel, morph, sr),
+            10 => self.flute.tick(f, self.age_s, self.vel, morph, sr),
+            11 => self.guitar.tick(f, morph, sr),
+            _ => (wave(self.ph1), wave(self.ph2)),
+        };
         let dyn_cut = clamp(cut_hz * (0.45 + 0.85 * self.env), 45.0, 16000.0);
         let (lp, _, _) = self.flt.tick(0.5 * (raw_l + raw_r), dyn_cut, q, sr);
         let diff = (raw_l - raw_r) * 0.28;
@@ -414,7 +426,7 @@ pub struct ComposerTrack {
     pub mute: bool,
     pub solo: bool,
     // Internal DSP state
-    voices: [PolyVoice; POLY_VOICES],
+    voices: Vec<PolyVoice>,
     next_v: usize,
     drums: DrumKitEngine,
     flt_l: Svf1,
@@ -439,7 +451,7 @@ impl ComposerTrack {
             cutoff: 4800.0, q: 1.2, drive: 0.12, bode_hz: 0.0, bode_mix: 0.0,
             autotune_amt: 0.0, autotune_scale: 1, delay_send: 0.20, rev_send: 0.42,
             mute: false, solo: false,
-            voices: [PolyVoice::default(); POLY_VOICES], next_v: 0,
+            voices: vec![PolyVoice::default(); POLY_VOICES], next_v: 0,
             drums: DrumKitEngine::new(sr),
             flt_l: Svf1::default(), flt_r: Svf1::default(),
             bode_l: BodeFreqShifter::new(sr), bode_r: BodeFreqShifter::new(sr),
@@ -852,6 +864,148 @@ impl ComposerEngine {
                 }
                 self.add_event(3, 2.0, 2.0, 6.0, 0.85); // Rolling Thunder
                 self.add_event(3, 11.0, 1.5, 4.0, 0.72); // Night Owl
+            }
+            5 => {
+                // 5: NORDIC REQUIEM — Concert Grand Piano, Stradivarius Solo Violin, Deep Cello & 3D String Section!
+                self.reset(76.0, 32.0);
+                // Track 0: Concert Grand Piano (Arpeggio & Chords)
+                self.set_track(0, 0, 8, 0.92, -0.18, true, -2.2, 0.2, 3.2, 0, 0.1, 2.0);
+                self.set_track_env(0, 0.004, 2.4, 0.0, 0.1, 0.45, 0.0);
+                self.set_track_fx(0, 12500.0, 0.8, 0.04, 0.0, 0.0, 0.0, 1, 0.18, 0.95, false, false);
+                // Track 1: Stradivarius Solo Violin (Soaring Melody!)
+                self.set_track(1, 0, 7, 0.88, 0.22, true, 1.8, 0.5, 2.6, 3, 0.12, 1.5);
+                self.set_track_env(1, 0.18, 1.2, 0.0, 0.1, 0.12, 0.0);
+                self.set_track_fx(1, 11500.0, 0.8, 0.02, 0.0, 0.0, 0.0, 1, 0.22, 1.15, false, false);
+                // Track 2: 3D Lush 24-Piece String Section
+                self.set_track(2, 0, 7, 0.72, 0.0, true, 0.0, 1.0, 6.2, 3, 0.08, 3.0);
+                self.set_track_env(2, 0.55, 2.2, 0.0, 0.2, 0.95, 0.0);
+                self.set_track_fx(2, 8500.0, 0.8, 0.02, 0.0, 0.0, 0.0, 1, 0.20, 1.25, false, false);
+                // Track 3: Deep Expressive Solo Cello Bassline
+                self.set_track(3, 0, 7, 0.85, -0.25, true, -2.5, -0.4, 4.0, 0, 0.1, 2.0);
+                self.set_track_env(3, 0.24, 1.6, 0.0, 0.1, 0.42, 0.0);
+                self.set_track_fx(3, 4200.0, 0.8, 0.04, 0.0, 0.0, 0.0, 1, 0.08, 0.82, false, false);
+                // Track 4: Gentle Concert Flute Counter-Melody
+                self.set_track(4, 0, 10, 0.55, 0.35, true, 3.2, 1.2, 4.5, 3, 0.14, 2.5);
+                self.set_track_env(4, 0.12, 0.9, 0.0, 0.1, 0.22, 0.0);
+                self.set_track_fx(4, 9800.0, 0.8, 0.0, 0.0, 0.0, 0.0, 1, 0.28, 1.10, false, false);
+
+                // D Minor -> Bb Major -> F Major -> C Major -> Gm -> Dm -> A7 -> Dm
+                let prog: [(f32, [f32; 4]); 8] = [
+                    (38.0, [50.0, 57.0, 62.0, 65.0]), // Dm
+                    (34.0, [46.0, 53.0, 58.0, 62.0]), // Bb
+                    (41.0, [48.0, 53.0, 57.0, 60.0]), // F
+                    (36.0, [48.0, 55.0, 60.0, 64.0]), // C
+                    (43.0, [50.0, 55.0, 58.0, 62.0]), // Gm
+                    (38.0, [50.0, 57.0, 62.0, 65.0]), // Dm
+                    (33.0, [45.0, 52.0, 57.0, 61.0]), // A
+                    (38.0, [50.0, 57.0, 62.0, 65.0]), // Dm
+                ];
+                let v_mel = [
+                    (0.5, 2.5, 69.0), (3.0, 1.0, 70.0), (4.0, 2.5, 74.0), (6.5, 1.5, 72.0),
+                    (8.0, 2.5, 69.0), (10.5, 1.5, 67.0), (12.0, 3.5, 64.0),
+                    (16.0, 2.0, 70.0), (18.0, 2.0, 74.0), (20.0, 2.5, 77.0), (22.5, 1.5, 76.0),
+                    (24.0, 2.0, 73.0), (26.0, 2.0, 76.0), (28.0, 3.8, 74.0),
+                ];
+                for (bar, (bass, arp)) in prog.iter().enumerate() {
+                    let b = (bar * 4) as f32;
+                    self.add_event(3, b, 3.7, *bass, 0.88);
+                    self.add_event(2, b, 3.8, arp[0], 0.58);
+                    self.add_event(2, b, 3.8, arp[1], 0.55);
+                    self.add_event(2, b, 3.8, arp[2], 0.52);
+                    // Flowing Concert Grand arpeggios (8th notes!)
+                    let seq = [arp[0], arp[1], arp[2], arp[3], arp[2], arp[1], arp[3], arp[2]];
+                    for (k, &n) in seq.iter().enumerate() {
+                        self.add_event(0, b + k as f32 * 0.5, 1.4, n, if k == 0 { 0.82 } else { 0.64 });
+                    }
+                    if bar % 2 == 1 { self.add_event(4, b + 1.5, 2.2, arp[3] + 12.0, 0.55); }
+                }
+                for &(bt, dur, n) in &v_mel { self.add_event(1, bt, dur, n, 0.90); }
+            }
+            6 => {
+                // 6: MIDNIGHT FELT PIANO & RAIN NOCTURNE (Intimate Nils-Frahm Felt Grand + Organic 3D Rain + Cello!)
+                self.reset(66.0, 32.0);
+                // Track 0: Intimate Soft Felt Grand Piano
+                self.set_track(0, 0, 8, 0.96, 0.0, false, 0.0, 0.0, 2.0, 0, 0.1, 2.0);
+                self.set_track_env(0, 0.006, 2.8, 0.0, 0.08, 0.12, 0.0); // Morph 0.12 = Soft Felt Piano!
+                self.set_track_fx(0, 6800.0, 0.7, 0.04, 0.0, 0.0, 0.0, 1, 0.22, 0.95, false, false);
+                // Track 1: 3D Organic Rain on Leaves
+                self.set_track(1, 4, 2, 0.72, 0.0, true, 0.0, 3.0, 3.5, 0, 0.1, 2.0);
+                self.set_track_fx(1, 8200.0, 0.7, 0.0, 0.0, 0.0, 0.0, 1, 0.08, 0.62, false, false);
+                // Track 2: Warm Solo Cello Swells
+                self.set_track(2, 0, 7, 0.76, -0.25, true, -2.5, -0.2, 3.8, 3, 0.1, 2.0);
+                self.set_track_env(2, 0.45, 2.2, 0.0, 0.12, 0.45, 0.0);
+                self.set_track_fx(2, 4600.0, 0.8, 0.02, 0.0, 0.0, 0.0, 1, 0.15, 1.05, false, false);
+                // Track 3: Delicate Acoustic Guitar Harmonics
+                self.set_track(3, 0, 11, 0.62, 0.30, true, 2.8, 0.3, 3.2, 0, 0.1, 2.0);
+                self.set_track_env(3, 0.003, 2.2, 0.0, 0.05, 0.72, 0.0);
+                self.set_track_fx(3, 8800.0, 0.8, 0.0, 0.0, 0.0, 0.0, 1, 0.30, 1.0, false, false);
+
+                let chords = [
+                    [45.0, 52.0, 57.0, 60.0, 64.0], // Am9
+                    [41.0, 48.0, 53.0, 57.0, 60.0], // Fmaj7
+                    [48.0, 55.0, 60.0, 64.0, 67.0], // Cmaj7
+                    [43.0, 50.0, 55.0, 59.0, 62.0], // G6
+                ];
+                for rep in 0..2 {
+                    for (ci, ch) in chords.iter().enumerate() {
+                        let b = ((rep * 4 + ci) * 4) as f32;
+                        for (j, &n) in ch.iter().enumerate() {
+                            self.add_event(0, b + j as f32 * 0.12, 3.6, n, 0.68);
+                        }
+                        self.add_event(0, b + 2.0, 1.5, ch[4] + 5.0, 0.72);
+                        self.add_event(0, b + 3.0, 1.2, ch[3] + 12.0, 0.62);
+                        self.add_event(2, b + 0.5, 3.3, ch[0], 0.78);
+                        self.add_event(3, b + 1.5, 1.8, ch[2] + 12.0, 0.65);
+                        self.add_event(3, b + 2.5, 1.6, ch[4] + 12.0, 0.58);
+                    }
+                }
+            }
+            7 => {
+                // 7: STARFALL SYMPHONY — Full 3D Orchestra, Epic French Horns, Violin Ostinato & Concert Grand!
+                self.reset(108.0, 32.0);
+                // Track 0: Driving Violin/String Ostinato (16th/8th energy!)
+                self.set_track(0, 0, 7, 0.85, -0.30, true, -3.5, 0.4, 4.2, 0, 0.1, 2.0);
+                self.set_track_env(0, 0.025, 0.35, 0.0, 0.15, 0.85, 0.0);
+                self.set_track_fx(0, 9500.0, 0.9, 0.08, 0.0, 0.0, 0.0, 1, 0.18, 0.95, false, false);
+                // Track 1: Heroic French Horn Brass Fanfare!
+                self.set_track(1, 0, 9, 0.92, 0.25, true, 3.2, 0.8, 5.2, 3, 0.12, 2.5);
+                self.set_track_env(1, 0.14, 1.2, 0.0, 0.12, 0.55, 0.0);
+                self.set_track_fx(1, 7800.0, 0.9, 0.12, 0.0, 0.0, 0.0, 1, 0.22, 1.18, false, false);
+                // Track 2: Concert Grand Piano Epic Chords
+                self.set_track(2, 0, 8, 0.86, 0.0, false, 0.0, 0.0, 2.5, 0, 0.1, 2.0);
+                self.set_track_env(2, 0.004, 1.8, 0.0, 0.1, 0.62, 0.0);
+                self.set_track_fx(2, 11500.0, 0.8, 0.06, 0.0, 0.0, 0.0, 1, 0.18, 0.92, false, false);
+                // Track 3: Cinematic Sub-Timpani & Anvil Percussion
+                self.set_track(3, 1, 0, 0.92, 0.0, false, 0.0, 0.0, 2.0, 0, 0.1, 2.0);
+                self.set_track_fx(3, 9500.0, 0.8, 0.18, 0.0, 0.0, 0.0, 1, 0.10, 0.68, false, false);
+                // Track 4: Soaring High Solo Violin + Flute Octave
+                self.set_track(4, 0, 7, 0.82, 0.15, true, 1.5, 1.2, 3.5, 3, 0.15, 2.0);
+                self.set_track_env(4, 0.12, 1.1, 0.0, 0.1, 0.15, 0.0);
+                self.set_track_fx(4, 12000.0, 0.8, 0.02, 0.0, 0.0, 0.0, 1, 0.26, 1.15, false, false);
+
+                let roots = [38.0, 38.0, 34.0, 34.0, 36.0, 36.0, 33.0, 38.0];
+                let brass_mel = [(0.0, 3.5, 50.0), (4.0, 2.0, 57.0), (6.0, 2.0, 55.0), (8.0, 3.5, 53.0), (12.0, 3.5, 58.0), (16.0, 2.5, 60.0), (18.5, 1.5, 55.0), (20.0, 3.5, 57.0), (24.0, 3.5, 61.0), (28.0, 3.8, 62.0)];
+                for (bar, &rt) in roots.iter().enumerate() {
+                    let b = (bar * 4) as f32;
+                    // Driving 8th-note orchestral string ostinato!
+                    for s in 0..8 {
+                        let n = if s % 2 == 0 { rt + 12.0 } else { rt + 19.0 };
+                        self.add_event(0, b + s as f32 * 0.5, 0.36, n, if s % 4 == 0 { 0.88 } else { 0.62 });
+                    }
+                    // Piano bold chords
+                    self.add_event(2, b, 3.5, rt, 0.90);
+                    self.add_event(2, b, 3.5, rt + 12.0, 0.78);
+                    self.add_event(2, b, 3.5, rt + 19.0, 0.72);
+                    // Timpani booms + industrial taiko accents
+                    self.add_event(3, b, 0.4, 64.0, 0.95);
+                    self.add_event(3, b + 1.5, 0.25, 45.0, 0.72);
+                    self.add_event(3, b + 2.5, 0.25, 48.0, 0.78);
+                    if bar % 2 == 1 { self.add_event(3, b + 3.5, 0.25, 56.0, 0.62); }
+                }
+                for &(bt, dur, n) in &brass_mel {
+                    self.add_event(1, bt, dur, n, 0.92);
+                    self.add_event(4, bt, dur, n + 12.0, 0.75);
+                }
             }
             _ => {
                 // 4: LEVIATHAN ABYSS HORRORSCAPE (Pure 3D Soundscape!)

@@ -115,6 +115,7 @@
       <a class="nav-btn" href="ship.html">🚀 Spacegame</a>
       <a class="nav-btn" href="studio.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.12)">🎛 Synth Lab</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
+      <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
       <button id="btnView3D" class="active">3D</button>
       <button id="btnView2D">2D</button>
       <button id="btnStart" class="primary">▶ ENTER FOREST</button>
@@ -350,8 +351,8 @@
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=78_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=78_' + ts),
+      fetch('aether_ship.wasm?v=79_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=79_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });

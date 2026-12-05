@@ -227,6 +227,7 @@
       <a class="nav-btn" href="ship.html">🚀 Ship</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
+      <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
       <button id="btnMic" class="vi">🎙 Mic In: OFF</button>
       <button id="btnRecWav" title="Record live stereo output directly to WAV">⏺ Rec WAV</button>
       <button id="btnAb" title="Compare Slot A vs Slot B">A/B: A</button>
@@ -265,6 +266,11 @@
             <option value="4" selected>4: ★ Custom Drawn Wavetable</option>
             <option value="5">5: ★ Additive 16-Harmonic Organ</option>
             <option value="6">6: ★ Physical Karplus-Strong String</option>
+            <option value="7">7: 🎻 Physical Stradivarius Violin / Cello / Strings</option>
+            <option value="8">8: 🎹 Physical Yamaha Concert Grand / Felt Piano</option>
+            <option value="9">9: 🎺 Physical Orchestral French Horn / Brass</option>
+            <option value="10">10: 🪈 Physical Breath Concert Flute / Clarinet</option>
+            <option value="11">11: 🎸 Physical Nylon Acoustic Guitar / Harp</option>
           </select>
           <span class="val" data-sv="0">CUST</span>
         </div>
@@ -395,7 +401,7 @@
 
       <div class="mod amber">
         <h2>
-          📚 CATEGORIZED PRESET LIBRARY (56 PRO SOUNDS)
+          📚 CATEGORIZED PRESET LIBRARY (80 PRO SOUNDS)
           <span style="display:flex;gap:4px">
             <button id="btnPrevPreset" class="mini">◀</button>
             <button id="btnNextPreset" class="mini">▶</button>
@@ -404,8 +410,8 @@
           </span>
         </h2>
         <div style="display:flex;gap:5px;margin-bottom:5px">
-          <input id="presetSearch" type="text" placeholder="Search 56 presets (e.g. 808, alien, vinyl, vocoder, harp, arp, freeze)…" style="flex:1;background:#05080f;color:#fde68a;border:1px solid var(--line);border-radius:4px;padding:4px 7px;font-family:var(--mono);font-size:10px" />
-          <span class="badge" id="activePresetBadge" style="display:flex;align-items:center">56 PRESETS</span>
+          <input id="presetSearch" type="text" placeholder="Search 80 presets (violin, piano, cello, brass, 808, alien, vinyl, vocoder, harp)…" style="flex:1;background:#05080f;color:#fde68a;border:1px solid var(--line);border-radius:4px;padding:4px 7px;font-family:var(--mono);font-size:10px" />
+          <span class="badge" id="activePresetBadge" style="display:flex;align-items:center">80 PRESETS</span>
         </div>
         <div class="cat-bar" id="catBar"></div>
         <div class="preset-browser-list" id="presetList"></div>
@@ -520,7 +526,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   </div>
 </div>
 
-<script src="aether-presets.js?v=78"></script>
+<script src="aether-presets.js?v=79"></script>
 <script>
 (() => {
   const MOD_SOURCES = ['LFO 1','LFO 2','MSEG 1','MSEG 2','Amp Env','Mod Env 2','Chaos S&H','Env Follower','Macro 1','Macro 2','Macro 3','Macro 4','Velocity','Keytrack','★ Lorenz X','★ Lorenz Y'];
@@ -558,6 +564,11 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     { id:29, name:'⚡ 808 Sub-Bass Punch',        l1:'Pnch', r1:[0,1.5,0.02],   d1:0.95, l2:'Hz',    r2:[45,160,2],     d2:88,   l3:'Grit', r3:[0,1,0.02],    d3:0.45 },
     { id:30, name:'🌊 Shimmering Liquid Cloud',  l1:'Dec',  r1:[0,1,0.02],     d1:0.84, l2:'Shim',  r2:[0,1,0.02],     d2:0.65, l3:'Dmp',  r3:[0,1,0.02],    d3:0.25 },
     { id:31, name:'🔪 Stutter Glitch Slicer',    l1:'Rate', r1:[2,28,1],       d1:10,   l2:'Ramp',  r2:[-0.5,1.2,0.05],d2:0.4,  l3:'Rev',  r3:[0,1,1],       d3:0 },
+    { id:32, name:'🎻 Acoustic Body Convolution',l1:'Body', r1:[0,5,1],        d1:0,    l2:'Size',  r2:[0.3,1.8,0.05], d2:1.0,  l3:'Tone', r3:[0,1,0.02],    d3:0.68 },
+    { id:33, name:'🌊 Orchestral String Ensemble',l1:'Dep', r1:[0,1,0.02],     d1:0.65, l2:'Rate',  r2:[0.2,2.5,0.05], d2:1.0,  l3:'Wid',  r3:[0,1,0.02],    d3:0.9 },
+    { id:34, name:'🎛 4-Band Studio EQ',         l1:'Low',  r1:[-0.8,1.0,0.02],d1:0.15, l2:'Mid',   r2:[-0.8,1.0,0.02],d2:0.12, l3:'Air',  r3:[-0.8,1.2,0.02],d3:0.25 },
+    { id:35, name:'🎚 Transformer Tape Warmth',  l1:'Drv',  r1:[0,1,0.02],     d1:0.40, l2:'Bump',  r2:[0,1,0.02],     d2:0.45, l3:'Silk', r3:[0,1,0.02],    d3:0.35 },
+    { id:36, name:'🔁 Golden-Ratio Multi-Delay', l1:'BPM',  r1:[50,200,1],     d1:108,  l2:'Fb',    r2:[0,0.85,0.02],  d2:0.46, l3:'Dmp',  r3:[0,1,0.02],    d3:0.38 },
   ];
 
   // Init 8x256 Wavetable + 2x64 MSEG curves
@@ -613,7 +624,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   }
 
   const SEL_TAGS = {
-    0: ['SAW','WT','BIO','BELL','CUST','ADD','KS'], 8: ['SAW','WT','BIO','BELL','CUST','ADD'],
+    0: ['SAW','WT','BIO','BELL','CUST','ADD','KS','VLN','PNO','BRS','FLT','GTR'], 8: ['SAW','WT','BIO','BELL','CUST','ADD'],
     34: ['LP','BP','HP','NTCH','VOWL'], 39: ['CHR','MIN','MAJ','DOR','PHR','LYD','PNT'],
     60: ['L1','L2','L3'], 61: ['L1','L2','L3'], 62: ['L1','L2','L3'],
     66: ['OFF','ON'], 70: ['UP','DN','PND','RND','CHD'],
@@ -692,8 +703,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=78_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=78_' + ts),
+      fetch('aether_ship.wasm?v=79_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=79_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });

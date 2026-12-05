@@ -22,6 +22,7 @@
 //!     Psychoacoustic Harmonic Exciter & Mono-Sub Phase Guard!
 
 use core::f32::consts::PI;
+use crate::acoustic_instruments::{AcousticBodyConvolution, AcousticPluckVoice, BowedStringVoice, BrassHornVoice, ConcertGrandVoice, OrchestralEnsembleChorus, RhythmicMultiDelay, StudioParametricEq4, TransformerTapeWarmth, WoodwindFluteVoice};
 use crate::plugins::{AutoTuneHarmonizer, KeyHarmonicResonator, LiquidShimmerCloud, ReverseCrystalDelay, SpectralBlurDiffuser, SpectralResonator16, StutterGlitchSlicer, Sub808Punch, SympatheticHarp12, TalkboxVocoder, VinylTapeStop};
 
 const TAU: f32 = 2.0 * PI;
@@ -641,6 +642,11 @@ pub struct SnapinSlot {
     sub808: Sub808Punch,
     shimmer_cloud: LiquidShimmerCloud,
     stutter: StutterGlitchSlicer,
+    body_conv: AcousticBodyConvolution,
+    orch_ens: OrchestralEnsembleChorus,
+    eq4: StudioParametricEq4,
+    tape_xfmr: TransformerTapeWarmth,
+    multi_del: RhythmicMultiDelay,
     ring_ph: f32,
     sh_cnt: f32, sh_l: f32, sh_r: f32,
     haas_buf: [f32; 2048], haas_w: usize,
@@ -676,6 +682,11 @@ impl SnapinSlot {
             sub808: Sub808Punch::default(),
             shimmer_cloud: LiquidShimmerCloud::new(sr),
             stutter: StutterGlitchSlicer::new(sr),
+            body_conv: AcousticBodyConvolution::new(sr),
+            orch_ens: OrchestralEnsembleChorus::new(sr),
+            eq4: StudioParametricEq4::default(),
+            tape_xfmr: TransformerTapeWarmth::default(),
+            multi_del: RhythmicMultiDelay::new(sr),
             ring_ph: 0.0, sh_cnt: 0.0, sh_l: 0.0, sh_r: 0.0,
             haas_buf: [0.0; 2048], haas_w: 0,
             tilt_l: 0.0, tilt_r: 0.0,
@@ -784,6 +795,11 @@ impl SnapinSlot {
             29 => self.sub808.tick_inline(in_l, in_r, self.p1, self.p2.max(45.0), self.p3, m, sr),
             30 => self.shimmer_cloud.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m),
             31 => self.stutter.tick_inline(in_l, in_r, self.p1.max(2.0), self.p2, self.p3, m),
+            32 => self.body_conv.tick_inline(in_l, in_r, self.p1.round() as u32, self.p2.max(0.2), self.p3, m),
+            33 => self.orch_ens.tick_inline(in_l, in_r, self.p1, self.p2.max(0.1), self.p3, m),
+            34 => self.eq4.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m, sr),
+            35 => self.tape_xfmr.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m, sr),
+            36 => self.multi_del.tick_inline(in_l, in_r, self.p1.max(45.0), self.p2, self.p3, m),
             20 => { // BEYOND PHASE PLANT #4: Lorenz Strange-Attractor Audio Chaos Fold!
                 let drv = 1.0 + clamp(self.p1, 0.0, 1.0) * 4.5;
                 let warp = clamp(self.p2, 0.0, 1.0);
@@ -838,6 +854,11 @@ struct PolySynthVoice {
     env: f32, env2: f32, age_s: f32,
     ph1: [f32; 4], ph2: [f32; 2], ph3: f32,
     ks_buf: [f32; 512], ks_w: usize, ks_lp: f32,
+    violin: BowedStringVoice,
+    piano: ConcertGrandVoice,
+    brass: BrassHornVoice,
+    flute: WoodwindFluteVoice,
+    guitar: AcousticPluckVoice,
 }
 
 impl Default for PolySynthVoice {
@@ -848,6 +869,11 @@ impl Default for PolySynthVoice {
             env: 0.0, env2: 0.0, age_s: 0.0,
             ph1: [0.0, 0.7, 1.5, 2.3], ph2: [0.0, 1.1], ph3: 0.0,
             ks_buf: [0.0; 512], ks_w: 0, ks_lp: 0.0,
+            violin: BowedStringVoice::default(),
+            piano: ConcertGrandVoice::default(),
+            brass: BrassHornVoice::default(),
+            flute: WoodwindFluteVoice::default(),
+            guitar: AcousticPluckVoice::default(),
         }
     }
 }
@@ -971,6 +997,8 @@ impl AetherModularSynth {
         // Excite Karplus-Strong physical waveguide buffer with noise burst!
         for k in 0..512 { v.ks_buf[k] = self.rng.s() * 0.85; }
         v.ks_w = 0; v.ks_lp = 0.0;
+        let seed = self.rng.u32();
+        v.violin.reset(seed); v.piano.reset(seed); v.brass.reset(); v.flute.reset(); v.guitar.pluck(v.vel, self.p[5], seed);
         if self.p[52] < 0.5 { self.mseg1_ph = 0.0; }
         if self.p[54] < 0.5 { self.mseg2_ph = 0.0; }
     }
@@ -1229,7 +1257,24 @@ impl AetherModularSynth {
             let m1 = clamp(self.p[5] + (macro1 - 0.5) * 0.6 + md[1] * 0.85 + self.voices[vi].mpe_slide * 0.5, 0.0, 1.0);
             let mut o1_l = 0.0f32; let mut o1_r = 0.0f32;
 
-            if t1 == 6 {
+            let v_age = self.voices[vi].age_s;
+            let v_vel = self.voices[vi].vel;
+            if t1 == 7 {
+                let (vl, vr) = self.voices[vi].violin.tick(f1, v_age, v_vel, m1, sr);
+                o1_l = vl; o1_r = vr;
+            } else if t1 == 8 {
+                let (pl, pr) = self.voices[vi].piano.tick(f1, v_age, v_vel, m1, sr);
+                o1_l = pl; o1_r = pr;
+            } else if t1 == 9 {
+                let (bl, br) = self.voices[vi].brass.tick(f1, v_age, v_vel, m1, sr);
+                o1_l = bl; o1_r = br;
+            } else if t1 == 10 {
+                let (fl, fr) = self.voices[vi].flute.tick(f1, v_age, v_vel, m1, sr);
+                o1_l = fl; o1_r = fr;
+            } else if t1 == 11 {
+                let (gl, gr) = self.voices[vi].guitar.tick(f1, m1, sr);
+                o1_l = gl; o1_r = gr;
+            } else if t1 == 6 {
                 // Karplus-Strong Physical Plucked String / Bowed Bar Waveguide!
                 let d_samps = clamp(sr / f1.max(95.0), 4.0, 505.0) as usize;
                 let w = self.voices[vi].ks_w;
