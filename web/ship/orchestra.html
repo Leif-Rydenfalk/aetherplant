@@ -131,6 +131,8 @@
   .cvbnm-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .cv-slot { display: flex; align-items: center; gap: 4px; background: #191427; border: 1px solid #32284a; border-radius: 5px; padding: 3px 5px; }
   .cv-slot.down { border-color: var(--gold); background: rgba(234,179,8,0.22); }
+  .cv-slot.auto-selected { border-color: var(--cyan); background: rgba(56,189,248,0.18); box-shadow: 0 0 10px rgba(56,189,248,0.35); }
+  .cv-slot.auto-selected .cv-k { background: var(--cyan); color: #02121f; }
   .cv-btn { flex: 1; text-align: left; background: transparent; border: none; padding: 2px 3px; font-family: var(--mono); font-size: 9.5px; color: #fef08a; }
   .cv-btn:hover { background: transparent; }
   .cv-k { display: inline-block; background: #eab308; color: #111; font-weight: 900; padding: 1px 4px; border-radius: 3px; margin-right: 4px; font-size: 9px; }
@@ -284,24 +286,11 @@
       <div class="piano" id="piano"></div>
     </div>
 
-    <div class="dyn-chord-bar">
-      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-        <button id="btnAutoChord" class="mini" title="When ON, pressing ANY single key plays its full scale chord automatically!">🎹 Auto-Chord: OFF</button>
-        <select id="selDynVoicing" style="width:82px" title="Voicing for Auto-Chord &amp; 1–7 Dynamic Scale Chord Row">
-          <option value="triad">Triad</option>
-          <option value="7th">7th</option>
-          <option value="9th" selected>Lush 9th</option>
-          <option value="maj7_open">Open Orch</option>
-          <option value="sus4">Sus4</option>
-          <option value="add9">Add9</option>
-          <option value="power">Power 5th</option>
-        </select>
-      </div>
-      <div class="dyn-pads" id="dynChordPads" title="Keys 1–7 play all 7 scale-degree chords instantly!"></div>
-    </div>
-
     <div class="cvbnm-bar">
-      <div style="font-family:var(--mono);font-size:9px;color:var(--gold);font-weight:700">🎹 CUSTOM CHORDS<br/><span style="color:var(--muted);font-weight:400">keys C V B N M</span></div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button id="btnAutoChord" class="mini" title="When ON, C V B N M selects which chord type Auto-Chord plays whenever you press ANY key on the scale!">🎹 Auto-Chord: OFF</button>
+        <span id="chordModeHint" style="font-family:var(--mono);font-size:8.5px;color:var(--muted)">C V B N M: play chord</span>
+      </div>
       <div class="cvbnm-slots" id="cvbnmSlots"></div>
     </div>
   </div>
@@ -458,6 +447,7 @@
     pulses: [],
     playVel: 96, // 0..127 MIDI velocity
     autoChord: false,
+    activeChordSlot: 0,
     dynVoicing: '9th',
     cvbnm: S.loadCvbnmConfig(),
   };
@@ -965,56 +955,38 @@
     if (v) { engine.releaseVoice(v); activeKeyVoices.delete(midi); }
   }
 
-  async function triggerDynDegChord(deg) {
-    await engine.ensureReady();
-    releaseDynDegChord(deg);
-    const ch = S.buildScaleChord(state.rootKey, state.scale, (state.octave + 1) * 12, deg, state.dynVoicing);
-    const inst = getSelInst();
-    const vs = [];
-    for (const m of ch.notes) {
-      midiCapture.noteOn(m, state.playVel);
-      const v = await engine.triggerInstrument(inst, m, state.playVel, null);
-      if (v) vs.push(v);
-      const kel = keyEls.get(m); if (kel) kel.classList.add('down');
+  const VOICING_LABELS = { triad: 'Triad', '7th': '7th', '9th': 'Lush 9th', maj7_open: 'Open Orch', sus4: 'Sus4', add9: 'Add9', power: 'Power 5th' };
+  function syncAutoChordState() {
+    const slot = state.cvbnm[state.activeChordSlot] || state.cvbnm[0];
+    if (slot) state.dynVoicing = slot.voicing;
+    const b = document.getElementById('btnAutoChord');
+    if (b) {
+      b.classList.toggle('active', state.autoChord);
+      b.textContent = state.autoChord ? `🎹 Auto-Chord: ON (${VOICING_LABELS[state.dynVoicing] || state.dynVoicing})` : '🎹 Auto-Chord: OFF';
     }
-    activeDynDegVoices.set(deg, { vs, notes: ch.notes });
-    const pad = document.querySelector(`[data-dyndeg="${deg}"]`); if (pad) pad.classList.add('down');
-    inst.glow = 1.0; state.pulses.push({ x: inst.sx, y: inst.sy, col: inst.col, t: 0 });
-  }
-  function releaseDynDegChord(deg) {
-    const it = activeDynDegVoices.get(deg);
-    if (it) {
-      it.vs.forEach((v) => engine.releaseVoice(v));
-      it.notes.forEach((m) => { midiCapture.noteOff(m); const kel = keyEls.get(m); if (kel) kel.classList.remove('down'); });
-      activeDynDegVoices.delete(deg);
+    const hint = document.getElementById('chordModeHint');
+    if (hint) {
+      hint.textContent = state.autoChord
+        ? 'C V B N M selects chord type (silent) · Play keys A–L'
+        : 'C V B N M plays custom chords directly';
+      hint.style.color = state.autoChord ? 'var(--cyan)' : 'var(--muted)';
     }
-    const pad = document.querySelector(`[data-dyndeg="${deg}"]`); if (pad) pad.classList.remove('down');
+    renderCvbnmBar();
   }
-
-  function renderDynChordPads() {
-    const host = document.getElementById('dynChordPads'); if (!host) return;
-    host.innerHTML = '';
-    const octBase = (state.octave + 1) * 12;
-    for (let d = 0; d < 7; d++) {
-      const ch = S.buildScaleChord(state.rootKey, state.scale, octBase, d, state.dynVoicing);
-      const b = document.createElement('button');
-      b.className = 'dyn-pad'; b.dataset.dyndeg = String(d);
-      b.innerHTML = `[${d + 1}] ${ch.label}<small>${ch.roman} · scale deg</small>`;
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerDynDegChord(d); });
-      b.addEventListener('pointerup', () => releaseDynDegChord(d));
-      b.addEventListener('pointerleave', () => releaseDynDegChord(d));
-      host.appendChild(b);
-    }
-  }
-  document.getElementById('btnAutoChord').addEventListener('click', (e) => {
+  document.getElementById('btnAutoChord').addEventListener('click', () => {
     state.autoChord = !state.autoChord;
-    e.target.classList.toggle('active', state.autoChord);
-    e.target.textContent = state.autoChord ? '🎹 Auto-Chord: ON' : '🎹 Auto-Chord: OFF';
+    syncAutoChordState();
   });
-  document.getElementById('selDynVoicing').addEventListener('change', (e) => { state.dynVoicing = e.target.value; renderDynChordPads(); });
 
   async function triggerCvbnmSlot(slotIdx) {
     const cfg = state.cvbnm[slotIdx]; if (!cfg) return;
+    // In Auto-Chord mode, C V B N M ONLY selects the chord type silently (never triggers sound immediately!)
+    if (state.autoChord) {
+      state.activeChordSlot = slotIdx;
+      state.dynVoicing = cfg.voicing;
+      syncAutoChordState();
+      return;
+    }
     await engine.ensureReady();
     releaseCvbnmSlot(slotIdx);
     const octBase = (state.octave + 1) * 12;
@@ -1033,6 +1005,7 @@
   }
 
   function releaseCvbnmSlot(slotIdx) {
+    if (state.autoChord) return;
     const item = activeChordVoices.get(slotIdx);
     if (item) {
       item.vs.forEach((v) => engine.releaseVoice(v));
@@ -1045,28 +1018,38 @@
   function renderCvbnmBar() {
     const host = document.getElementById('cvbnmSlots'); host.innerHTML = '';
     const octBase = (state.octave + 1) * 12;
-    const VOICINGS = [['triad','Triad'],['7th','7th'],['9th','9th'],['maj7_open','Open'],['sus4','Sus4'],['add9','Add9'],['power','5th']];
+    const VOICINGS = [['triad','Triad'],['7th','7th'],['9th','Lush 9th'],['maj7_open','Open Orch'],['sus4','Sus4'],['add9','Add9'],['power','Power 5th']];
     state.cvbnm.forEach((cfg, i) => {
       const ch = S.buildScaleChord(state.rootKey, state.scale, octBase, cfg.deg, cfg.voicing);
       const div = document.createElement('div');
-      div.className = 'cv-slot'; div.dataset.cvslot = String(i);
+      const isAutoSel = state.autoChord && state.activeChordSlot === i;
+      div.className = 'cv-slot' + (isAutoSel ? ' auto-selected' : '');
+      div.dataset.cvslot = String(i);
+      const mainLabel = state.autoChord
+        ? `<b>${VOICING_LABELS[cfg.voicing] || cfg.voicing}</b>${isAutoSel ? ' <span style="color:var(--cyan);font-size:8px">●</span>' : ''}`
+        : `<b>${ch.label}</b> <span style="color:var(--muted);font-size:8px">${ch.roman}</span>`;
       div.innerHTML = `
-        <button class="cv-btn"><span class="cv-k">${cfg.key.toUpperCase()}</span><b>${ch.label}</b> <span style="color:var(--muted);font-size:8px">${ch.roman}</span></button>
-        <select class="sel-deg" title="Scale Degree">${[0,1,2,3,4,5,6].map((d) => `<option value="${d}" ${d === cfg.deg ? 'selected' : ''}>${['I','II','III','IV','V','VI','VII'][d]}</option>`).join('')}</select>
-        <select class="sel-v" title="Chord Voicing">${VOICINGS.map(([k, lb]) => `<option value="${k}" ${k === cfg.voicing ? 'selected' : ''}>${lb}</option>`).join('')}</select>
+        <button class="cv-btn" title="${state.autoChord ? 'Click or press ' + cfg.key.toUpperCase() + ' to select this chord type for Auto-Chord' : 'Click or press ' + cfg.key.toUpperCase() + ' to play ' + ch.label}"><span class="cv-k">${cfg.key.toUpperCase()}</span>${mainLabel}</button>
+        <select class="sel-deg" title="Scale Degree (used when Auto-Chord is OFF)" style="${state.autoChord ? 'opacity:0.45' : ''}">${[0,1,2,3,4,5,6].map((d) => `<option value="${d}" ${d === cfg.deg ? 'selected' : ''}>${['I','II','III','IV','V','VI','VII'][d]}</option>`).join('')}</select>
+        <select class="sel-v" title="Chord Type / Voicing">${VOICINGS.map(([k, lb]) => `<option value="${k}" ${k === cfg.voicing ? 'selected' : ''}>${lb}</option>`).join('')}</select>
       `;
       const btn = div.querySelector('.cv-btn');
       btn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerCvbnmSlot(i); });
       btn.addEventListener('pointerup', () => releaseCvbnmSlot(i));
       btn.addEventListener('pointerleave', () => releaseCvbnmSlot(i));
       div.querySelector('.sel-deg').addEventListener('change', (e) => { cfg.deg = parseInt(e.target.value, 10); S.saveCvbnmConfig(state.cvbnm); renderCvbnmBar(); });
-      div.querySelector('.sel-v').addEventListener('change', (e) => { cfg.voicing = e.target.value; S.saveCvbnmConfig(state.cvbnm); renderCvbnmBar(); });
+      div.querySelector('.sel-v').addEventListener('change', (e) => {
+        cfg.voicing = e.target.value;
+        S.saveCvbnmConfig(state.cvbnm);
+        if (state.autoChord && state.activeChordSlot === i) { state.dynVoicing = cfg.voicing; syncAutoChordState(); }
+        else renderCvbnmBar();
+      });
       host.appendChild(div);
     });
   }
 
-  document.getElementById('selRootKey').addEventListener('change', (e) => { state.rootKey = parseInt(e.target.value, 10); renderCvbnmBar(); renderDynChordPads(); });
-  document.getElementById('selScale').addEventListener('change', (e) => { state.scale = e.target.value; renderCvbnmBar(); renderDynChordPads(); });
+  document.getElementById('selRootKey').addEventListener('change', (e) => { state.rootKey = parseInt(e.target.value, 10); renderCvbnmBar(); });
+  document.getElementById('selScale').addEventListener('change', (e) => { state.scale = e.target.value; renderCvbnmBar(); });
 
   // ---------------- PLAYABLE 3-OCTAVE ABLETON KEYBOARD ----------------
   const piano = document.getElementById('piano');
@@ -1119,7 +1102,6 @@
     if (k === 'x') { octUp(); return; }
     if (k === '[') { setPlayVel(state.playVel - 12); return; }
     if (k === ']') { setPlayVel(state.playVel + 12); return; }
-    if (k >= '1' && k <= '7') { triggerDynDegChord(parseInt(k, 10) - 1); return; }
     const cvIdx = S.CHORD_KEYS.indexOf(k);
     if (cvIdx >= 0) { triggerCvbnmSlot(cvIdx); return; }
     if (k in S.ABLETON_NOTE_KEYS) {
@@ -1130,7 +1112,6 @@
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
-    if (k >= '1' && k <= '7') { releaseDynDegChord(parseInt(k, 10) - 1); return; }
     const cvIdx = S.CHORD_KEYS.indexOf(k);
     if (cvIdx >= 0) { releaseCvbnmSlot(cvIdx); return; }
     if (k in S.ABLETON_NOTE_KEYS) {
@@ -1199,7 +1180,7 @@
       list.appendChild(b);
     });
   }
-  renderInstList(); renderSongs(); renderCvbnmBar(); renderDynChordPads();
+  renderInstList(); renderSongs(); syncAutoChordState();
 
   function draw() {
     const w = hallC.width, h = hallC.height;

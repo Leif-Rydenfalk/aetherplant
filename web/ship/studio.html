@@ -199,6 +199,11 @@
   }
   .chord-btn:hover { border-color: var(--cyan); background: rgba(56,189,248,0.16); }
   .chord-btn.active { border-color: var(--amber); background: rgba(251,191,36,0.22); color: #fef08a; }
+  .cv-slot-s { display: inline-flex; align-items: center; gap: 3px; background: #10192b; border: 1px solid #263654; border-radius: 5px; padding: 2px 4px; }
+  .cv-slot-s.auto-selected { border-color: var(--cyan); background: rgba(56,189,248,0.18); box-shadow: 0 0 9px rgba(56,189,248,0.35); }
+  .cv-slot-s.active { border-color: var(--amber); background: rgba(251,191,36,0.22); }
+  .cv-slot-s .chord-btn { border: none; background: transparent; padding: 2px 4px; }
+  .cv-slot-s select { width: auto; font-size: 8.5px; padding: 1px 2px; background: #070b15; border-color: #263654; }
   .perf-group { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
   button.cancel-btn {
     background: rgba(251,113,133,0.20); border-color: rgba(251,113,133,0.75); color: #ffe4e6;
@@ -610,9 +615,6 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
           <button id="btnOctDown" class="mini">Z·Oct−</button>
           <span class="badge" id="octBadge">OCT 3</span>
           <button id="btnOctUp" class="mini">X·Oct+</button>
-          <select id="selDynVoicing" style="width:74px;padding:2px 3px;font-size:9px" title="Auto-Chord &amp; 1-7 Scale Chord Voicing">
-            <option value="triad">Triad</option><option value="7th">7th</option><option value="9th" selected>Lush 9th</option><option value="maj7_open">Open</option><option value="sus4">Sus4</option><option value="add9">Add9</option>
-          </select>
           <select id="selPresetPlay" title="Behavior when clicking a preset" style="width:94px;padding:2px 4px;font-size:9px">
             <option value="ping" selected>🔔 Ping 0.9s</option>
             <option value="silent">🔇 Silent</option>
@@ -1793,6 +1795,13 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     syncMpBtn();
   });
 
+  const Suite = window.AetherSuite;
+  const SCALE_ID_MAP = ['minor', 'minor', 'major', 'dorian', 'phrygian', 'lydian', 'pentatonic'];
+  const activeCvbnmNotes = new Map();
+  const activeAutoChordNotes = new Map();
+  const activeDegChordNotes = new Map();
+  let autoChordOn = false, dynVoicing = '9th', playVel127 = 96;
+
   // ---------------- 8-Voice Polyphonic MPE Piano Keyboard ----------------
   const piano = document.getElementById('piano');
   const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -1810,6 +1819,15 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       if (!state.running) startEngine();
       const r = el.getBoundingClientRect();
       const slide = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+      if (autoChordOn && Suite) {
+        const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
+        const ch = Suite.buildDynamicChordForMidi(m, Math.round(state.sp[76] || 0), scId, dynVoicing);
+        ch.notes.forEach((n) => { state.heldNotes.add(n); triggerNoteAll(n, 0.90, slide, slide * 0.6); });
+        activeAutoChordNotes.set(m, ch.notes);
+        dragMidi = m;
+        refreshKeys();
+        return;
+      }
       const isMono = Math.round(state.sp[78] || 0) >= 2;
       if (state.hold && state.heldNotes.has(m) && !isMono) {
         state.heldNotes.delete(m); releaseNoteAll(m);
@@ -1841,7 +1859,15 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     };
     const rel = (m) => {
       dragMidi = null;
-      if (!state.hold) { state.heldNotes.delete(m); releaseNoteAll(m); refreshKeys(); }
+      if (!state.hold) {
+        if (activeAutoChordNotes.has(m)) {
+          activeAutoChordNotes.get(m).forEach((n) => { state.heldNotes.delete(n); releaseNoteAll(n); });
+          activeAutoChordNotes.delete(m);
+        } else {
+          state.heldNotes.delete(m); releaseNoteAll(m);
+        }
+        refreshKeys();
+      }
     };
 
     let wIdx = 0;
@@ -1924,38 +1950,41 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   document.getElementById('btnOctDown').addEventListener('click', () => { state.octave = Math.max(0, state.octave - 1); buildPiano(); });
   document.getElementById('btnOctUp').addEventListener('click', () => { state.octave = Math.min(5, state.octave + 1); buildPiano(); });
 
-  // 10 Lush Diatonic / Jazz / Cinematic Chord Pads (auto-transposed to Global Root Key!)
-  const CHORD_DEFS = [
-    { name: 'I maj7',   iv: [0, 4, 7, 11, 14] },
-    { name: 'ii m9',    iv: [2, 5, 9, 12, 16] },
-    { name: 'iii m7',   iv: [4, 7, 11, 14] },
-    { name: 'IV maj9',  iv: [5, 9, 12, 16, 19] },
-    { name: 'V 9sus4',  iv: [7, 12, 14, 17, 21] },
-    { name: 'vi m9',    iv: [9, 12, 16, 19, 23] },
-    { name: 'bVI Epic', iv: [8, 12, 15, 19] },
-    { name: 'bVII Hero',iv: [10, 14, 17, 21] },
-    { name: 'i m11',    iv: [0, 3, 7, 10, 14, 17] },
-    { name: 'Dm9 Jazz', iv: [2, 5, 9, 12, 16] },
+  // Unified Custom Chords (C V B N M) + Auto-Chord Selector!
+  const VOICING_LABELS_S = { triad: 'Triad', '7th': '7th', '9th': 'Lush 9th', maj7_open: 'Open Orch', sus4: 'Sus4', add9: 'Add9', power: 'Power 5th' };
+  let cvbnmCfg = Suite ? Suite.loadCvbnmConfig() : [
+    { key: 'c', deg: 0, voicing: '9th' }, { key: 'v', deg: 5, voicing: 'maj7_open' },
+    { key: 'b', deg: 2, voicing: '7th' }, { key: 'n', deg: 3, voicing: '9th' }, { key: 'm', deg: 4, voicing: 'sus4' },
   ];
+  let activeChordSlotIdx = 0;
 
   async function playChordPad(idx) {
+    const cfg = cvbnmCfg[idx]; if (!cfg) return;
+    // When Auto-Chord is ON, C V B N M selects the chord type silently (does NOT play immediately!)
+    if (autoChordOn) {
+      activeChordSlotIdx = idx;
+      dynVoicing = cfg.voicing;
+      syncSynthAutoChordUi();
+      return;
+    }
     if (!audioCtx) await startEngine();
     else if (!state.running && audioCtx.state === 'suspended') { await audioCtx.resume(); state.running = true; }
-    // Clicking the already-active chord cancels it cleanly!
     if (activeChordIdx === idx && (chordArpTimer || state.hold)) { cancelAllNotes(); return; }
     stopChordPlayer(); stopMelodyPlayer(); clearScheduled();
     sendWorklet({ type: 'note_off' }); stopAllOrchLayerNotes(); state.heldNotes.clear();
 
-    const def = CHORD_DEFS[idx];
     const rootKey = Math.round(state.sp[76] || 0);
-    const baseMidi = Math.max(36, Math.min(60, (state.octave + 1) * 12 + rootKey));
-    const notes = def.iv.map((d) => baseMidi + d);
+    const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
+    const ch = Suite
+      ? Suite.buildScaleChord(rootKey, scId, (state.octave + 1) * 12, cfg.deg, cfg.voicing)
+      : { notes: [48, 52, 55, 59], label: 'C7' };
+    const notes = ch.notes;
     const mode = document.getElementById('selChordMode').value;
     const bpm = Math.max(45, Math.min(200, parseFloat(document.getElementById('inpPerfBpm').value) || 96));
-    const stepMs = Math.round((60000 / bpm) * 0.5); // 8th-note grid
+    const stepMs = Math.round((60000 / bpm) * 0.5);
 
     activeChordIdx = idx;
-    document.querySelectorAll('.chord-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    document.querySelectorAll('.cv-slot-s').forEach((b, i) => b.classList.toggle('active', i === idx));
 
     if (mode === 'block') {
       notes.forEach((m) => { state.heldNotes.add(m); triggerNoteAll(m, 0.88); });
@@ -1963,7 +1992,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       if (!state.hold) {
         schedTimeout(() => {
           notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
-          activeChordIdx = -1; document.querySelectorAll('.chord-btn').forEach((b) => b.classList.remove('active'));
+          activeChordIdx = -1; document.querySelectorAll('.cv-slot-s').forEach((b) => b.classList.remove('active'));
           refreshKeys();
         }, Math.max(900, stepMs * 4));
       }
@@ -1974,7 +2003,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       if (!state.hold) {
         schedTimeout(() => {
           notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
-          activeChordIdx = -1; document.querySelectorAll('.chord-btn').forEach((b) => b.classList.remove('active'));
+          activeChordIdx = -1; document.querySelectorAll('.cv-slot-s').forEach((b) => b.classList.remove('active'));
           refreshKeys();
         }, notes.length * 52 + 1250);
       }
@@ -1992,7 +2021,6 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       tickJazz();
       chordArpTimer = setInterval(tickJazz, Math.round(stepMs * 1.15));
     } else {
-      // Arpeggiator Up / Down / Up-Down
       const seq = mode === 'arp_dn' ? [...notes].reverse()
         : mode === 'arp_ud' ? [...notes, ...notes.slice(1, -1).reverse()]
         : [...notes, notes[0] + 12];
@@ -2016,13 +2044,41 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   function renderChordPads() {
     const host = document.getElementById('chordPads'); if (!host) return;
     host.innerHTML = '';
-    CHORD_DEFS.forEach((c, idx) => {
-      const b = document.createElement('button');
-      b.className = 'chord-btn';
-      b.textContent = c.name;
-      b.addEventListener('click', () => playChordPad(idx));
-      host.appendChild(b);
+    const rootKey = Math.round(state.sp[76] || 0);
+    const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
+    const VOICINGS = [['triad','Triad'],['7th','7th'],['9th','Lush 9th'],['maj7_open','Open Orch'],['sus4','Sus4'],['add9','Add9'],['power','5th']];
+    cvbnmCfg.forEach((cfg, idx) => {
+      const ch = Suite ? Suite.buildScaleChord(rootKey, scId, (state.octave + 1) * 12, cfg.deg, cfg.voicing) : { label: 'Chord', roman: 'I' };
+      const isAutoSel = autoChordOn && activeChordSlotIdx === idx;
+      const wrap = document.createElement('div');
+      wrap.className = 'cv-slot-s' + (isAutoSel ? ' auto-selected' : '');
+      const lbl = autoChordOn
+        ? `[${cfg.key.toUpperCase()}] ${VOICING_LABELS_S[cfg.voicing] || cfg.voicing}${isAutoSel ? ' ●' : ''}`
+        : `[${cfg.key.toUpperCase()}] ${ch.label}`;
+      wrap.innerHTML = `
+        <button class="chord-btn" title="${autoChordOn ? 'Select ' + (VOICING_LABELS_S[cfg.voicing] || cfg.voicing) + ' for Auto-Chord (silent)' : 'Play ' + ch.label}">${lbl}</button>
+        <select class="sd" title="Scale Degree (when Auto-Chord OFF)" style="${autoChordOn ? 'opacity:0.45' : ''}">${[0,1,2,3,4,5,6].map((d) => `<option value="${d}" ${d === cfg.deg ? 'selected' : ''}>${['I','II','III','IV','V','VI','VII'][d]}</option>`).join('')}</select>
+        <select class="sv" title="Chord Type">${VOICINGS.map(([k, lb]) => `<option value="${k}" ${k === cfg.voicing ? 'selected' : ''}>${lb}</option>`).join('')}</select>
+      `;
+      wrap.querySelector('.chord-btn').addEventListener('click', () => playChordPad(idx));
+      wrap.querySelector('.sd').addEventListener('change', (e) => { cfg.deg = +e.target.value; if (Suite) Suite.saveCvbnmConfig(cvbnmCfg); renderChordPads(); });
+      wrap.querySelector('.sv').addEventListener('change', (e) => {
+        cfg.voicing = e.target.value; if (Suite) Suite.saveCvbnmConfig(cvbnmCfg);
+        if (autoChordOn && activeChordSlotIdx === idx) { dynVoicing = cfg.voicing; syncSynthAutoChordUi(); }
+        else renderChordPads();
+      });
+      host.appendChild(wrap);
     });
+  }
+  function syncSynthAutoChordUi() {
+    const slot = cvbnmCfg[activeChordSlotIdx] || cvbnmCfg[0];
+    if (slot) dynVoicing = slot.voicing;
+    const b = document.getElementById('btnAutoChord');
+    if (b) {
+      b.classList.toggle('active', autoChordOn);
+      b.textContent = autoChordOn ? `🎹 Auto-Chord: ON (${VOICING_LABELS_S[dynVoicing] || dynVoicing})` : '🎹 Auto-Chord: OFF';
+    }
+    renderChordPads();
   }
   renderChordPads();
 
@@ -2286,13 +2342,6 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   });
 
   // ---------------- CE-NET .CELL PROFILE SAVE & LOAD + ALWAYS-ON CAPTURE + AUTO-CHORD + ABLETON KEYS ----------------
-  const Suite = window.AetherSuite;
-  const SCALE_ID_MAP = ['minor', 'minor', 'major', 'dorian', 'phrygian', 'lydian', 'pentatonic'];
-  const activeCvbnmNotes = new Map();
-  const activeAutoChordNotes = new Map();
-  const activeDegChordNotes = new Map();
-  let autoChordOn = false, dynVoicing = '9th', playVel127 = 96;
-
   const midiCapture = Suite ? new Suite.AetherMidiCapture((cnt) => {
     const b = document.getElementById('btnCaptureMelody');
     if (!b) return;
@@ -2312,12 +2361,11 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     origReleaseNoteAll(midi);
   };
 
-  document.getElementById('btnAutoChord').addEventListener('click', (e) => {
+  document.getElementById('btnAutoChord').addEventListener('click', () => {
     autoChordOn = !autoChordOn;
-    e.target.classList.toggle('active', autoChordOn);
-    e.target.textContent = autoChordOn ? '🎹 Auto-Chord: ON' : '🎹 Auto-Chord: OFF';
+    syncSynthAutoChordUi();
   });
-  document.getElementById('selDynVoicing').addEventListener('change', (e) => { dynVoicing = e.target.value; });
+  document.querySelectorAll('select[data-sp="76"], select[data-sp="77"]').forEach((el) => el.addEventListener('change', () => renderChordPads()));
 
   function buildSynthSetupSnapshot() {
     const patchName = (document.getElementById('activePresetBadge')?.textContent || 'Synth Patch').trim();
@@ -2461,20 +2509,17 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     if (k === 'x') { state.octave = Math.min(5, state.octave + 1); buildPiano(); return; }
     if (k === '[') { playVel127 = Math.max(1, playVel127 - 12); return; }
     if (k === ']') { playVel127 = Math.min(127, playVel127 + 12); return; }
-    if (Suite && k >= '1' && k <= '7') {
-      if (!state.running) startEngine();
-      const deg = parseInt(k, 10) - 1;
-      const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
-      const ch = Suite.buildScaleChord(Math.round(state.sp[76] || 0), scId, (state.octave + 1) * 12, deg, dynVoicing);
-      ch.notes.forEach((m) => { state.heldNotes.add(m); triggerNoteAll(m, playVel127 / 127); });
-      activeDegChordNotes.set(deg, ch.notes);
-      refreshKeys();
-      return;
-    }
     const cvIdx = Suite ? Suite.CHORD_KEYS.indexOf(k) : -1;
     if (cvIdx >= 0) {
+      // In Auto-Chord mode, C V B N M selects the chord type silently without playing immediately!
+      if (autoChordOn) {
+        activeChordSlotIdx = cvIdx;
+        dynVoicing = (cvbnmCfg[cvIdx] || cvbnmCfg[0]).voicing;
+        syncSynthAutoChordUi();
+        return;
+      }
       if (!state.running) startEngine();
-      const cvCfg = Suite.loadCvbnmConfig()[cvIdx];
+      const cvCfg = cvbnmCfg[cvIdx] || Suite.loadCvbnmConfig()[cvIdx];
       const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
       const ch = Suite.buildScaleChord(Math.round(state.sp[76] || 0), scId, (state.octave + 1) * 12, cvCfg.deg, cvCfg.voicing);
       ch.notes.forEach((m) => { state.heldNotes.add(m); triggerNoteAll(m, playVel127 / 127); });
@@ -2499,13 +2544,9 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
-    if (Suite && k >= '1' && k <= '7' && !state.hold) {
-      const deg = parseInt(k, 10) - 1;
-      (activeDegChordNotes.get(deg) || []).forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
-      activeDegChordNotes.delete(deg); refreshKeys(); return;
-    }
     const cvIdx = Suite ? Suite.CHORD_KEYS.indexOf(k) : -1;
     if (cvIdx >= 0 && !state.hold) {
+      if (autoChordOn) return;
       const notes = activeCvbnmNotes.get(cvIdx) || [];
       notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
       activeCvbnmNotes.delete(cvIdx);
