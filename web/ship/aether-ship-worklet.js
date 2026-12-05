@@ -138,7 +138,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
       const irEnv = this.irEnvPtr ? new Float32Array(buf, this.irEnvPtr, 64).slice() : null;
       const roomWeights = this.roomWPtr ? new Float32Array(buf, this.roomWPtr, 6).slice() : null;
       const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
-      const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 64).slice() : null;
+      const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 192).slice() : null;
       this.port.postMessage({
         type: 'telem',
         agcGain: this.wasm.aether_agc_gain(),

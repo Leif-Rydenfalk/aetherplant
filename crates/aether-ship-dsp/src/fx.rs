@@ -515,55 +515,95 @@ impl StereoStudioStack {
 /// Module 8: Clean High-Headroom Studio Glue Compressor + Zero-Distortion Transparent Peak Limiter
 /// Replaces harsh/fuzzy `tanh` clipping so loud artillery & full orchestra stay CRYSTAL-CLEAR!
 pub struct CleanMasterDynamics {
-    glue_env: f32,
-    lim_env: f32,
+    dc_l: f32,
+    dc_r: f32,
+    auto_rms_sq: f32, // Slow auto-compressor / LUFS leveler over time!
+    auto_gain: f32,
+    glue_env: f32,    // Fast/mid musical bus compressor
+    lim_env: f32,     // True 16-sample lookahead peak limiter!
     lim_gain: f32,
+    la_l: [f32; 16],
+    la_r: [f32; 16],
+    la_w: usize,
     sr: f32,
 }
 
 impl CleanMasterDynamics {
     pub fn new(sr: f32) -> Self {
-        Self { glue_env: 0.08, lim_env: 0.0, lim_gain: 1.0, sr: sr.max(8000.0) }
+        Self {
+            dc_l: 0.0, dc_r: 0.0,
+            auto_rms_sq: 0.03, auto_gain: 1.0,
+            glue_env: 0.08, lim_env: 0.0, lim_gain: 1.0,
+            la_l: [0.0; 16], la_r: [0.0; 16], la_w: 0,
+            sr: sr.max(8000.0),
+        }
     }
 
-    /// Clean studio glue compression (gentle 2.2:1) + transparent peak limiter (ZERO clipping distortion!).
+    /// 3-Stage Pro Mastering Dynamics:
+    ///   1. 26 Hz Sub-Sonic DC Blocker (prevents low-end hull rumble from ever choking/destroying audio)
+    ///   2. Slow Auto-Compressor / Auto-Leveler (adjusts smoothly over time so every room/event stays realistic!)
+    ///   3. Musical Bus Compressor + 16-Sample Lookahead Transparent Brickwall Limiter (ceiling 0.89, ZERO clip!)
     #[inline(always)]
-    pub fn process(&mut self, in_l: f32, in_r: f32, comp_strength: f32) -> (f32, f32) {
-        let peak = in_l.abs().max(in_r.abs());
-        // 1. Musical studio glue compressor (smooth 14ms attack, 150ms release, soft knee)
-        let atk_g = 1.0 - (-1.0 / (0.014 * self.sr)).exp();
-        let rel_g = 1.0 - (-1.0 / (0.150 * self.sr)).exp();
+    pub fn process(&mut self, raw_l: f32, raw_r: f32, comp_strength: f32) -> (f32, f32) {
+        let sr = self.sr;
+        // 1. 26 Hz DC-Blocker HPF
+        let c_dc = 1.0 - (-TAU * 26.0 / sr).exp();
+        self.dc_l += c_dc * (raw_l - self.dc_l);
+        self.dc_r += c_dc * (raw_r - self.dc_r);
+        let in_l = raw_l - self.dc_l;
+        let in_r = raw_r - self.dc_r;
+
+        let cs = clamp(comp_strength, 0.0, 1.0);
+
+        // 2. Slow Auto-Compressor / Auto-Leveler (adapts smoothly over ~450ms to maintain realistic target level!)
+        let pwr = 0.5 * (in_l * in_l + in_r * in_r);
+        let c_rms = 1.0 - (-1.0 / (0.38 * sr)).exp();
+        self.auto_rms_sq += c_rms * (pwr - self.auto_rms_sq);
+        let rms = self.auto_rms_sq.sqrt().max(0.028);
+        let target_auto = clamp((0.20 / rms).powf(0.42 * (0.35 + cs * 0.65)), 0.45, 2.15);
+        let c_ag = 1.0 - (-1.0 / (0.55 * sr)).exp();
+        self.auto_gain += c_ag * (target_auto - self.auto_gain);
+
+        let al = in_l * self.auto_gain;
+        let ar = in_r * self.auto_gain;
+
+        // 3. Musical Bus Compressor (12ms attack, 140ms release)
+        let peak = al.abs().max(ar.abs());
+        let atk_g = 1.0 - (-1.0 / (0.012 * sr)).exp();
+        let rel_g = 1.0 - (-1.0 / (0.140 * sr)).exp();
         let cg = if peak > self.glue_env { atk_g } else { rel_g };
         self.glue_env += cg * (peak - self.glue_env);
 
         let thresh = 0.24f32;
-        let glue_gain = if self.glue_env > thresh && comp_strength > 0.01 {
-            let over = self.glue_env / thresh;
-            // Smooth 2.3:1 ratio with gentle makeup so quiet details rise & loud hits stay controlled!
-            let ratio_exp = -0.45 * clamp(comp_strength, 0.0, 1.0);
-            over.powf(ratio_exp) * (1.0 + 0.18 * clamp(comp_strength, 0.0, 1.0))
+        let makeup = 1.12 + cs * 0.58;
+        let glue_gain = if self.glue_env > thresh && cs > 0.01 {
+            (self.glue_env / thresh).powf(-0.52 * cs) * makeup
         } else {
-            1.0 + 0.18 * clamp(comp_strength, 0.0, 1.0)
+            makeup
         };
+        let gl = al * glue_gain;
+        let gr = ar * glue_gain;
 
-        let gl = in_l * glue_gain;
-        let gr = in_r * glue_gain;
+        // 4. True 16-Sample Lookahead Transparent Peak Limiter (detects peak BEFORE audio arrives!)
+        let det_p = gl.abs().max(gr.abs());
+        let del_l = self.la_l[self.la_w];
+        let del_r = self.la_r[self.la_w];
+        self.la_l[self.la_w] = gl;
+        self.la_r[self.la_w] = gr;
+        self.la_w = (self.la_w + 1) & 15;
 
-        // 2. Clean transparent brickwall peak limiter (0.3ms fast attack, 85ms smooth release, ceiling 0.88)
-        let p2 = gl.abs().max(gr.abs());
-        let atk_l = 1.0 - (-1.0 / (0.00035 * self.sr)).exp();
-        let rel_l = 1.0 - (-1.0 / (0.085 * self.sr)).exp();
-        let cl = if p2 > self.lim_env { atk_l } else { rel_l };
-        self.lim_env += cl * (p2 - self.lim_env);
+        let atk_l = 1.0 - (-1.0 / (0.00028 * sr)).exp();
+        let rel_l = 1.0 - (-1.0 / (0.095 * sr)).exp();
+        let cl = if det_p > self.lim_env { atk_l } else { rel_l };
+        self.lim_env += cl * (det_p - self.lim_env);
 
-        let ceiling = 0.88f32;
+        let ceiling = 0.89f32;
         let target_lim = if self.lim_env > ceiling { ceiling / self.lim_env } else { 1.0 };
         let lg_c = if target_lim < self.lim_gain { atk_l } else { rel_l };
         self.lim_gain += lg_c * (target_lim - self.lim_gain);
 
-        let mut ol = gl * self.lim_gain;
-        let mut or = gr * self.lim_gain;
-        // Final emergency true-peak safety clamp (only engages on extreme 1-sample overs, never fuzzes!)
+        let mut ol = del_l * self.lim_gain;
+        let mut or = del_r * self.lim_gain;
         let max_o = ol.abs().max(or.abs());
         if max_o > 0.94 {
             let s = 0.94 / max_o;

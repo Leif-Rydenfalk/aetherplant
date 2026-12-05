@@ -339,7 +339,7 @@ impl TerminalSwarm100 {
         }
 
         let rate_mul = 0.18 + density * 1.35;
-        let scale = level * 0.56;
+        let scale = level * 1.18;
         let mut active = 0u32;
 
         for t_idx in 0..lim {
@@ -480,7 +480,7 @@ struct ObjSpatial {
     min_wet: f32,
     metal_couple: f32,
     // Smoothed live spatial mix
-    direct_g: f32, booth_g: f32, space_g: f32, far_g: f32, metal_g: f32, pan: f32, occ_hz: f32,
+    direct_g: f32, booth_g: f32, space_g: f32, far_g: f32, metal_g: f32, pan: f32, occ_hz: f32, stereo_close: f32,
     occ_flt: OnePole,
 }
 
@@ -488,7 +488,7 @@ impl ObjSpatial {
     fn new(x: f32, y: f32, z: f32, radius_m: f32, min_wet: f32, metal_couple: f32) -> Self {
         Self {
             x, y, z, radius_m, min_wet, metal_couple,
-            direct_g: 0.4, booth_g: 0.6, space_g: 0.25, far_g: 0.3, metal_g: 0.5, pan: 0.0, occ_hz: 8000.0,
+            direct_g: 0.4, booth_g: 0.6, space_g: 0.25, far_g: 0.3, metal_g: 0.5, pan: 0.0, occ_hz: 8000.0, stereo_close: 0.75,
             occ_flt: OnePole::default(),
         }
     }
@@ -496,6 +496,7 @@ impl ObjSpatial {
 
 // Event voices (fixed capacity, zero heap allocations per block!)
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 struct BattleVoice { active: bool, age: f32, dur: f32, vel: f32, heavy: bool, sub_ph: f32, flex_ph: f32, sub_s: f32, sub_e: f32, lp1: OnePole, lp2: OnePole, m1: Modal, m2: Modal }
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
@@ -658,10 +659,10 @@ pub struct AetherShipEngine {
     space_lp_l: OnePole,
     space_lp_r: OnePole,
     // Everywhere Dark Sci-Fi Multi-Room Ventilation, Fans, Blowers & Cabin Air
-    cn_amb_l: ColoredNoise,
-    cn_amb_r: ColoredNoise,
-    svf_amb_l: Svf,
-    svf_amb_r: Svf,
+    cn_vent_sp_l: ColoredNoise,
+    cn_vent_sp_r: ColoredNoise,
+    svf_vent_sp_l: Svf,
+    svf_vent_sp_r: Svf,
     amb_fan_ph: f32,
     amb_sub_ph: f32,
     far_in_l: [f32; CONV_BLOCK],
@@ -736,18 +737,18 @@ impl AetherShipEngine {
         let s = sr.max(8000.0);
         let ms = |m: f32| ((m * 0.001 * s) as usize).max(8);
         let mut p = [0.0f32; NUM_PARAMS];
-        p[P_TERM_LEVEL] = 0.78;
+        p[P_TERM_LEVEL] = 0.96;
         p[P_TERM_DENSITY] = 0.34;
         p[P_TERM_COUNT] = 20.0;
-        p[P_VENT_LEVEL] = 0.54;
+        p[P_VENT_LEVEL] = 0.36;
         p[P_VENT_RPM] = 21.0;
         p[P_REACTOR_LEVEL] = 0.68;
         p[P_PUMP_RATE] = 0.58;
         p[P_BATTLE_RATE] = 0.14;
-        p[P_CANNON_LEVEL] = 0.92;
+        p[P_CANNON_LEVEL] = 1.25;
         p[P_LASER_LEVEL] = 0.35;
         p[P_CHIME_LEVEL] = 0.0;
-        p[P_HULL_BED] = 0.56;
+        p[P_HULL_BED] = 0.38;
         p[P_MUSIC_ON] = 0.0;
         p[P_MUSIC_LEVEL] = 0.72;
         p[P_PROG] = 0.0;
@@ -789,8 +790,8 @@ impl AetherShipEngine {
         p[P_RAIN_LEVEL] = 0.0;
         p[P_DREAD_LEVEL] = 0.58;
         p[P_CONTRAST] = 0.78;
-        p[P_COMBAT_LEVEL] = 1.08;
-        p[P_COMP_AMOUNT] = 0.14;
+        p[P_COMBAT_LEVEL] = 1.28;
+        p[P_COMP_AMOUNT] = 0.56;
 
         let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
         let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
@@ -862,8 +863,8 @@ impl AetherShipEngine {
             ],
             far_lp_l: OnePole::default(), far_lp_r: OnePole::default(),
             space_lp_l: OnePole::default(), space_lp_r: OnePole::default(),
-            cn_amb_l: ColoredNoise::default(), cn_amb_r: ColoredNoise::default(),
-            svf_amb_l: Svf::default(), svf_amb_r: Svf::default(),
+            cn_vent_sp_l: ColoredNoise::default(), cn_vent_sp_r: ColoredNoise::default(),
+            svf_vent_sp_l: Svf::default(), svf_vent_sp_r: Svf::default(),
             amb_fan_ph: 0.0, amb_sub_ph: 0.0,
             far_in_l: [0.0; CONV_BLOCK], far_in_r: [0.0; CONV_BLOCK],
             near_ratio: 0.72, far_ratio: 0.28,
@@ -1047,12 +1048,13 @@ impl AetherShipEngine {
 
             // Dynamic per-source airborne energy — SHARP, UNMISTAKABLE drop when sealed behind titanium blast doors!
             let air = rp.airborne_gain;
-            o.direct_g = air * (0.85 * rp.direct_vis + 0.55 * rp.portal_vis + 0.14);
-            o.booth_g  = air * (0.95 * rp.stereo_envelop);
-            o.space_g  = air * (0.35 + (1.0 - rp.direct_vis) * 0.35);
-            // `far_g` now drives REAL STRUCTURAL HULL SHAKING & BULKHEAD THUMP CONDUCTION (passes through sealed steel!)
-            o.far_g    = rp.shake_send * clamp(0.60 + 0.55 / (0.8 + eff_dist * 0.05), 0.35, 1.35);
-            o.metal_g  = o.metal_couple * rp.shake_send * clamp(0.75 + 0.35 / (1.0 + eff_dist * 0.05), 0.45, 1.35);
+            // CLOSE = VERY STEREO, FAR = NARROW / MONO COLLAPSE!
+            o.stereo_close = rp.stereo_closeness;
+            o.direct_g = air * (0.92 * rp.direct_vis + 0.58 * rp.portal_vis + 0.14);
+            o.booth_g  = air * (0.45 + 0.75 * rp.stereo_closeness);
+            o.space_g  = air * (0.38 + (1.0 - rp.direct_vis) * 0.42);
+            o.far_g    = rp.shake_send * clamp(0.75 + 0.60 / (0.8 + eff_dist * 0.05), 0.45, 1.50);
+            o.metal_g  = o.metal_couple * rp.shake_send * clamp(0.85 + 0.40 / (1.0 + eff_dist * 0.05), 0.55, 1.50);
             o.occ_hz   = rp.occ_hz;
 
             let rx = dx * cy - dz * sy;
@@ -1278,40 +1280,54 @@ impl AetherShipEngine {
             let pipe = self.pipe_m.tick(surge + valve * 0.3) * 1.15 + self.valve_m.tick(valve) * 0.65;
             let s_react = fast_tanh((core * 0.62 + surge * 0.62 + pipe * 0.65) * 1.05) * self.params[P_REACTOR_LEVEL];
 
-            // Obj 3: MASSIVE BASSY HEAVY ARTILLERY BATTERY CANNON (seismic recoil thump + dark shockwave + hydraulic breech!)
+            // Obj 3: EARTH-SHATTERING HEAVY ARTILLERY BATTERY CANNON (AAA Dead Space / Alien: Isolation Spec!)
+            // Massive ballistic crack + PARALLEL CRUSHED INDUSTRIAL GRIT + seismic mono sub bomb + whole-hull steel roar!
             let mut s_battle = 0.0f32;
             for v in &mut self.battles {
                 if !v.active { continue; }
                 v.age += dt;
                 if v.age >= v.dur { v.active = false; continue; }
                 let t = v.age;
-                let sub_f = v.sub_e + (v.sub_s - v.sub_e) * (-t * 6.8).exp();
-                v.sub_ph += TAU * sub_f * dt;
-                let sub_atk = (t / 0.008).min(1.0);
-                let sub_env = sub_atk * (-t * if v.heavy { 1.15 } else { 1.65 }).exp();
-                let sub = (v.sub_ph.sin() * 0.95 + (v.sub_ph * 0.5).sin() * 0.55) * sub_env;
+                // 1. Sharp ballistic breech crack (0..22ms — cuts violently through the entire ship!)
+                let snap = if t < 0.024 {
+                    let se = (1.0 - t / 0.024).powf(1.6);
+                    (self.rng.signed() * 1.8 + (TAU * (240.0 + 780.0 * se) * t).sin() * 1.2) * se
+                } else { 0.0 };
 
-                v.flex_ph += TAU * (58.0 + 190.0 * (-t * 28.0).exp()) * dt;
-                let breech_thump = v.flex_ph.sin() * (-t * 16.0).exp() * 0.75;
+                // 2. Massive mono sub-bass pressure bomb (82Hz -> 20Hz chest-punch!)
+                let sub_f = 20.0 + (if v.heavy { 74.0 } else { 90.0 }) * (-t * 5.8).exp();
+                v.sub_ph += TAU * sub_f * dt;
+                let sub_atk = (t / 0.005).min(1.0);
+                let sub_env = sub_atk * (-t * if v.heavy { 0.85 } else { 1.20 }).exp();
+                let sub = (v.sub_ph.sin() * 1.25 + (v.sub_ph * 0.5).sin() * 0.65) * sub_env;
+
+                // 3. Heavy armored breech-slam & low-mid cannon roar
+                v.flex_ph += TAU * (52.0 + 280.0 * (-t * 22.0).exp()) * dt;
+                let breech = v.flex_ph.sin() * (-t * 11.0).exp() * 1.15;
 
                 let raw = self.rng.signed();
-                let cut = 95.0 + 360.0 * (-t * 2.4).exp();
-                let blast = v.lp2.lp(v.lp1.lp(raw, cut, sr), cut * 1.05, sr) * sub_atk * (-t * 1.25).exp() * 1.65;
+                let cut = 140.0 + 1150.0 * (-t * 2.8).exp();
+                let blast = v.lp2.lp(v.lp1.lp(raw, cut, sr), cut * 1.15, sr) * sub_atk * (-t * 1.05).exp() * 2.4;
 
-                let exc = if t < 0.014 { (1.0 - t / 0.014) * 2.6 } else { 0.0 } + blast * 0.36;
-                let hull = (v.m1.tick(exc) * 1.65 + v.m2.tick(exc) * 0.85) * 1.15;
+                // 4. Whole-hull steel structural resonance roar (42Hz & 86Hz ringing violently!)
+                let exc = if t < 0.018 { (1.0 - t / 0.018) * 3.8 } else { 0.0 } + blast * 0.45;
+                let hull = (v.m1.tick(exc) * 2.2 + v.m2.tick(exc) * 1.35) * 1.35;
 
-                let recoil_hiss = if t > 0.42 && t < 1.55 {
-                    let ru = (t - 0.42) / 1.13;
-                    let renv = (ru * PI).sin().powf(1.4) * 0.14;
-                    let clunk = if t > 0.42 && t < 0.46 { (TAU * 130.0 * (t - 0.42)).sin() * (-(t - 0.42) * 85.0).exp() * 0.35 } else { 0.0 };
+                // 5. PARALLEL CRUSHED INDUSTRIAL DISTORTION (gives terrifying artillery weight & roar!)
+                let body = snap * 0.85 + sub + breech + blast + hull;
+                let grit = fast_tanh(body * 4.8) * 0.82;
+
+                // 6. Hydraulic recoil return clunk & breech exhaust hiss
+                let recoil = if t > 0.48 && t < 1.65 {
+                    let ru = (t - 0.48) / 1.17;
+                    let renv = (ru * PI).sin().powf(1.3) * 0.22;
+                    let clunk = if t > 0.48 && t < 0.53 { (TAU * 115.0 * (t - 0.48)).sin() * (-(t - 0.48) * 75.0).exp() * 0.55 } else { 0.0 };
                     self.rng.signed() * renv + clunk
                 } else { 0.0 };
 
-                s_battle += (sub * 1.35 + breech_thump + blast + hull + recoil_hiss) * v.vel;
+                s_battle += (body * 0.65 + grit + recoil) * v.vel;
             }
-            // Clean high-headroom artillery bus (zero fuzzy clipping!)
-            s_battle = (s_battle * 0.36) * self.params[P_CANNON_LEVEL];
+            s_battle = fast_tanh(s_battle * 0.95) * self.params[P_CANNON_LEVEL] * 1.55;
 
             // Obj 4: SILENT REAL-LIFE LASER — Beam itself is 0 dB!
             // Only the realistic quiet shipboard safety-interlock chime & subtle valve relay click!
@@ -1460,16 +1476,16 @@ impl AetherShipEngine {
             // 1..19: All 19 Movable Raytraced 3D Sources (Ship Systems + Music + 10 Combat Dots + Rain!)
             let mono_sigs: [f32; NUM_OBJECTS] = [
                 0.0,
-                s_vent * 0.48,  // Keep constant duct noise naturally subtle so real events pop with contrast!
+                s_vent * 0.24,  // Keep constant duct noise naturally subtle so real events pop with contrast!
                 s_react * 0.62,
-                s_battle * 1.35,
+                s_battle * 1.65,
                 s_laser,
                 s_chime,
                 s_rhodes * 1.15,
                 s_bass * 1.15,
                 s_ens * 1.15,
-                c_sigs[0] * clvl, c_sigs[1] * clvl, c_sigs[2] * clvl, c_sigs[3] * clvl, c_sigs[4] * clvl,
-                c_sigs[5] * clvl, c_sigs[6] * clvl, c_sigs[7] * clvl, c_sigs[8] * clvl, c_sigs[9] * clvl,
+                c_sigs[0] * clvl * 2.1, c_sigs[1] * clvl * 2.1, c_sigs[2] * clvl * 2.2, c_sigs[3] * clvl * 2.2, c_sigs[4] * clvl * 2.3,
+                c_sigs[5] * clvl * 2.1, c_sigs[6] * clvl * 2.1, c_sigs[7] * clvl * 2.1, c_sigs[8] * clvl * 2.0, c_sigs[9] * clvl * 2.2,
                 rain_mono,
             ];
             for idx in 1..NUM_OBJECTS {
@@ -1477,25 +1493,40 @@ impl AetherShipEngine {
                 if raw == 0.0 { continue; }
                 let o = &mut self.objs[idx];
                 let filt = o.occ_flt.lp(raw, o.occ_hz, sr);
-                let a = (o.pan + 1.0) * 0.25 * PI;
+                // PSYCHOACOUSTIC DISTANCE LAW: CLOSE = WIDE STEREO, FAR = COLLAPSED MONO!
+                let sc = o.stereo_close;
+                let eff_pan = o.pan * (0.22 + 0.78 * sc);
+                let a = (eff_pan + 1.0) * 0.25 * PI;
                 let pl = a.cos();
                 let pr = a.sin();
-                // Preserve crisp stereo rain spread on obj 19!
                 let (sl, sr_s) = if idx == 19 {
-                    (rain_l * o.direct_g, rain_r * o.direct_g)
+                    let rm = 0.5 * (rain_l + rain_r);
+                    let rl = rm + (rain_l - rm) * sc;
+                    let rr = rm + (rain_r - rm) * sc;
+                    (rl * o.direct_g, rr * o.direct_g)
                 } else {
                     (filt * o.direct_g * pl, filt * o.direct_g * pr)
                 };
                 dry_l += sl;
                 dry_r += sr_s;
-                booth_l += filt * o.booth_g * pl;
-                booth_r += filt * o.booth_g * pr;
-                space_l += filt * o.space_g * pl;
-                space_r += filt * o.space_g * pr;
-                // REAL STRUCTURAL SHAKING: unfiltered impact energy conducts through solid steel bulkheads!
-                far_l   += raw * o.far_g * pl;
-                far_r   += raw * o.far_g * pr;
-                metal_in += raw * o.metal_g;
+                // Close sources drive ULTRA-WIDE STEREO short studio reverb; far sources collapse to mono + hull shake!
+                let b_m = 0.5 * (pl + pr);
+                let b_pl = b_m + (pl - b_m) * sc;
+                let b_pr = b_m + (pr - b_m) * sc;
+                booth_l += filt * o.booth_g * b_pl;
+                booth_r += filt * o.booth_g * b_pr;
+                space_l += filt * o.space_g * b_pl;
+                space_r += filt * o.space_g * b_pr;
+                // Heavy artillery (idx 3) & combat impacts roar through the ENTIRE hull reverb & deck shake!
+                let hull_boost = if idx == 3 { 1.85 } else if idx >= 9 && idx <= 18 { 1.35 } else { 1.0 };
+                far_l   += raw * o.far_g * hull_boost * 0.707;
+                far_r   += raw * o.far_g * hull_boost * 0.707;
+                if idx == 3 {
+                    // Artillery blasts excite the entire ship's whole-hull reverberation!
+                    space_l += raw * 0.85;
+                    space_r += raw * 0.85;
+                }
+                metal_in += raw * o.metal_g * hull_boost;
                 if idx == 1 || idx == 2 || (idx >= 6 && idx <= 8) || idx == 19 {
                     bed_l += sl + filt * o.booth_g * 0.35 * pl;
                     bed_r += sr_s + filt * o.booth_g * 0.35 * pr;
@@ -1522,26 +1553,28 @@ impl AetherShipEngine {
             let vent_lvl = self.params[P_VENT_LEVEL];
             let fan_fl = 0.85 + 0.15 * self.amb_fan_ph.sin();
             let fan_fr = 0.85 + 0.15 * (self.amb_fan_ph + 1.15).sin();
-            // Quiet, silky background ventilation & cabin air (low noise floor -> huge dynamic contrast for events!)
-            let air_l = self.svf_amb_l.tick(self.cn_amb_l.pink(wa_l) * 0.62 + self.cn_amb_l.brown_tick(wa_l) * 0.50, room_air_hz, 0.85, sr, 0) * fan_fl * vent_lvl * 0.19;
-            let air_r = self.svf_amb_r.tick(self.cn_amb_r.pink(wa_r) * 0.62 + self.cn_amb_r.brown_tick(wa_r) * 0.50, room_air_hz * 1.04, 0.85, sr, 0) * fan_fr * vent_lvl * 0.19;
-            let dark_drone = (self.amb_sub_ph.sin() * 0.56 + (self.amb_sub_ph * 1.498).sin() * 0.24) * self.params[P_HULL_BED] * 0.065;
+            // OVERHEAD CEILING VENTILATION SOCKETS & SUB-FLOOR GRATES — NEVER DIRECTLY IN YOUR EAR!
+            // Ceiling air (high-passed laminar airflow) + under-floor deck hum (low-passed <240Hz) routed ONLY through room space & ceiling/floor bounce!
+            let ceil_l = self.svf_vent_sp_l.tick(self.cn_vent_sp_l.pink(wa_l) * 0.55, room_air_hz, 0.9, sr, 1) * fan_fl * vent_lvl * 0.10;
+            let ceil_r = self.svf_vent_sp_r.tick(self.cn_vent_sp_r.pink(wa_r) * 0.55, room_air_hz * 1.06, 0.9, sr, 1) * fan_fr * vent_lvl * 0.10;
+            let floor_hum = (hull_l + hull_r) * 0.14 + (self.amb_sub_ph.sin() * 0.50 + (self.amb_sub_ph * 1.498).sin() * 0.20) * self.params[P_HULL_BED] * 0.048;
             let (dread_l, dread_r) = self.dread_engine.process(self.params[P_DREAD_LEVEL]);
-
             let (creak_l, creak_r) = self.hull_life.process(self.params[P_HULL_CREAK]);
-            let amb_l = hull_l * 0.42 + air_l + dark_drone + dread_l;
-            let amb_r = hull_r * 0.42 + air_r + dark_drone + dread_r;
-            dry_l   += amb_l * 0.72 + creak_l * 0.18;
-            dry_r   += amb_r * 0.72 + creak_r * 0.18;
-            booth_l += amb_l * 0.56;
-            booth_r += amb_r * 0.56;
-            space_l += amb_l * 0.28;
-            space_r += amb_r * 0.28;
+
+            // ZERO ear-pasted ventilation dry noise! Ceiling vents & under-floor grates enter strictly via Room/Booth space!
+            let vent_sp_l = ceil_l + floor_hum * 0.75;
+            let vent_sp_r = ceil_r + floor_hum * 0.75;
+            dry_l   += dread_l * 0.55 + creak_l * 0.22;
+            dry_r   += dread_r * 0.55 + creak_r * 0.22;
+            booth_l += vent_sp_l * 0.65 + dread_l * 0.45;
+            booth_r += vent_sp_r * 0.65 + dread_r * 0.45;
+            space_l += vent_sp_l * 0.75 + dread_l * 0.55;
+            space_r += vent_sp_r * 0.75 + dread_r * 0.55;
             // Outer-hull creaks & distant shafts feed into LONG FAR REVERB!
-            far_l   += creak_l * 1.35 + amb_l * 0.20;
-            far_r   += creak_r * 1.35 + amb_r * 0.20;
-            bed_l   += amb_l + creak_l * 0.22;
-            bed_r   += amb_r + creak_r * 0.22;
+            far_l   += creak_l * 1.35 + vent_sp_l * 0.20;
+            far_r   += creak_r * 1.35 + vent_sp_r * 0.20;
+            bed_l   += vent_sp_l + creak_l * 0.22;
+            bed_r   += vent_sp_r + creak_r * 0.22;
             metal_in += (hull_l + hull_r) * 0.55 + (creak_l + creak_r) * 0.90;
 
             // Warm asymmetric console/eardrum saturation BEFORE convolution (Leif acoustic physics!)
@@ -1552,9 +1585,10 @@ impl AetherShipEngine {
             let sat_vb_l = warm_tape_sat(booth_l, drive * 0.7);
             let sat_vb_r = warm_tape_sat(booth_r, drive * 0.7);
 
-            // Feed Chassis/Frame Body Convolver (terminals + musical instruments get tactile body!)
-            let body_src_l = self.term_l[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38;
-            let body_src_r = self.term_r[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38;
+            // Feed Chassis/Steel-Plate FFT Body Convolver: terminals, instruments AND ALL combat/artillery/ricochet impacts!
+            let combat_sum = s_battle * 0.45 + (c_sigs[0] + c_sigs[1] + c_sigs[2] + c_sigs[3] + c_sigs[4] + c_sigs[5] + c_sigs[6] + c_sigs[7] + c_sigs[8] + c_sigs[9]) * clvl * 0.65;
+            let body_src_l = self.term_l[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38 + combat_sum;
+            let body_src_r = self.term_r[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38 + combat_sum;
 
             if i < CONV_BLOCK {
                 self.dry_buf_l[i] = dry_l;

@@ -11,6 +11,15 @@ fn clamp(x: f32, a: f32, b: f32) -> f32 {
     if x < a { a } else if x > b { b } else { x }
 }
 
+/// Physical colliding-material nonlinearity: models steel/titanium shear buckling & metallic harmonic fracture!
+#[inline(always)]
+fn material_clash(x: f32, drive: f32) -> f32 {
+    let g = x * drive;
+    let fold = (g * 1.15).sin() * 0.42 + (g * 2.73).sin() * 0.16;
+    let clip = g / (1.0 + g.abs() * 0.72);
+    (clip * 0.68 + fold * 0.48) * 0.82
+}
+
 #[derive(Clone, Copy)]
 pub struct RngC(u32);
 impl RngC {
@@ -213,29 +222,42 @@ impl CombatBank {
             let t = v.age;
             let k = v.kind as usize;
             let s = match k {
-                0 => { // SHIELD IMPACT: EM deflection shimmer + plasma arc crackle + deep thump!
-                    let atk = (t / 0.005).min(1.0);
-                    let sub_f = 34.0 + 135.0 * (-t * 9.5).exp();
+                0 => { // SHIELD IMPACT: chaotic plasma-sheath overload + fractured metallic field distortion + sub-bass shock!
+                    let atk = (t / 0.004).min(1.0);
+                    let sub_f = 32.0 + 145.0 * (-t * 9.0).exp();
                     v.ph1 += TAU * sub_f * dt;
-                    let sub = v.ph1.sin() * atk * (-t * 2.4).exp() * 0.72;
-                    // Resonant electromagnetic shield chord with FM flutter
-                    v.ph2 += TAU * (v.f1 * (1.0 + 0.12 * (-t * 5.0).exp())) * dt;
-                    v.ph3 += TAU * (v.f2 * (1.0 - 0.08 * t)) * dt;
-                    let exc = if t < 0.015 { (1.0 - t / 0.015) * 2.4 } else { 0.0 } + (v.ph2.sin() * v.ph3.sin()) * (-t * 2.8).exp() * 0.5;
-                    let ring = (v.m1.tick(exc) * 0.95 + v.m2.tick(exc) * 0.70 + v.m3.tick(exc) * 0.48) * 0.85;
-                    // Crisp plasma ionization ripple on shield surface
-                    let arc = v.lp1.tick(self.rng.s() * (0.4 + 0.6 * (TAU * 42.0 * t).sin().abs()), 4200.0 * (-t * 1.8).exp() + 450.0, sr) * (-t * 3.1).exp() * 0.42;
-                    (sub + ring + arc) * 0.62
+                    let sub = v.ph1.sin() * atk * (-t * 2.2).exp() * 0.85;
+                    // Chaotic plasma discharge tearing across electromagnetic barrier (noise-modulated nonlinear crunch!)
+                    let n1 = self.rng.s();
+                    let tear = v.lp1.tick(n1, 5600.0 * (-t * 2.0).exp() + 520.0, sr) * (0.35 + 0.65 * (TAU * (54.0 + 28.0 * (-t * 3.0).exp()) * t).sin().abs());
+                    let exc = if t < 0.012 { (1.0 - t / 0.012) * 3.2 } else { 0.0 } + tear * 1.45 * (-t * 2.2).exp();
+                    let ring = v.m1.tick(exc) * 0.90 + v.m2.tick(exc) * 0.72 + v.m3.tick(exc) * 0.52;
+                    let field_crunch = material_clash(ring + tear * 0.85 * (-t * 2.6).exp(), 3.8) * (-t * 1.4).exp();
+                    (sub * 0.75 + field_crunch * 0.85) * 0.72
                 }
-                1 => { // ARMOR RICOCHET / PENETRATION: high-velocity metal scream + steel clang!
-                    let imp = if t < 0.008 { (1.0 - t / 0.008) * 3.2 } else { 0.0 };
-                    let clang = v.m1.tick(imp) * 1.2 + v.m2.tick(imp) * 0.95 + v.m3.tick(imp) * 0.75;
-                    let zing_f = v.f1 * (0.28 + 0.72 * (-t * 4.5).exp());
-                    v.ph1 += TAU * zing_f * dt;
-                    let zing = v.ph1.sin() * (t / 0.004).min(1.0) * (-t * 4.2).exp() * 0.45;
-                    v.ph2 += TAU * (48.0 + 120.0 * (-t * 18.0).exp()) * dt;
-                    let thud = v.ph2.sin() * (-t * 5.0).exp() * 0.65;
-                    (clang * 0.55 + zing + thud) * 0.60
+                1 => { // REAL TUNGSTEN-ON-TITANIUM ARMOR RICOCHET: violent metallic shear crunch + scraping friction + distorted steel plate!
+                    // 1. Initial supersonic steel-on-steel collision crunch (0..18ms chaotic fracture impulse!)
+                    let n = self.rng.s();
+                    let imp = if t < 0.018 {
+                        let ie = (1.0 - t / 0.018).powf(1.4);
+                        material_clash(n * 2.8 + (TAU * 310.0 * t).sin() * 1.4, 5.5) * ie
+                    } else { 0.0 };
+                    // 2. Chaotic metal-scraping gouge noise driving inharmonic armor plate modes (NO naked sinewave!)
+                    let scrape_env = (t / 0.003).min(1.0) * (-t * 5.2).exp();
+                    let gouge_hz = 1100.0 + 3800.0 * (-t * 6.5).exp();
+                    let scrape = v.lp1.tick(n, gouge_hz, sr) - v.lp2.tick(n, gouge_hz * 0.35, sr);
+                    // Nonlinear FM-distorted metallic spin-off whine (heavily distorted chaotic spinning slug, NOT pure sine!)
+                    let spin_f = v.f1 * (0.24 + 0.76 * (-t * 3.6).exp());
+                    v.ph1 += TAU * spin_f * dt;
+                    v.ph2 += TAU * (spin_f * 2.73 + 95.0 * n) * dt;
+                    let raw_spin = (v.ph1 + 1.8 * v.ph2.sin()).sin() * 0.55 + scrape * 1.35;
+                    let distorted_spin = material_clash(raw_spin, 4.6) * scrape_env * 0.72;
+                    // 3. Heavy armored hull plate clang & structural buckle thud
+                    let plate = v.m1.tick(imp * 1.8 + scrape * 0.9) * 1.15 + v.m2.tick(imp * 1.5 + scrape * 0.8) * 0.95 + v.m3.tick(imp * 1.3) * 0.85;
+                    let plate_crushed = material_clash(plate, 3.2);
+                    v.ph3 += TAU * (44.0 + 130.0 * (-t * 20.0).exp()) * dt;
+                    let hull_thud = v.ph3.sin() * (-t * 6.2).exp() * 0.75;
+                    (imp * 0.85 + distorted_spin + plate_crushed * 0.80 + hull_thud) * 0.72
                 }
                 2 => { // POINT-DEFENSE FLAK BURST: 6 rapid heavy muffled autocannon thumps!
                     let rate = 7.2f32;
@@ -348,6 +370,8 @@ pub struct HullShakeEngine {
     // Sympathetic loose-panel / rack micro-rattle when strong low-end shockwaves hit!
     rattle_env: f32,
     rattle_lp: Lp1,
+    dc_l: Lp1,
+    dc_r: Lp1,
     rng: RngC,
     sr: f32,
 }
@@ -366,6 +390,7 @@ impl HullShakeEngine {
             idx_l: [0; 2], idx_r: [0; 2],
             rattle_env: 0.0,
             rattle_lp: Lp1::default(),
+            dc_l: Lp1::default(), dc_r: Lp1::default(),
             rng: RngC::new(0x54A4_9921),
             sr: s,
         }
@@ -417,7 +442,13 @@ impl HullShakeEngine {
             self.rattle_lp.tick(burst, 1450.0, sr) * excess * 0.65
         } else { 0.0 };
 
-        (ml * 0.72 + sl * 0.55 + rattle * 0.85, mr * 0.72 + sr_o * 0.55 - rattle * 0.75)
+        // Hard-controlled DC-blocked structural hull shake (NEVER blows up or destroys the mix!)
+        let raw_ol = ml * 0.48 + sl * 0.34 + rattle * 0.75;
+        let raw_or = mr * 0.48 + sr_o * 0.34 - rattle * 0.68;
+        let ol = raw_ol - self.dc_l.tick(raw_ol, 26.0, sr);
+        let or = raw_or - self.dc_r.tick(raw_or, 26.0, sr);
+        let cap = |v: f32| v / (1.0 + v.abs() * 1.45);
+        (cap(ol), cap(or))
     }
 }
 

@@ -391,7 +391,7 @@
             <button class="fx-pill" data-bit="7">3D ITD</button>
           </div>
           <div class="row"><label>Dynamic Contrast Post</label><input type="range" data-p="51" min="0" max="1.0" step="0.01" value="0.78" /><span class="val" data-v="51">0.78</span></div>
-          <div class="row"><label>Glue Compression</label><input type="range" data-p="53" min="0" max="1.0" step="0.01" value="0.14" /><span class="val" data-v="53">0.14</span></div>
+          <div class="row"><label>AAA Bus Compressor</label><input type="range" data-p="53" min="0" max="1.0" step="0.01" value="0.56" /><span class="val" data-v="53">0.56</span></div>
           <div class="row"><label>Console Tape (OFF=0)</label><input type="range" data-p="38" min="0" max="1.0" step="0.01" value="0.00" /><span class="val" data-v="38">0.00</span></div>
           <div class="row"><label>3D Binaural ITD &amp; Elev</label><input type="range" data-p="43" min="0" max="1.0" step="0.01" value="0.88" /><span class="val" data-v="43">0.88</span></div>
           <div class="row"><label>360° Air Chorus</label><input type="range" data-p="39" min="0" max="1.0" step="0.01" value="0.34" /><span class="val" data-v="39">0.34</span></div>
@@ -406,7 +406,7 @@
       <div class="tab-body" id="tab-combat">
         <div class="card amber">
           <h3>11 Movable 3D Combat &amp; Dread Dots <span>drag on deck · click to fire</span></h3>
-          <div class="row"><label>Combat FX Master</label><input type="range" data-p="52" min="0" max="1.5" step="0.01" value="1.08" /><span class="val" data-v="52">1.08</span></div>
+          <div class="row"><label>Combat FX Master</label><input type="range" data-p="52" min="0" max="1.6" step="0.01" value="1.28" /><span class="val" data-v="52">1.28</span></div>
           <div class="row"><label>Auto Distant Combat</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.14" /><span class="val" data-v="7">0.14</span></div>
           <div class="panel-grid" id="combatGrid" style="margin-top:8px"></div>
         </div>
@@ -421,10 +421,10 @@
           <div class="row"><label>Thermal Hull Creaks</label><input type="range" data-p="44" min="0" max="1.3" step="0.01" value="0.68" /><span class="val" data-v="44">0.68</span></div>
         </div>
         <div class="card">
-          <h3>Subtle Cabin Ventilation &amp; Fans <span>quiet background floor</span></h3>
-          <div class="row"><label>All-Room Fans &amp; Vents</label><input type="range" data-p="3" min="0" max="1.4" step="0.01" value="0.54" /><span class="val" data-v="3">0.54</span></div>
+          <h3>Ceiling &amp; Floor Ventilation Sockets <span>above/below, never in ear</span></h3>
+          <div class="row"><label>Ceiling/Floor Vents</label><input type="range" data-p="3" min="0" max="1.2" step="0.01" value="0.36" /><span class="val" data-v="3">0.36</span></div>
           <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
-          <div class="row"><label>Dark Hull Air Bed</label><input type="range" data-p="11" min="0" max="1.4" step="0.01" value="0.56" /><span class="val" data-v="11">0.56</span></div>
+          <div class="row"><label>Sub-Floor Hull Bed</label><input type="range" data-p="11" min="0" max="1.2" step="0.01" value="0.38" /><span class="val" data-v="11">0.38</span></div>
           <div class="row"><label>Reactor &amp; Coolant</label><input type="range" data-p="5" min="0" max="1.4" step="0.01" value="0.68" /><span class="val" data-v="5">0.68</span></div>
           <div class="row"><label>Coolant Pump Hz</label><input type="range" data-p="6" min="0.2" max="1.8" step="0.02" value="0.58" /><span class="val" data-v="6">0.58</span></div>
         </div>
@@ -432,7 +432,7 @@
         <div class="card">
           <h3>Outside-Hull Weapons &amp; Cooling <span>long far reverb</span></h3>
           <div class="row"><label>Auto Distant Combat</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.14" /><span class="val" data-v="7">0.14</span></div>
-          <div class="row"><label>Heavy Artillery Cannon</label><input type="range" data-p="8" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="8">0.92</span></div>
+          <div class="row"><label>Heavy Artillery Cannon</label><input type="range" data-p="8" min="0" max="1.8" step="0.01" value="1.25" /><span class="val" data-v="8">1.25</span></div>
           <div class="row"><label>Optical Interlock Chime</label><input type="range" data-p="9" min="0" max="1.0" step="0.01" value="0.35" /><span class="val" data-v="9">0.35</span></div>
           <div class="row"><label>Auto Caution Bell</label><input type="range" data-p="10" min="0" max="0.8" step="0.01" value="0.00" /><span class="val" data-v="10">0.00</span></div>
         </div>
@@ -452,7 +452,7 @@
       <div class="tab-body" id="tab-panels">
         <div class="card">
           <h3>Bridge Console Ambience <span>tight studio reverb nearby</span></h3>
-          <div class="row"><label>Panel Volume</label><input type="range" data-p="0" min="0" max="1.3" step="0.01" value="0.54" /><span class="val" data-v="0">0.54</span></div>
+          <div class="row"><label>Panel Volume</label><input type="range" data-p="0" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="0">0.96</span></div>
           <div class="row"><label>Calmness / Cadence</label><input type="range" data-p="1" min="0.05" max="1.4" step="0.01" value="0.34" /><span class="val" data-v="1">0.34</span></div>
           <div class="row"><label>Active Panels</label><input type="range" data-p="2" min="1" max="20" step="1" value="20" /><span class="val" data-v="2">20</span></div>
         </div>
@@ -704,8 +704,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=40_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=40_' + ts),
+        fetch('aether_ship.wasm?v=50_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=50_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
@@ -1186,18 +1186,26 @@
       ctx.restore();
     }
 
-    // Draw REAL LIVE 32-RAY ACOUSTIC RAYTRACING FROM LISTENER (bouncing off walls & shooting through open doors!)
+    // Draw REAL LIVE MULTI-BOUNCE ACOUSTIC RAYTRACING (32 rays x 3 specular bounces off walls & through doors!)
     const rh = state.telem.rayHits;
-    if (state.showRays && rh && rh.length === 64) {
+    if (state.showRays && rh && rh.length >= 192) {
       const orig = project(state.player.x, state.mode3D ? 0.08 : 0, state.player.z, w, h);
+      const bCols = ['rgba(94,194,230,0.22)', 'rgba(229,148,41,0.14)', 'rgba(148,163,184,0.08)'];
       for (let i = 0; i < 32; i++) {
-        const hp = project(rh[i * 2], state.mode3D ? 0.08 : 0, rh[i * 2 + 1], w, h);
-        ctx.strokeStyle = 'rgba(94,194,230,0.16)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(orig.sx, orig.sy); ctx.lineTo(hp.sx, hp.sy); ctx.stroke();
-        ctx.beginPath(); ctx.arc(hp.sx, hp.sy, 2.1, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(229,148,41,0.55)';
-        ctx.fill();
+        let prev = orig;
+        for (let b = 0; b < 3; b++) {
+          const off = (i * 3 + b) * 2;
+          const hp = project(rh[off], state.mode3D ? 0.08 : 0, rh[off + 1], w, h);
+          ctx.strokeStyle = bCols[b];
+          ctx.lineWidth = b === 0 ? 1.05 : 0.8;
+          ctx.beginPath(); ctx.moveTo(prev.sx, prev.sy); ctx.lineTo(hp.sx, hp.sy); ctx.stroke();
+          if (b === 0) {
+            ctx.beginPath(); ctx.arc(hp.sx, hp.sy, 1.9, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(229,148,41,0.55)';
+            ctx.fill();
+          }
+          prev = hp;
+        }
       }
     }
 
