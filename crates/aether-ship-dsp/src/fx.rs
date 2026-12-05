@@ -349,3 +349,227 @@ impl CinemaEqWidth {
         (mid + side, mid - side)
     }
 }
+
+/// Module 7: Ultra-Stereo 4-Layer Short Studio Reverb & Ray-Traced Early Reflections Stack
+/// Gives real 360° all-around-you studio envelopment with fully decorrelated Left & Right reflections!
+pub struct StereoStudioStack {
+    // Ray-traced early reflection delay line (up to 64ms)
+    er_l: Vec<f32>,
+    er_r: Vec<f32>,
+    er_w: usize,
+    // Short Studio Chamber A (0.20s ultra-stereo, 4 decorrelated L + 4 decorrelated R lines)
+    st_a_l: [Vec<f32>; 4],
+    st_a_r: [Vec<f32>; 4],
+    idx_a_l: [usize; 4],
+    idx_a_r: [usize; 4],
+    lp_a_l: [f32; 4],
+    lp_a_r: [f32; 4],
+    // Short Studio Chamber B (0.36s wide envelopment, 4 decorrelated L + 4 decorrelated R lines)
+    st_b_l: [Vec<f32>; 4],
+    st_b_r: [Vec<f32>; 4],
+    idx_b_l: [usize; 4],
+    idx_b_r: [usize; 4],
+    lp_b_l: [f32; 4],
+    lp_b_r: [f32; 4],
+    // Stereo allpass diffusers for silky studio smoothness (zero metallic ringing!)
+    ap_l: [Vec<f32>; 2],
+    ap_r: [Vec<f32>; 2],
+    ap_i_l: [usize; 2],
+    ap_i_r: [usize; 2],
+    sr: f32,
+}
+
+impl StereoStudioStack {
+    pub fn new(sr: f32) -> Self {
+        let s = sr.max(8000.0);
+        let ms = |m: f32| ((m * 0.001 * s) as usize).max(12);
+        Self {
+            er_l: vec![0.0; ms(64.0)],
+            er_r: vec![0.0; ms(64.0)],
+            er_w: 0,
+            // Mutually prime, deliberately asymmetric L/R short times -> massive natural stereo width!
+            st_a_l: [vec![0.0; ms(11.3)], vec![0.0; ms(17.9)], vec![0.0; ms(23.7)], vec![0.0; ms(31.1)]],
+            st_a_r: [vec![0.0; ms(12.7)], vec![0.0; ms(19.3)], vec![0.0; ms(26.3)], vec![0.0; ms(34.7)]],
+            idx_a_l: [0; 4], idx_a_r: [0; 4],
+            lp_a_l: [0.0; 4], lp_a_r: [0.0; 4],
+            st_b_l: [vec![0.0; ms(21.1)], vec![0.0; ms(29.3)], vec![0.0; ms(38.9)], vec![0.0; ms(47.9)]],
+            st_b_r: [vec![0.0; ms(22.9)], vec![0.0; ms(32.3)], vec![0.0; ms(41.9)], vec![0.0; ms(52.1)]],
+            idx_b_l: [0; 4], idx_b_r: [0; 4],
+            lp_b_l: [0.0; 4], lp_b_r: [0.0; 4],
+            ap_l: [vec![0.0; ms(4.7)], vec![0.0; ms(8.3)]],
+            ap_r: [vec![0.0; ms(5.3)], vec![0.0; ms(9.7)]],
+            ap_i_l: [0; 2], ap_i_r: [0; 2],
+            sr: s,
+        }
+    }
+
+    #[inline(always)]
+    fn read_er(buf: &[f32], w: usize, delay_samps: usize) -> f32 {
+        let len = buf.len();
+        let d = delay_samps.min(len - 1);
+        buf[(w + len - d) % len]
+    }
+
+    /// Process 1 stereo sample through Ray-Traced Haas Early Reflections + Dual Ultra-Stereo Short Studio Chambers!
+    #[inline(always)]
+    pub fn process(
+        &mut self,
+        in_l: f32,
+        in_r: f32,
+        er_ms_l: &[f32; 4],
+        er_ms_r: &[f32; 4],
+        damp: f32,
+    ) -> (f32, f32) {
+        let ms_k = self.sr * 0.001;
+        // 1. Ray-Traced Stereo Early Reflections (actual wall distances around listener!)
+        self.er_l[self.er_w] = in_l;
+        self.er_r[self.er_w] = in_r;
+        let mut erl = 0.0f32;
+        let mut err = 0.0f32;
+        for k in 0..4 {
+            let dl = (er_ms_l[k] * ms_k) as usize;
+            let dr = (er_ms_r[k] * ms_k) as usize;
+            let w = 0.30 / (1.0 + k as f32 * 0.32);
+            // Cross-wall reflection polarity alternation for natural 3D spaciousness!
+            let sgn = if (k & 1) == 0 { 1.0 } else { -1.0 };
+            erl += (Self::read_er(&self.er_l, self.er_w, dl) * 0.72 + Self::read_er(&self.er_r, self.er_w, dr + 19) * 0.28) * w * sgn;
+            err += (Self::read_er(&self.er_r, self.er_w, dr) * 0.72 + Self::read_er(&self.er_l, self.er_w, dl + 23) * 0.28) * w * (-sgn);
+        }
+        self.er_w = (self.er_w + 1) % self.er_l.len();
+
+        // 2. Short Studio Chamber A (tight 0.20s, high stereo decorrelation)
+        let d_a = clamp(0.28 + damp * 0.30, 0.18, 0.62);
+        let mut al = 0.0f32;
+        let mut ar = 0.0f32;
+        for k in 0..4 {
+            let len_l = self.st_a_l[k].len();
+            let il = self.idx_a_l[k];
+            let ol = self.st_a_l[k][il];
+            self.lp_a_l[k] += d_a * (ol - self.lp_a_l[k]);
+            let inj_l = if (k & 1) == 0 { in_l + erl * 0.55 } else { in_r * 0.75 + in_l * 0.25 + erl * 0.45 };
+            self.st_a_l[k][il] = inj_l * 0.28 + self.lp_a_l[k] * 0.50;
+            self.idx_a_l[k] = (il + 1) % len_l;
+            al += if (k & 1) == 0 { ol } else { -ol * 0.85 };
+
+            let len_r = self.st_a_r[k].len();
+            let ir = self.idx_a_r[k];
+            let or = self.st_a_r[k][ir];
+            self.lp_a_r[k] += d_a * (or - self.lp_a_r[k]);
+            let inj_r = if (k & 1) == 0 { in_r + err * 0.55 } else { in_l * 0.75 + in_r * 0.25 + err * 0.45 };
+            self.st_a_r[k][ir] = inj_r * 0.28 + self.lp_a_r[k] * 0.50;
+            self.idx_a_r[k] = (ir + 1) % len_r;
+            ar += if (k & 1) == 0 { or } else { -or * 0.85 };
+        }
+
+        // 3. Short Studio Chamber B (0.36s silky all-around-you stereo envelopment)
+        let d_b = clamp(0.22 + damp * 0.28, 0.14, 0.56);
+        let mut bl = 0.0f32;
+        let mut br = 0.0f32;
+        for k in 0..4 {
+            let len_l = self.st_b_l[k].len();
+            let il = self.idx_b_l[k];
+            let ol = self.st_b_l[k][il];
+            self.lp_b_l[k] += d_b * (ol - self.lp_b_l[k]);
+            self.st_b_l[k][il] = (in_l * 0.65 + in_r * 0.35 + al * 0.22) * 0.26 + self.lp_b_l[k] * 0.64;
+            self.idx_b_l[k] = (il + 1) % len_l;
+            bl += if (k & 1) == 0 { ol } else { -ol * 0.90 };
+
+            let len_r = self.st_b_r[k].len();
+            let ir = self.idx_b_r[k];
+            let or = self.st_b_r[k][ir];
+            self.lp_b_r[k] += d_b * (or - self.lp_b_r[k]);
+            self.st_b_r[k][ir] = (in_r * 0.65 + in_l * 0.35 + ar * 0.22) * 0.26 + self.lp_b_r[k] * 0.64;
+            self.idx_b_r[k] = (ir + 1) % len_r;
+            br += if (k & 1) == 0 { or } else { -or * 0.90 };
+        }
+
+        // 4. Stereo Allpass Diffusion (turns raw comb taps into liquid studio air!)
+        let mut yl = erl * 0.58 + al * 0.42 + bl * 0.36;
+        let mut yr = err * 0.58 + ar * 0.42 + br * 0.36;
+        for s in 0..2 {
+            let g = if s == 0 { 0.52 } else { 0.44 };
+            let len_l = self.ap_l[s].len();
+            let il = self.ap_i_l[s];
+            let dl = self.ap_l[s][il];
+            let vl = yl - g * dl;
+            self.ap_l[s][il] = vl;
+            self.ap_i_l[s] = (il + 1) % len_l;
+            yl = dl + g * vl;
+
+            let len_r = self.ap_r[s].len();
+            let ir = self.ap_i_r[s];
+            let dr = self.ap_r[s][ir];
+            let vr = yr - g * dr;
+            self.ap_r[s][ir] = vr;
+            self.ap_i_r[s] = (ir + 1) % len_r;
+            yr = dr + g * vr;
+        }
+
+        // Slight stereo Side boost (+28%) so the short studio reverb wraps unmistakably around both ears!
+        let mid = 0.5 * (yl + yr);
+        let side = 0.5 * (yl - yr) * 1.32;
+        (mid + side, mid - side)
+    }
+}
+
+/// Module 8: Clean High-Headroom Studio Glue Compressor + Zero-Distortion Transparent Peak Limiter
+/// Replaces harsh/fuzzy `tanh` clipping so loud artillery & full orchestra stay CRYSTAL-CLEAR!
+pub struct CleanMasterDynamics {
+    glue_env: f32,
+    lim_env: f32,
+    lim_gain: f32,
+    sr: f32,
+}
+
+impl CleanMasterDynamics {
+    pub fn new(sr: f32) -> Self {
+        Self { glue_env: 0.08, lim_env: 0.0, lim_gain: 1.0, sr: sr.max(8000.0) }
+    }
+
+    /// Clean studio glue compression (gentle 2.2:1) + transparent peak limiter (ZERO clipping distortion!).
+    #[inline(always)]
+    pub fn process(&mut self, in_l: f32, in_r: f32, comp_strength: f32) -> (f32, f32) {
+        let peak = in_l.abs().max(in_r.abs());
+        // 1. Musical studio glue compressor (smooth 14ms attack, 150ms release, soft knee)
+        let atk_g = 1.0 - (-1.0 / (0.014 * self.sr)).exp();
+        let rel_g = 1.0 - (-1.0 / (0.150 * self.sr)).exp();
+        let cg = if peak > self.glue_env { atk_g } else { rel_g };
+        self.glue_env += cg * (peak - self.glue_env);
+
+        let thresh = 0.24f32;
+        let glue_gain = if self.glue_env > thresh && comp_strength > 0.01 {
+            let over = self.glue_env / thresh;
+            // Smooth 2.3:1 ratio with gentle makeup so quiet details rise & loud hits stay controlled!
+            let ratio_exp = -0.45 * clamp(comp_strength, 0.0, 1.0);
+            over.powf(ratio_exp) * (1.0 + 0.18 * clamp(comp_strength, 0.0, 1.0))
+        } else {
+            1.0 + 0.18 * clamp(comp_strength, 0.0, 1.0)
+        };
+
+        let gl = in_l * glue_gain;
+        let gr = in_r * glue_gain;
+
+        // 2. Clean transparent brickwall peak limiter (0.3ms fast attack, 85ms smooth release, ceiling 0.88)
+        let p2 = gl.abs().max(gr.abs());
+        let atk_l = 1.0 - (-1.0 / (0.00035 * self.sr)).exp();
+        let rel_l = 1.0 - (-1.0 / (0.085 * self.sr)).exp();
+        let cl = if p2 > self.lim_env { atk_l } else { rel_l };
+        self.lim_env += cl * (p2 - self.lim_env);
+
+        let ceiling = 0.88f32;
+        let target_lim = if self.lim_env > ceiling { ceiling / self.lim_env } else { 1.0 };
+        let lg_c = if target_lim < self.lim_gain { atk_l } else { rel_l };
+        self.lim_gain += lg_c * (target_lim - self.lim_gain);
+
+        let mut ol = gl * self.lim_gain;
+        let mut or = gr * self.lim_gain;
+        // Final emergency true-peak safety clamp (only engages on extreme 1-sample overs, never fuzzes!)
+        let max_o = ol.abs().max(or.abs());
+        if max_o > 0.94 {
+            let s = 0.94 / max_o;
+            ol *= s;
+            or *= s;
+        }
+        (ol, or)
+    }
+}

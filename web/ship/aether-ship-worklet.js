@@ -16,6 +16,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.irEnvPtr = 0;
     this.roomWPtr = 0;
     this.panelActPtr = 0;
+    this.rayHitsPtr = 0;
     this.pendingMsgs = [];
     this.telemCounter = 0;
     this.smoothedPeak = 0;
@@ -35,6 +36,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           this.irEnvPtr = this.wasm.aether_ir_env_ptr ? this.wasm.aether_ir_env_ptr() : 0;
           this.roomWPtr = this.wasm.aether_room_weights_ptr ? this.wasm.aether_room_weights_ptr() : 0;
           this.panelActPtr = this.wasm.aether_panel_activity_ptr ? this.wasm.aether_panel_activity_ptr() : 0;
+          this.rayHitsPtr = this.wasm.aether_ray_hits_ptr ? this.wasm.aether_ray_hits_ptr() : 0;
           this.ready = true;
 
           // Read the 20 real 3D Bridge panel coordinates straight from Rust WASM memory!
@@ -82,7 +84,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         w.aether_set_obj(m.idx | 0, +m.x, +m.y, +m.z);
         break;
       case 'layout':
-        w.aether_set_music_layout(m.spread ? 1 : 0);
+        w.aether_set_music_layout(m.mode != null ? (m.mode | 0) : (m.spread ? 2 : 0));
         break;
       case 'trigger':
         w.aether_trigger(m.kind | 0, m.vel != null ? +m.vel : 1.0);
@@ -136,6 +138,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
       const irEnv = this.irEnvPtr ? new Float32Array(buf, this.irEnvPtr, 64).slice() : null;
       const roomWeights = this.roomWPtr ? new Float32Array(buf, this.roomWPtr, 6).slice() : null;
       const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
+      const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 64).slice() : null;
       this.port.postMessage({
         type: 'telem',
         agcGain: this.wasm.aether_agc_gain(),
@@ -148,6 +151,8 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         irEnv,
         roomWeights,
         panelAct,
+        rayHits,
+        rayMfp: this.wasm.aether_ray_mfp ? this.wasm.aether_ray_mfp() : 6.5,
         farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,
       });
     }
