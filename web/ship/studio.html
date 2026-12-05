@@ -266,11 +266,13 @@
             <option value="4" selected>4: ★ Custom Drawn Wavetable</option>
             <option value="5">5: ★ Additive 16-Harmonic Organ</option>
             <option value="6">6: ★ Physical Karplus-Strong String</option>
-            <option value="7">7: 🎻 Physical Stradivarius Violin / Cello / Strings</option>
+            <option value="7">7: 🎻 Physical Stradivarius Violin / Cello / Strings (6-Player Divisi)</option>
             <option value="8">8: 🎹 Physical Yamaha Concert Grand / Felt Piano</option>
             <option value="9">9: 🎺 Physical Orchestral French Horn / Brass</option>
             <option value="10">10: 🪈 Physical Breath Concert Flute / Clarinet</option>
             <option value="11">11: 🎸 Physical Nylon Acoustic Guitar / Harp</option>
+            <option value="12">12: 🎻 ★ REAL STUDIO MULTI-SAMPLER (209 Studio Recordings!)</option>
+            <option value="13">13: 🎹 ★ Vintage Analog CS-80 / OB-Xa / Solina Synth Strings</option>
           </select>
           <span class="val" data-sv="0">CUST</span>
         </div>
@@ -312,6 +314,40 @@
           <select data-sp="61"><option value="0" selected>Lane 1</option><option value="1">Lane 2</option><option value="2">Lane 3</option></select>
           <span class="val" data-sv="61">L1</span>
         </div>
+      </div>
+
+      <div class="mod amber">
+        <h2>🎻 REAL STUDIO BANK &amp; NOTE GLIDE / PORTAMENTO <span id="mzBankStatus">READY · 209 REAL SAMPLES</span></h2>
+        <div class="row">
+          <label>Real Studio Bank</label>
+          <select id="selStudioBank">
+            <option value="studio:violin" selected>🎻 Solo Studio Violin (15 Real Recordings)</option>
+            <option value="orchestra:string_ensemble_1">🎻 Symphonic 24-Piece String Section</option>
+            <option value="studio:cello">🎻 Solo Studio Cello (Multi-Sampled)</option>
+            <option value="orchestra:viola">🎻 Orchestral Viola</option>
+            <option value="studio:contrabass">🎻 Studio Contrabass</option>
+            <option value="orchestra:pizzicato_strings">🎻 Pizzicato Strings</option>
+            <option value="studio:piano">🎹 Salamander Yamaha C5 Concert Grand</option>
+            <option value="studio:french-horn">🎺 Studio Orchestral French Horn</option>
+            <option value="studio:harp">🎵 Concert Orchestral Harp</option>
+            <option value="orchestra:timpani">🥁 Symphonic Timpani</option>
+          </select>
+          <button id="btnLoadStudioBank" class="mini primary" style="padding:2px 6px">Load</button>
+        </div>
+        <div class="row"><label>Divisi Ensemble Spread</label><input type="range" data-sp="80" min="0" max="1" step="0.01" value="0.45" /><span class="val" data-sv="80">0.45</span></div>
+        <div class="row"><label>Dynamic Bow Swell</label><input type="range" data-sp="81" min="0" max="1" step="0.01" value="0.22" /><span class="val" data-sv="81">0.22</span></div>
+        <div class="row">
+          <label>🎹 Glide / Voice Mode</label>
+          <select data-sp="78" id="selGlideMode">
+            <option value="0">0: Polyphonic (Chords)</option>
+            <option value="1">1: Poly Glide (Chords Slide)</option>
+            <option value="2" selected>2: ★ Mono Legato Glide (Slide!)</option>
+            <option value="3">3: Mono Always Glide</option>
+          </select>
+          <span class="val" data-sv="78">LEG</span>
+        </div>
+        <div class="row"><label>Glide Time (ms)</label><input type="range" data-sp="57" min="0" max="1200" step="5" value="120" /><span class="val" data-sv="57">120</span></div>
+        <div class="row"><label>Human Finger Vibrato</label><input type="range" data-sp="79" min="0" max="1" step="0.01" value="0.32" /><span class="val" data-sv="79">0.32</span></div>
       </div>
 
       <div class="mod emerald">
@@ -401,7 +437,7 @@
 
       <div class="mod amber">
         <h2>
-          📚 CATEGORIZED PRESET LIBRARY (80 PRO SOUNDS)
+          📚 CATEGORIZED PRESET LIBRARY (92 PRO SOUNDS · REAL SAMPLES + GLIDE)
           <span style="display:flex;gap:4px">
             <button id="btnPrevPreset" class="mini">◀</button>
             <button id="btnNextPreset" class="mini">▶</button>
@@ -513,20 +549,21 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     <div class="kbd-ctrl">
       <div class="kbd-ctrl-row">
         <button id="btnHold" class="mini active">🔒 Chord Hold: ON</button>
+        <button id="btnQuickGlide" class="mini active" title="Toggle Mono Legato Note Gliding">〰 Glide: LEGATO</button>
         <button id="btnPanic" class="mini">■ All Off</button>
       </div>
       <div class="kbd-ctrl-row">
         <button id="btnOctDown" class="mini">Oct −</button>
-        <span class="badge" id="octBadge">OCT 2 (C2–E4)</span>
+        <span class="badge" id="octBadge">OCT 3 (C3–E5)</span>
         <button id="btnOctUp" class="mini">Oct +</button>
       </div>
-      <div class="kbd-hint">8-Voice Poly + MPE · Drag vertically on keys for MPE Slide · Z–M / Q–U chords · Hardware MIDI auto-connects!</div>
+      <div class="kbd-hint">8-Voice Poly / Mono Legato Glide · Drag horizontally across keys to GLIDE violin/lead · Drag vertically for MPE Slide!</div>
     </div>
     <div class="piano" id="piano"></div>
   </div>
 </div>
 
-<script src="aether-presets.js?v=79"></script>
+<script src="aether-presets.js?v=80"></script>
 <script>
 (() => {
   const MOD_SOURCES = ['LFO 1','LFO 2','MSEG 1','MSEG 2','Amp Env','Mod Env 2','Chaos S&H','Env Follower','Macro 1','Macro 2','Macro 3','Macro 4','Velocity','Keytrack','★ Lorenz X','★ Lorenz Y'];
@@ -588,9 +625,9 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   }
 
   const state = {
-    running: false, hold: true, octave: 2, activeWtFrame: 0, activeMseg: 0,
-    heldNotes: new Set([36]),
-    sp: new Float32Array(80),
+    running: false, hold: true, octave: 3, activeWtFrame: 0, activeMseg: 0,
+    heldNotes: new Set([62]),
+    sp: new Float32Array(84),
     ep: { 22: 0.95, 23: 1.15, 24: 0.25, 31: 0.88, 32: 0.38, 37: 0.30, 38: 0.32, 39: 0.35, 40: 1.45, 41: 0.55, 42: 0.55, 46: 1.15, 47: 1.05, 53: 0.55 },
     modSlots: [
       { active: true, src: 2, dst: 1, amt: 0.32 },  // MSEG1 -> Gen1 WT Morph
@@ -613,6 +650,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   state.sp[64] = 0; state.sp[65] = 0; state.sp[66] = 0; state.sp[67] = 128; state.sp[68] = 5; state.sp[69] = 8; state.sp[70] = 0; state.sp[71] = 2;
   state.sp[72] = 1.2; state.sp[73] = 1.0; state.sp[74] = 0.28; state.sp[75] = 0.55;
   state.sp[76] = 0; state.sp[77] = 1;
+  state.sp[78] = 2; state.sp[79] = 0.32; state.sp[80] = 0.45; state.sp[81] = 0.22; state.sp[57] = 120;
   state.sp[19] = 0.14; state.sp[25] = 0.28; state.sp[26] = 0.22; state.sp[27] = 2.4; state.sp[28] = 0.05; state.sp[29] = 0.1;
   state.sp[33] = 1.8; state.sp[36] = 1; state.sp[38] = 0.85; state.sp[42] = 340; state.sp[43] = 0.42; state.sp[44] = 0.65;
 
@@ -624,10 +662,11 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   }
 
   const SEL_TAGS = {
-    0: ['SAW','WT','BIO','BELL','CUST','ADD','KS','VLN','PNO','BRS','FLT','GTR'], 8: ['SAW','WT','BIO','BELL','CUST','ADD'],
+    0: ['SAW','WT','BIO','BELL','CUST','ADD','KS','VLN','PNO','BRS','FLT','GTR','REAL','CS80'], 8: ['SAW','WT','BIO','BELL','CUST','ADD'],
     34: ['LP','BP','HP','NTCH','VOWL'], 39: ['CHR','MIN','MAJ','DOR','PHR','LYD','PNT'],
     60: ['L1','L2','L3'], 61: ['L1','L2','L3'], 62: ['L1','L2','L3'],
     66: ['OFF','ON'], 70: ['UP','DN','PND','RND','CHD'],
+    78: ['POLY','P-GLD','LEG','MONO'],
   };
   function fmtVal(idx, v) {
     if (SEL_TAGS[idx]) return SEL_TAGS[idx][Math.round(v)] || String(v);
@@ -638,6 +677,14 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     if (idx === 17 || idx === 63) return v.toFixed(1);
     return v.toFixed(2);
   }
+  function syncQuickGlideBtn() {
+    const b = document.getElementById('btnQuickGlide');
+    if (!b) return;
+    const gm = Math.round(state.sp[78] || 0);
+    const labels = ['〰 Glide: POLY', '〰 Glide: POLY-SLIDE', '〰 Glide: LEGATO', '〰 Glide: MONO'];
+    b.textContent = labels[gm] || '〰 Glide';
+    b.classList.toggle('active', gm > 0);
+  }
   function setSynthParam(idx, val, ui = true) {
     const v = +val; state.sp[idx] = v;
     sendWorklet({ type: 'synth_param', idx, val: v });
@@ -646,6 +693,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       if (el) el.value = String(v);
       const sp = document.querySelector(`[data-sv="${idx}"]`);
       if (sp) sp.textContent = fmtVal(idx, v);
+      if (idx === 78) syncQuickGlideBtn();
     }
   }
   function setEngineParam(idx, val, ui = true) {
@@ -685,7 +733,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     const eList = [[72, 2.0]];
     for (const [k, v] of Object.entries(state.ep)) eList.push([parseInt(k, 10), v]);
     sendWorklet({ type: 'params', list: eList });
-    const sList = []; for (let i = 0; i < 80; i++) sList.push([i, state.sp[i]]);
+    const sList = []; for (let i = 0; i < 84; i++) sList.push([i, state.sp[i]]);
     sendWorklet({ type: 'synth_params', list: sList });
     sendWorklet({ type: 'wt_update', frames: wtFrames });
     sendWorklet({ type: 'mseg_update', idx: 0, points: msegCurves[0] });
@@ -703,8 +751,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=79_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=79_' + ts),
+      fetch('aether_ship.wasm?v=80_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=80_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
@@ -770,7 +818,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     document.getElementById('breedLabel').textContent = `A ↔ B: ${Math.round(t * 100)}%`;
     if (!parentA || !parentB) return;
     const disc = new Set([0, 4, 8, 21, 34, 36, 39, 48, 52, 54, 60, 61, 62, 66, 68, 69, 70, 71]);
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 84; i++) {
       const v = disc.has(i) ? (t < 0.5 ? parentA.sp[i] : parentB.sp[i]) : parentA.sp[i] * (1 - t) + parentB.sp[i] * t;
       setSynthParam(i, v, true);
     }
@@ -1138,11 +1186,108 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     document.getElementById('btnAuditionRiff').textContent = '🎵 Audition Riff';
   }
 
-  function applyPatch(patch) {
+  // ---------------- REAL STUDIO MULTI-ZONE SAMPLE BANK LOADER (209 Studio Recordings -> WASM!) ----------------
+  const studioManifests = {};
+  const studioBankCache = new Map();
+  let activeStudioBank = '';
+  const SUSTAIN_BANKS = new Set(['studio:violin','orchestra:string_ensemble_1','studio:cello','orchestra:viola','studio:contrabass','studio:french-horn']);
+
+  async function ensureStudioManifests() {
+    if (!studioManifests.studio) {
+      const [ms, mo] = await Promise.all([
+        fetch('samples/studio/manifest.json').then((r) => r.json()),
+        fetch('samples/orchestra/manifest.json').then((r) => r.json()),
+      ]);
+      studioManifests.studio = ms;
+      studioManifests.orchestra = mo;
+    }
+  }
+
+  async function loadStudioBankIntoWasm(bankKey, switchGen = false) {
+    if (!bankKey) return;
+    if (!audioCtx) await startEngine();
+    else if (!state.running && audioCtx.state === 'suspended') {
+      await audioCtx.resume(); state.running = true;
+      document.getElementById('btnStart').textContent = '⏸ PAUSE';
+      document.getElementById('btnStart').classList.add('running');
+      document.getElementById('liveDot').classList.add('on');
+    }
+    const sel = document.getElementById('selStudioBank');
+    if (sel && sel.value !== bankKey) sel.value = bankKey;
+    const status = document.getElementById('mzBankStatus');
+    if (activeStudioBank === bankKey && studioBankCache.has(bankKey)) {
+      if (switchGen) setSynthParam(0, 12, true);
+      if (status) status.textContent = `LOADED · ${studioBankCache.get(bankKey).length} REAL ZONES`;
+      return;
+    }
+    if (status) status.textContent = `LOADING ${bankKey.split(':')[1].toUpperCase()}…`;
+    await ensureStudioManifests();
+    const [folder, key] = bankKey.split(':');
+    const allZones = (studioManifests[folder] && studioManifests[folder][key]) || [];
+    if (!allZones.length) { if (status) status.textContent = 'BANK NOT FOUND'; return; }
+
+    let decodedZones = studioBankCache.get(bankKey);
+    if (!decodedZones) {
+      // Pick up to 14 evenly-spaced real recordings across pitch range (<= 2..3 semitones per zone!)
+      const maxZones = 14;
+      const picked = [];
+      if (allZones.length <= maxZones) {
+        picked.push(...allZones);
+      } else {
+        for (let i = 0; i < maxZones; i++) {
+          const idx = Math.round((i * (allZones.length - 1)) / (maxZones - 1));
+          picked.push(allZones[idx]);
+        }
+      }
+      const sustain = SUSTAIN_BANKS.has(bankKey);
+      decodedZones = (await Promise.all(picked.map(async (z) => {
+        try {
+          const resp = await fetch(`samples/${folder}/${z.file}`);
+          const arr = await resp.arrayBuffer();
+          const buf = await audioCtx.decodeAudioData(arr);
+          const n = Math.min(480000, buf.length);
+          const mono = new Float32Array(n);
+          const c0 = buf.getChannelData(0);
+          if (buf.numberOfChannels > 1) {
+            const c1 = buf.getChannelData(1);
+            for (let i = 0; i < n; i++) mono[i] = 0.5 * (c0[i] + c1[i]);
+          } else {
+            mono.set(c0.subarray(0, n));
+          }
+          return { rootMidi: z.midi, sustain, pcm: mono };
+        } catch (_) { return null; }
+      }))).filter(Boolean);
+      studioBankCache.set(bankKey, decodedZones);
+    }
+
+    sendWorklet({ type: 'mz_clear' });
+    for (const dz of decodedZones) {
+      const copy = new Float32Array(dz.pcm);
+      sendWorklet({ type: 'mz_zone', rootMidi: dz.rootMidi, sustain: dz.sustain, bank: bankKey, pcm: copy }, [copy.buffer]);
+    }
+    activeStudioBank = bankKey;
+    if (switchGen) setSynthParam(0, 12, true);
+    if (status) status.textContent = `LIVE · ${decodedZones.length} REAL STUDIO ZONES`;
+  }
+
+  document.getElementById('btnLoadStudioBank').addEventListener('click', () => {
+    loadStudioBankIntoWasm(document.getElementById('selStudioBank').value, true);
+  });
+  document.getElementById('selStudioBank').addEventListener('change', () => {
+    loadStudioBankIntoWasm(document.getElementById('selStudioBank').value, true);
+  });
+
+  async function applyPatch(patch) {
     stopRiff();
-    if (!state.running) startEngine();
+    if (!audioCtx) await startEngine();
+    else if (!state.running && audioCtx.state === 'suspended') {
+      await audioCtx.resume(); state.running = true;
+      document.getElementById('btnStart').textContent = '⏸ PAUSE';
+      document.getElementById('btnStart').classList.add('running');
+      document.getElementById('liveDot').classList.add('on');
+    }
     // Reset key extended params cleanly before applying patch overrides
-    const resets = { 2:0, 6:0.25, 7:0, 10:0, 13:0.15, 14:0.15, 15:0.08, 16:0.85, 17:0, 18:0.25, 22:0.04, 23:0.95, 27:2.4, 28:0.05, 34:0, 36:1, 37:0, 38:0.85, 40:0, 41:0, 45:0.28, 46:0.65, 49:220, 50:2600, 51:0.5, 57:18, 64:0, 65:0, 66:0, 67:128, 68:5, 69:8, 70:0, 71:2, 72:1.2, 74:0.28, 75:0.55 };
+    const resets = { 2:0, 6:0.25, 7:0, 10:0, 13:0.15, 14:0.15, 15:0.08, 16:0.85, 17:0, 18:0.25, 22:0.04, 23:0.95, 27:2.4, 28:0.05, 34:0, 36:1, 37:0, 38:0.85, 40:0, 41:0, 45:0.28, 46:0.65, 49:220, 50:2600, 51:0.5, 57:0, 64:0, 65:0, 66:0, 67:128, 68:5, 69:8, 70:0, 71:2, 72:1.2, 74:0.28, 75:0.55, 78:0, 79:0.20, 80:0.45, 81:0.20 };
     for (const [k, v] of Object.entries(resets)) setSynthParam(parseInt(k, 10), v, true);
     setSynthParam(48, patch.mp ? 1 : 0, false); syncMpBtn();
     for (const [k, v] of Object.entries(patch.sp || {})) setSynthParam(parseInt(k, 10), v, true);
@@ -1159,6 +1304,9 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       renderLanes(); pushAllLanes();
     }
     if (patch.mods) { state.modSlots = patch.mods.map((m) => ({ ...m })); renderModMatrix(); pushAllModSlots(); }
+    if (patch.studioBank) {
+      await loadStudioBankIntoWasm(patch.studioBank, false);
+    }
     if (patch.notes) {
       sendWorklet({ type: 'note_off' }); state.heldNotes.clear();
       patch.notes.forEach((m) => { state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 }); });
@@ -1224,17 +1372,30 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   document.getElementById('btnAuditionRiff').addEventListener('click', async () => {
     if (riffTimer) { stopRiff(); return; }
     if (!state.running) await startEngine();
-    const p = ALL_PRESETS[activePresetIdx] || { riff: [45, 48, 52, 55, 52, 48] };
-    const seq = (p.riff && p.riff.length) ? p.riff : [45, 48, 52, 55];
-    let step = 0;
+    const p = ALL_PRESETS[activePresetIdx] || { riff: [62, 65, 69, 67, 65, 62] };
+    const seq = (p.riff && p.riff.length) ? p.riff : [62, 65, 69, 67];
+    let step = 0, prevMidi = null;
     document.getElementById('btnAuditionRiff').textContent = '⏹ Stop Riff';
     const fire = () => {
       const m = seq[step % seq.length]; step++;
-      sendWorklet({ type: 'note_off' }); state.heldNotes.clear();
-      state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 }); refreshKeys();
+      const isLegato = Math.round(state.sp[78] || 0) >= 2;
+      if (isLegato) {
+        // True overlapping legato glide: send new note_on BEFORE releasing previous note!
+        state.heldNotes.clear(); state.heldNotes.add(m);
+        sendWorklet({ type: 'note_on', midi: m, vel: 0.92 });
+        if (prevMidi != null && prevMidi !== m) {
+          const old = prevMidi;
+          setTimeout(() => sendWorklet({ type: 'note_off', midi: old }), 45);
+        }
+        prevMidi = m;
+      } else {
+        sendWorklet({ type: 'note_off' }); state.heldNotes.clear();
+        state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 });
+      }
+      refreshKeys();
     };
     fire();
-    riffTimer = setInterval(fire, 340);
+    riffTimer = setInterval(fire, Math.round(state.sp[78] || 0) >= 2 ? 520 : 340);
   });
 
   // A/B Patch Compare!
@@ -1346,15 +1507,33 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     const whites = []; for (let i = 0; i < count; i++) if (!IS_BLACK[(startMidi + i) % 12]) whites.push(startMidi + i);
     const wPct = 100 / whites.length;
 
+    let dragMidi = null;
     const press = (m, ev, el) => {
       if (!state.running) startEngine();
       const r = el.getBoundingClientRect();
       const slide = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
-      if (state.hold && state.heldNotes.has(m)) {
+      const isMono = Math.round(state.sp[78] || 0) >= 2;
+      if (state.hold && state.heldNotes.has(m) && !isMono) {
         state.heldNotes.delete(m); sendWorklet({ type: 'note_off', midi: m });
       } else {
+        if (isMono) state.heldNotes.clear();
         state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92, slide, press: slide * 0.6 });
       }
+      dragMidi = m;
+      refreshKeys();
+    };
+    const enterKey = (m, ev, el) => {
+      if (!ev.buttons || dragMidi === m) return;
+      // Smooth drag-to-glissando across keys!
+      const prev = dragMidi;
+      dragMidi = m;
+      const r = el.getBoundingClientRect();
+      const slide = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+      const isMono = Math.round(state.sp[78] || 0) >= 2;
+      if (isMono) state.heldNotes.clear();
+      state.heldNotes.add(m);
+      sendWorklet({ type: 'note_on', midi: m, vel: 0.90, slide, press: slide * 0.6 });
+      if (prev != null && !state.hold) { state.heldNotes.delete(prev); sendWorklet({ type: 'note_off', midi: prev }); }
       refreshKeys();
     };
     const moveMpe = (m, ev, el) => {
@@ -1363,7 +1542,10 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       const slide = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
       sendWorklet({ type: 'mpe_expr', midi: m, bend: 0, slide, press: slide * 0.7 });
     };
-    const rel = (m) => { if (!state.hold) { state.heldNotes.delete(m); sendWorklet({ type: 'note_off', midi: m }); refreshKeys(); } };
+    const rel = (m) => {
+      dragMidi = null;
+      if (!state.hold) { state.heldNotes.delete(m); sendWorklet({ type: 'note_off', midi: m }); refreshKeys(); }
+    };
 
     let wIdx = 0;
     for (let i = 0; i < count; i++) {
@@ -1372,6 +1554,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
       if (!IS_BLACK[pc]) { el.className = 'key-w'; el.textContent = pc === 0 ? `C${oct}` : NOTE_NAMES[pc]; wIdx++; }
       else { el.className = 'key-b'; el.style.left = `calc(${wIdx * wPct}% - 1.55%)`; el.textContent = NOTE_NAMES[pc]; }
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); press(m, e, el); });
+      el.addEventListener('pointerenter', (e) => enterKey(m, e, el));
       el.addEventListener('pointermove', (e) => moveMpe(m, e, el));
       el.addEventListener('pointerup', (e) => { e.stopPropagation(); rel(m); });
       piano.appendChild(el); keyEls.set(m, el);
@@ -1380,6 +1563,13 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     refreshKeys();
   }
   buildPiano();
+
+  document.getElementById('btnQuickGlide').addEventListener('click', () => {
+    const next = (Math.round(state.sp[78] || 0) + 1) % 4;
+    setSynthParam(78, next, true);
+    if (next > 0 && state.sp[57] < 30) setSynthParam(57, 130, true);
+  });
+  syncQuickGlideBtn();
 
   const btnHold = document.getElementById('btnHold');
   btnHold.addEventListener('click', () => {

@@ -212,6 +212,20 @@ class AetherShipWorklet extends AudioWorkletProcessor {
             this.port.postMessage({ type: 'sample_loaded', frames: n });
           }
           break;
+        case 'mz_clear':
+          if (w.aether_mz_clear) w.aether_mz_clear();
+          break;
+        case 'mz_zone':
+          if (w.aether_mz_staging_ptr && w.aether_mz_commit_zone && m.pcm) {
+            const ptr = w.aether_mz_staging_ptr();
+            const maxN = 480000;
+            const n = Math.min(maxN, m.pcm.length);
+            const dst = new Float32Array(this.mem.buffer, ptr, n);
+            dst.set(m.pcm.subarray(0, n));
+            const cnt = w.aether_mz_commit_zone(n, +m.rootMidi, m.sustain ? 1 : 0);
+            this.port.postMessage({ type: 'mz_loaded', count: cnt, bank: m.bank || '' });
+          }
+          break;
         case 'comp_preset':
           if (w.aether_comp_load_preset) w.aether_comp_load_preset(m.id | 0);
           break;

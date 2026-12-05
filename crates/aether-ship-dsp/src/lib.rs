@@ -2267,6 +2267,12 @@ fn eng() -> &'static mut AetherShipEngine {
 #[no_mangle] pub extern "C" fn aether_entities_ptr() -> *const f32 { eng().entity_xy.as_ptr() }
 #[no_mangle] pub extern "C" fn aether_sample_buf_ptr() -> *mut f32 { eng().modular.sampler.buf.as_mut_ptr() }
 #[no_mangle] pub extern "C" fn aether_sample_set_len(n: u32) { eng().modular.sampler.set_len(n as usize); }
+#[no_mangle] pub extern "C" fn aether_mz_clear() { eng().modular.mz_sampler.clear(); }
+#[no_mangle] pub extern "C" fn aether_mz_staging_ptr() -> *mut f32 { eng().modular.mz_sampler.staging.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn aether_mz_commit_zone(len: u32, root_midi: f32, sustain: u32) -> u32 {
+    eng().modular.mz_sampler.commit_zone(len as usize, root_midi, sustain != 0) as u32
+}
+#[no_mangle] pub extern "C" fn aether_mz_zone_count() -> u32 { eng().modular.mz_sampler.zone_count() as u32 }
 #[no_mangle] pub extern "C" fn aether_synth_param(idx: u32, val: f32) {
     let i = idx as usize;
     if i < modular_synth::NUM_SYNTH_PARAMS && val.is_finite() { eng().modular.p[i] = val; }
@@ -2967,6 +2973,64 @@ mod tests {
             let us = t0.elapsed().as_secs_f64() * 1e6 / 375.0;
             println!("ORCHESTRAL SONG PRESET {} PERF: {:.1} us/block ({:.1}% CPU, {:.2}x RT) | peak={:.3}", pid, us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), pk);
             assert!(pk > 0.08 && pk <= 0.99, "Orchestral preset {} peak {}", pid, pk);
+        }
+    }
+
+    #[test]
+    fn test_legato_glide_and_multizone_sampler_and_realistic_strings() {
+        let mut syn = crate::modular_synth::AetherModularSynth::new(48_000.0);
+        // Load two synthetic studio-like zones (C4=60, A4=69)
+        for i in 0..24_000 {
+            let t = i as f32 / 48_000.0;
+            syn.mz_sampler.staging[i] = (2.0 * core::f32::consts::PI * 261.63 * t).sin() * 0.7;
+        }
+        assert_eq!(syn.mz_sampler.commit_zone(24_000, 60.0, true), 1);
+        for i in 0..24_000 {
+            let t = i as f32 / 48_000.0;
+            syn.mz_sampler.staging[i] = (2.0 * core::f32::consts::PI * 440.0 * t).sin() * 0.7;
+        }
+        assert_eq!(syn.mz_sampler.commit_zone(24_000, 69.0, true), 2);
+
+        // Configure Generator 12 (Real Multi-Zone Sampler) + Mono Legato Glide (mode 2, 180ms)
+        syn.p[0] = 12.0; syn.p[78] = 2.0; syn.p[57] = 180.0; syn.p[79] = 0.35; syn.p[80] = 0.65;
+        syn.note_on(60.0);
+        let mut energy_mz = 0.0f32;
+        for _ in 0..8000 {
+            let (l, r, _, _) = syn.tick();
+            assert!(l.is_finite() && r.is_finite());
+            energy_mz += l * l + r * r;
+        }
+        assert!(energy_mz > 1.0, "Real Multi-Zone Sampler must produce strong stereo output");
+
+        // Trigger overlapping higher note -> true legato glide without dropout!
+        syn.note_on(69.0);
+        let mut energy_glide = 0.0f32;
+        for _ in 0..8000 {
+            let (l, r, _, _) = syn.tick();
+            assert!(l.is_finite() && r.is_finite());
+            energy_glide += l * l + r * r;
+        }
+        assert!(energy_glide > 1.0, "Legato glide must stay smooth & loud");
+        // Release top note while bottom still held -> glides back to 60!
+        syn.note_off_midi(69.0);
+        for _ in 0..4000 {
+            let (l, r, _, _) = syn.tick();
+            assert!(l.is_finite() && r.is_finite());
+        }
+        syn.note_off_midi(60.0);
+
+        // Test upgraded physical BowedStringVoice (Gen 7) & Vintage CS-80 Strings (Gen 13)
+        for gen in [7.0f32, 13.0f32] {
+            syn.p[0] = gen; syn.p[5] = 0.72; syn.p[78] = 1.0; syn.p[57] = 120.0;
+            syn.note_on(62.0);
+            let mut e = 0.0f32;
+            for _ in 0..12_000 {
+                let (l, r, _, _) = syn.tick();
+                assert!(l.is_finite() && r.is_finite());
+                e += l * l + r * r;
+            }
+            assert!(e > 1.0, "Generator {} must produce lush output", gen);
+            syn.note_off();
         }
     }
 }

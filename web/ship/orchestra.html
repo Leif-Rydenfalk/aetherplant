@@ -216,6 +216,9 @@
         <div class="row"><label>Hall Convolution Wet</label><input type="range" id="pRevWet" min="0" max="1" step="0.01" value="0.48" /><span class="val" id="vRevWet">0.48</span></div>
         <div class="row"><label>Hall Pre-Delay (ms)</label><input type="range" id="pPreDel" min="0" max="65" step="1" value="22" /><span class="val" id="vPreDel">22ms</span></div>
         <div class="row"><label>Hall Warmth (LP Hz)</label><input type="range" id="pTone" min="1800" max="16000" step="100" value="11500" /><span class="val" id="vTone">11500</span></div>
+        <div class="row"><label>〰 Legato Glide (ms)</label><input type="range" id="pGlide" min="0" max="550" step="5" value="140" /><span class="val" id="vGlide">140ms</span></div>
+        <div class="row"><label>🎻 Divisi Ensemble</label><input type="range" id="pDivisi" min="0" max="1" step="0.02" value="0.45" /><span class="val" id="vDivisi">0.45</span></div>
+        <div class="row"><label>〰 Human Vibrato</label><input type="range" id="pVib" min="0" max="1" step="0.02" value="0.32" /><span class="val" id="vVib">0.32</span></div>
         <div class="row"><label>Analog Tape Warmth</label><input type="range" id="pDrive" min="0" max="1" step="0.01" value="0.16" /><span class="val" id="vDrive">0.16</span></div>
         <div class="row"><label>Stereo Delay Send</label><input type="range" id="pDel" min="0" max="0.6" step="0.01" value="0.14" /><span class="val" id="vDel">0.14</span></div>
         <div class="row"><label>Tempo Scale (BPM)</label><input type="range" id="pTempo" min="0.6" max="1.5" step="0.02" value="1.00" /><span class="val" id="vTempo">1.00×</span></div>
@@ -228,12 +231,13 @@
   <div class="kbd-deck">
     <div class="kbd-ctrl">
       <div class="kbd-ctrl-row">
-        <button id="btnSustain" class="mini active">🦶 Damper Sustain: ON</button>
+        <button id="btnLegato" class="mini active" title="Smooth real violin/cello fingerboard note gliding">〰 Legato Glide: ON</button>
+        <button id="btnSustain" class="mini active">🦶 Sustain: ON</button>
         <button id="btnOctDown" class="mini">Oct −</button>
         <span class="badge" id="octBadge">OCT 3</span>
         <button id="btnOctUp" class="mini">Oct +</button>
       </div>
-      <div class="kbd-hint">Click any orchestral section on stage to play it live · Keys Z–M &amp; Q–U · Hardware MIDI auto-connects!</div>
+      <div class="kbd-hint">Click or DRAG horizontally across keys to GLIDE real studio violin/cello/horn · Click stage sections · MIDI live!</div>
     </div>
     <div class="piano" id="piano"></div>
   </div>
@@ -379,6 +383,10 @@
     selSong: 0,
     playing: false,
     sustain: true,
+    legato: true,
+    glideMs: 140,
+    divisi: 0.45,
+    vibrato: 0.32,
     octave: 3,
     tempoScale: 1.0,
     curBeat: 0,
@@ -470,13 +478,25 @@
       const d = Math.abs(zones[i].midi - midi);
       if (d < bd) { bd = d; best = zones[i]; }
     }
-    return { url: `samples/${info.bank}/${best.file}`, semi: midi - best.midi };
+    return { url: `samples/${info.bank}/${best.file}`, rootMidi: best.midi, semi: midi - best.midi };
   }
 
+  function findZeroLoop(buf) {
+    const ch = buf.getChannelData(0), n = ch.length;
+    if (n < 4096) return { ls: 0, le: buf.duration };
+    let ls = Math.floor(n * 0.28), le = Math.floor(n * 0.78);
+    const lim = Math.min(4096, Math.floor(n * 0.12));
+    for (let i = ls; i < Math.min(n - 2, ls + lim); i++) { if (ch[i] <= 0 && ch[i + 1] > 0) { ls = i; break; } }
+    for (let i = Math.max(ls + 1024, le - lim); i < Math.min(n - 2, le); i++) { if (ch[i] <= 0 && ch[i + 1] > 0) { le = i; break; } }
+    return { ls: ls / buf.sampleRate, le: le / buf.sampleRate };
+  }
+
+  const loopCache = new Map();
   async function getSampleBuf(url) {
     if (state.bufCache.has(url)) return state.bufCache.get(url);
     const p = fetch(url).then((r) => r.arrayBuffer()).then((arr) => ac.decodeAudioData(arr)).then((buf) => {
       state.bufCache.set(url, buf);
+      loopCache.set(url, findZeroLoop(buf));
       document.getElementById('cacheBadge').textContent = `${state.bufCache.size} real studio buffers decoded`;
       return buf;
     });
@@ -492,28 +512,68 @@
     const z = findZone(instId, midi);
     if (!z) return null;
     const buf = await getSampleBuf(z.url);
+    const lp = loopCache.get(z.url) || { ls: 0.2, le: Math.max(0.5, buf.duration - 0.1) };
     const t0 = when != null ? Math.max(ac.currentTime + 0.005, when) : ac.currentTime + 0.005;
 
-    const src = ac.createBufferSource();
-    src.buffer = buf;
-    src.playbackRate.value = Math.pow(2, z.semi / 12);
+    const isEnsemble = info.sustain && (state.divisi > 0.12 || instId === 'string_ensemble_1');
+    const layers = isEnsemble ? [
+      { det: 0, off: 0, pan: info.pan, g: 0.62 },
+      { det: -6.5 * Math.max(0.35, state.divisi), off: 0.016, pan: Math.max(-0.92, info.pan - 0.28 * Math.max(0.4, state.divisi)), g: 0.44 },
+      { det: +6.8 * Math.max(0.35, state.divisi), off: 0.031, pan: Math.min(0.92, info.pan + 0.28 * Math.max(0.4, state.divisi)), g: 0.44 },
+    ] : [{ det: 0, off: 0, pan: info.pan, g: 1.0 }];
 
-    const g = ac.createGain();
-    const peakGain = Math.max(0.02, vel * (state.secVol[instId] ?? 0.85) * 0.55);
-    const atk = info.sustain ? 0.035 : 0.004;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peakGain, t0 + atk);
+    // Dynamic bow-swell filter on sustained bowed strings/horns!
+    const filt = ac.createBiquadFilter();
+    filt.type = 'lowpass';
+    if (info.sustain) {
+      filt.frequency.setValueAtTime(1900, t0);
+      filt.frequency.exponentialRampToValueAtTime(11500, t0 + Math.min(0.45, Math.max(0.08, durSec * 0.35)));
+    } else {
+      filt.frequency.value = 18000;
+    }
+
+    let vibOsc = null, vibGain = null;
+    if (info.sustain && state.vibrato > 0.02) {
+      vibOsc = ac.createOscillator(); vibOsc.frequency.value = 5.15;
+      vibGain = ac.createGain();
+      vibGain.gain.setValueAtTime(0.0001, t0);
+      vibGain.gain.setValueAtTime(0.0001, t0 + 0.16);
+      vibGain.gain.linearRampToValueAtTime(state.vibrato * 22, t0 + 0.55);
+      vibOsc.connect(vibGain);
+      vibOsc.start(t0);
+      vibOsc.stop(t0 + Math.max(0.08, durSec) + (info.release || 0.9) + 0.2);
+    }
+
+    const baseRate = Math.pow(2, z.semi / 12);
+    const peakGain = Math.max(0.02, vel * (state.secVol[instId] ?? 0.85) * 0.56);
+    const atk = info.sustain ? 0.045 : 0.004;
     const holdEnd = t0 + Math.max(0.08, durSec);
     const rel = info.release || 0.9;
-    g.gain.setValueAtTime(peakGain, holdEnd);
-    g.gain.exponentialRampToValueAtTime(0.0001, holdEnd + rel);
 
-    const panner = ac.createStereoPanner();
-    panner.pan.value = info.pan;
-
-    src.connect(g); g.connect(panner); panner.connect(dryBus);
-    src.start(t0);
-    src.stop(holdEnd + rel + 0.05);
+    const srcs = [];
+    for (const ly of layers) {
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = baseRate;
+      src.detune.value = ly.det;
+      if (info.sustain && lp.le > lp.ls + 0.25) {
+        src.loop = true; src.loopStart = lp.ls; src.loopEnd = lp.le;
+      }
+      if (vibGain) vibGain.connect(src.detune);
+      const g = ac.createGain();
+      const lt0 = t0 + ly.off;
+      g.gain.setValueAtTime(0.0001, lt0);
+      g.gain.linearRampToValueAtTime(peakGain * ly.g, lt0 + atk);
+      g.gain.setValueAtTime(peakGain * ly.g, Math.max(lt0 + atk + 0.01, holdEnd));
+      g.gain.exponentialRampToValueAtTime(0.0001, holdEnd + rel);
+      const panner = ac.createStereoPanner();
+      panner.pan.value = ly.pan;
+      src.connect(g); g.connect(panner); panner.connect(filt);
+      src.start(lt0);
+      src.stop(holdEnd + rel + 0.08);
+      srcs.push(src);
+    }
+    filt.connect(dryBus);
 
     // Visual stage glow!
     const delayMs = Math.max(0, (t0 - ac.currentTime) * 1000);
@@ -521,7 +581,136 @@
       state.secGlow[instId] = 1.0;
       state.pulses.push({ x: info.sx, y: info.sy, col: info.col, t: 0 });
     }, delayMs);
-    return { src, g };
+    return { srcs, filt };
+  }
+
+  // ---------------- LIVE MONO LEGATO GLIDING ENGINE FOR KEYBOARD & MIDI! ----------------
+  let liveLegatoVoice = null;
+  const liveHeldStack = [];
+  let dragKeyMidi = null;
+
+  function stopLiveLegato(fast = false) {
+    if (!liveLegatoVoice || !ac) return;
+    const v = liveLegatoVoice;
+    liveLegatoVoice = null;
+    const now = ac.currentTime;
+    const rel = fast ? 0.09 : (INST_MAP[v.instId]?.release || 0.75);
+    try {
+      v.masterEnv.gain.cancelScheduledValues(now);
+      v.masterEnv.gain.setValueAtTime(Math.max(0.0001, v.masterEnv.gain.value), now);
+      v.masterEnv.gain.exponentialRampToValueAtTime(0.0001, now + rel);
+      v.srcs.forEach((s) => { try { s.stop(now + rel + 0.06); } catch (_) {} });
+      if (v.vibOsc) try { v.vibOsc.stop(now + rel + 0.06); } catch (_) {}
+    } catch (_) {}
+  }
+
+  async function liveNoteOn(midi, vel = 0.90) {
+    await ensureAudio();
+    const instId = state.selInst;
+    const info = INST_MAP[instId];
+    if (!state.legato || !info.sustain) {
+      triggerRealNote(instId, midi, vel, state.sustain ? 2.6 : 0.75);
+      return;
+    }
+    const idx = liveHeldStack.indexOf(midi);
+    if (idx >= 0) liveHeldStack.splice(idx, 1);
+    liveHeldStack.push(midi);
+
+    // If a sustained real studio voice is ALREADY singing on the same instrument -> GLIDE smoothly!
+    if (liveLegatoVoice && liveLegatoVoice.instId === instId && Math.abs(midi - liveLegatoVoice.rootMidi) <= 14) {
+      const now = ac.currentTime;
+      const gSec = Math.max(0.012, state.glideMs * 0.001);
+      const targetRate = Math.pow(2, (midi - liveLegatoVoice.rootMidi) / 12);
+      liveLegatoVoice.srcs.forEach((s) => {
+        s.playbackRate.cancelScheduledValues(now);
+        s.playbackRate.setValueAtTime(Math.max(0.1, s.playbackRate.value), now);
+        s.playbackRate.exponentialRampToValueAtTime(targetRate, now + gSec);
+      });
+      liveLegatoVoice.curMidi = midi;
+      state.secGlow[instId] = 1.0;
+      state.pulses.push({ x: info.sx, y: info.sy, col: info.col, t: 0 });
+      return;
+    }
+
+    // Start fresh sustained looping real studio voice with optional glide from previous note!
+    const prevMidi = liveLegatoVoice ? liveLegatoVoice.curMidi : midi;
+    stopLiveLegato(true);
+    const z = findZone(instId, midi);
+    if (!z) return;
+    const buf = await getSampleBuf(z.url);
+    const lp = loopCache.get(z.url) || { ls: 0.2, le: Math.max(0.5, buf.duration - 0.1) };
+    const now = ac.currentTime + 0.004;
+    const gSec = Math.max(0.012, state.glideMs * 0.001);
+    const startRate = Math.pow(2, (prevMidi - z.rootMidi) / 12);
+    const targetRate = Math.pow(2, (midi - z.rootMidi) / 12);
+
+    const masterEnv = ac.createGain();
+    const peakGain = Math.max(0.04, vel * (state.secVol[instId] ?? 0.85) * 0.58);
+    masterEnv.gain.setValueAtTime(0.0001, now);
+    masterEnv.gain.linearRampToValueAtTime(peakGain, now + 0.055);
+
+    const filt = ac.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(1850, now);
+    filt.frequency.exponentialRampToValueAtTime(12500, now + 0.35);
+
+    let vibOsc = null, vibGain = null;
+    if (state.vibrato > 0.02) {
+      vibOsc = ac.createOscillator(); vibOsc.frequency.value = 5.15;
+      vibGain = ac.createGain();
+      vibGain.gain.setValueAtTime(0.0001, now);
+      vibGain.gain.setValueAtTime(0.0001, now + 0.16);
+      vibGain.gain.linearRampToValueAtTime(state.vibrato * 24, now + 0.52);
+      vibOsc.connect(vibGain); vibOsc.start(now);
+    }
+
+    const isEns = state.divisi > 0.12 || instId === 'string_ensemble_1';
+    const layers = isEns ? [
+      { det: 0, off: 0, pan: info.pan, g: 0.62 },
+      { det: -6.5 * Math.max(0.35, state.divisi), off: 0.015, pan: Math.max(-0.92, info.pan - 0.28 * Math.max(0.4, state.divisi)), g: 0.44 },
+      { det: +6.8 * Math.max(0.35, state.divisi), off: 0.029, pan: Math.min(0.92, info.pan + 0.28 * Math.max(0.4, state.divisi)), g: 0.44 },
+    ] : [{ det: 0, off: 0, pan: info.pan, g: 1.0 }];
+
+    const srcs = [];
+    for (const ly of layers) {
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.detune.value = ly.det;
+      src.playbackRate.setValueAtTime(startRate, now);
+      if (Math.abs(prevMidi - midi) > 0.1) src.playbackRate.exponentialRampToValueAtTime(targetRate, now + gSec);
+      if (lp.le > lp.ls + 0.25) { src.loop = true; src.loopStart = lp.ls; src.loopEnd = lp.le; }
+      if (vibGain) vibGain.connect(src.detune);
+      const lg = ac.createGain(); lg.gain.value = ly.g;
+      const panner = ac.createStereoPanner(); panner.pan.value = ly.pan;
+      src.connect(lg); lg.connect(panner); panner.connect(filt);
+      src.start(now + ly.off);
+      srcs.push(src);
+    }
+    filt.connect(masterEnv); masterEnv.connect(dryBus);
+    liveLegatoVoice = { instId, rootMidi: z.rootMidi, curMidi: midi, srcs, masterEnv, filt, vibOsc };
+    state.secGlow[instId] = 1.0;
+    state.pulses.push({ x: info.sx, y: info.sy, col: info.col, t: 0 });
+  }
+
+  function liveNoteOff(midi) {
+    const idx = liveHeldStack.indexOf(midi);
+    if (idx >= 0) liveHeldStack.splice(idx, 1);
+    if (!liveLegatoVoice || !ac) return;
+    if (liveHeldStack.length > 0) {
+      // Glide smoothly BACK down to the still-held note!
+      const backMidi = liveHeldStack[liveHeldStack.length - 1];
+      const now = ac.currentTime;
+      const gSec = Math.max(0.012, state.glideMs * 0.001);
+      const targetRate = Math.pow(2, (backMidi - liveLegatoVoice.rootMidi) / 12);
+      liveLegatoVoice.srcs.forEach((s) => {
+        s.playbackRate.cancelScheduledValues(now);
+        s.playbackRate.setValueAtTime(Math.max(0.1, s.playbackRate.value), now);
+        s.playbackRate.exponentialRampToValueAtTime(targetRate, now + gSec);
+      });
+      liveLegatoVoice.curMidi = backMidi;
+    } else {
+      stopLiveLegato(false);
+    }
   }
 
   async function preloadSong(song) {
@@ -632,6 +821,9 @@
   document.getElementById('pRevWet').addEventListener('input', (e) => { const v = +e.target.value; document.getElementById('vRevWet').textContent = v.toFixed(2); if (revSend) revSend.gain.value = v; });
   document.getElementById('pPreDel').addEventListener('input', (e) => { const v = +e.target.value; document.getElementById('vPreDel').textContent = Math.round(v) + 'ms'; if (preDelay) preDelay.delayTime.value = v * 0.001; });
   document.getElementById('pTone').addEventListener('input', (e) => { const v = +e.target.value; document.getElementById('vTone').textContent = Math.round(v); if (revTone) revTone.frequency.value = v; });
+  document.getElementById('pGlide').addEventListener('input', (e) => { state.glideMs = +e.target.value; document.getElementById('vGlide').textContent = Math.round(state.glideMs) + 'ms'; });
+  document.getElementById('pDivisi').addEventListener('input', (e) => { state.divisi = +e.target.value; document.getElementById('vDivisi').textContent = state.divisi.toFixed(2); });
+  document.getElementById('pVib').addEventListener('input', (e) => { state.vibrato = +e.target.value; document.getElementById('vVib').textContent = state.vibrato.toFixed(2); });
   document.getElementById('pDrive').addEventListener('input', (e) => { const v = +e.target.value; document.getElementById('vDrive').textContent = v.toFixed(2); if (shaper) shaper.curve = makeTapeCurve(v); });
   document.getElementById('pDel').addEventListener('input', (e) => { const v = +e.target.value; document.getElementById('vDel').textContent = v.toFixed(2); if (delSend) delSend.gain.value = v; });
   document.getElementById('pTempo').addEventListener('input', (e) => { state.tempoScale = +e.target.value; document.getElementById('vTempo').textContent = state.tempoScale.toFixed(2) + '×'; });
@@ -688,18 +880,48 @@
       else { el.className = 'key-b'; el.style.left = `calc(${wi * wPct}% - 1.38%)`; el.textContent = NAMES[pc]; }
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation(); el.classList.add('down');
-        triggerRealNote(state.selInst, m, 0.90, state.sustain ? 2.6 : 0.7);
+        dragKeyMidi = m;
+        liveNoteOn(m, 0.90);
       });
-      el.addEventListener('pointerup', () => el.classList.remove('down'));
-      el.addEventListener('pointerleave', () => el.classList.remove('down'));
+      el.addEventListener('pointerenter', (e) => {
+        if (!e.buttons || dragKeyMidi === m) return;
+        const prev = dragKeyMidi;
+        dragKeyMidi = m;
+        el.classList.add('down');
+        liveNoteOn(m, 0.88);
+        if (prev != null) {
+          const pel = keyEls.get(prev); if (pel) pel.classList.remove('down');
+          liveNoteOff(prev);
+        }
+      });
+      el.addEventListener('pointerup', () => {
+        el.classList.remove('down');
+        dragKeyMidi = null;
+        liveNoteOff(m);
+      });
+      el.addEventListener('pointerleave', (e) => {
+        if (!e.buttons) { el.classList.remove('down'); }
+      });
       piano.appendChild(el); keyEls.set(m, el);
     }
     document.getElementById('octBadge').textContent = `OCT ${state.octave}`;
   }
   buildKbd();
+  window.addEventListener('pointerup', () => {
+    if (dragKeyMidi != null) {
+      const el = keyEls.get(dragKeyMidi); if (el) el.classList.remove('down');
+      liveNoteOff(dragKeyMidi);
+      dragKeyMidi = null;
+    }
+  });
+  document.getElementById('btnLegato').addEventListener('click', (e) => {
+    state.legato = !state.legato; e.target.classList.toggle('active', state.legato);
+    e.target.textContent = state.legato ? '〰 Legato Glide: ON' : '〰 Legato Glide: OFF';
+    if (!state.legato) stopLiveLegato(true);
+  });
   document.getElementById('btnSustain').addEventListener('click', (e) => {
     state.sustain = !state.sustain; e.target.classList.toggle('active', state.sustain);
-    e.target.textContent = state.sustain ? '🦶 Damper Sustain: ON' : '🦶 Damper Sustain: OFF';
+    e.target.textContent = state.sustain ? '🦶 Sustain: ON' : '🦶 Sustain: OFF';
   });
   document.getElementById('btnOctDown').addEventListener('click', () => { state.octave = Math.max(1, state.octave - 1); buildKbd(); });
   document.getElementById('btnOctUp').addEventListener('click', () => { state.octave = Math.min(5, state.octave + 1); buildKbd(); });
@@ -711,12 +933,16 @@
     if (k in KM) {
       const m = (state.octave + 1) * 12 + KM[k];
       const el = keyEls.get(m); if (el) el.classList.add('down');
-      triggerRealNote(state.selInst, m, 0.90, state.sustain ? 2.4 : 0.7);
+      liveNoteOn(m, 0.90);
     }
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
-    if (k in KM) { const el = keyEls.get((state.octave + 1) * 12 + KM[k]); if (el) el.classList.remove('down'); }
+    if (k in KM) {
+      const m = (state.octave + 1) * 12 + KM[k];
+      const el = keyEls.get(m); if (el) el.classList.remove('down');
+      liveNoteOff(m);
+    }
   });
   if (navigator.requestMIDIAccess) {
     navigator.requestMIDIAccess().then((acc) => {
@@ -726,7 +952,8 @@
           c++;
           inp.onmidimessage = (e) => {
             const [st, d1, d2] = e.data;
-            if ((st & 0xf0) === 0x90 && d2 > 0) triggerRealNote(state.selInst, d1, d2 / 127, state.sustain ? 2.6 : 0.9);
+            if ((st & 0xf0) === 0x90 && d2 > 0) liveNoteOn(d1, d2 / 127);
+            else if ((st & 0xf0) === 0x80 || ((st & 0xf0) === 0x90 && d2 === 0)) liveNoteOff(d1);
           };
         });
         document.getElementById('midiBadge').textContent = c > 0 ? `MIDI: ${c} DEV LIVE` : 'MIDI: READY';
