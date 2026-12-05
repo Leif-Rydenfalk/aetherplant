@@ -644,7 +644,7 @@ def _run_rust_safe_html(raw_html: str) -> tuple[str, str]:
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(here, "..", "bin", "aether-safe-html"),
-        os.path.expanduser("~/dev/emberwild-soundlab/bin/aether-safe-html"),
+        os.path.expanduser("~/dev/aetherplant/web/ship/bin/aether-safe-html"),
         os.path.expanduser("~/dev/aetherplant/web/ship/bin/aether-safe-html"),
     ]
     for bin_path in candidates:

@@ -655,7 +655,7 @@ def _resolve_samples_root() -> Path:
     here = Path(__file__).resolve().parent
     candidates = [
         here.parent / "samples",
-        Path.home() / "dev" / "emberwild-soundlab" / "samples",
+        Path.home() / "dev" / "aetherplant" / "web" / "samples",
         Path.home() / "dev" / "aetherplant" / "web" / "samples",
     ]
     for c in candidates:
