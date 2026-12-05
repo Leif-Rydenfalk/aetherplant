@@ -82,7 +82,7 @@
   .tr-bot input[type="range"] { flex: 1; accent-color: var(--amber); margin: 0; }
 
   /* Center: Pure Arrangement View */
-  .center-col { display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; overflow: hidden; min-height: 0; }
+  .center-col { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px; overflow: hidden; min-height: 0; }
   .arr-banner {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     background: linear-gradient(90deg, rgba(234,179,8,0.12), rgba(56,189,248,0.08));
@@ -408,7 +408,7 @@
 
   let autoSaveTimer = null;
   let _suppressHistoryRecord = false;
-  let _trackFilterCat = 'all', _trackFilterQuery = '';
+  let _trackFilterCat = 'All', _trackFilterQuery = '';
   let _specCtrl = null, _metroCtrl = null, _monCtrl = null, _lufsCtrl = null;
 
   function getSerializableProject() {
@@ -571,7 +571,7 @@
     const list = $('trackList');
     list.innerHTML = '';
     const visibleTracks = window.AetherProUX?.filterTracks
-      ? window.AetherProUX.filterTracks(state.tracks, { category: _trackFilterCat, query: _trackFilterQuery })
+      ? window.AetherProUX.filterTracks(state.tracks, _trackFilterQuery, _trackFilterCat || 'All')
       : state.tracks;
     $('trackCnt').textContent = `${visibleTracks.length}/${state.tracks.length} TRACKS`;
     visibleTracks.forEach((tr) => {
@@ -1495,7 +1495,7 @@
       if (window.AetherProUX.mountTrackFilterBar && $('trackFilterHost')) {
         window.AetherProUX.mountTrackFilterBar($('trackFilterHost'), {
           onFilter: ({ category, query }) => {
-            _trackFilterCat = category || 'all';
+            _trackFilterCat = (!category || category === 'all') ? 'All' : category;
             _trackFilterQuery = query || '';
             renderTrackList();
           },
