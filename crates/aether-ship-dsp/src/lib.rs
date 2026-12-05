@@ -6,6 +6,12 @@
 //! composer + 4-layer physical reverb/resonance + non-pumping human-ear loudness adaptation.
 
 use core::f32::consts::PI;
+use core::cell::UnsafeCell;
+
+pub mod conv;
+pub mod fx;
+use conv::{CONV_BLOCK, BODY_PARTS, BOOTH_PARTS, ROOM_PARTS, NUM_SPACE_BANKS, StereoIrBank, StereoUpols, synth_physical_ir};
+use fx::{Binaural3D, CinemaEqWidth, HullLife, ShimmerHalo, SpaceChorus, warm_tape_sat};
 
 const TAU: f32 = 2.0 * PI;
 const MAX_BLOCK: usize = 512;
@@ -139,8 +145,10 @@ impl DelayLine {
         rd
     }
     #[inline(always)]
+    #[allow(dead_code)]
     fn read(&self) -> f32 { self.buf[self.idx] }
     #[inline(always)]
+    #[allow(dead_code)]
     fn write_adv(&mut self, x: f32) {
         self.buf[self.idx] = x;
         self.idx += 1;
@@ -436,6 +444,7 @@ impl TerminalSwarm100 {
 // ============================================================================
 
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 struct RoomDef {
     x0: f32, z0: f32, x1: f32, z1: f32,
     rt60: f32, steel: f32, stowage: f32, lp_hz: f32,
@@ -542,12 +551,30 @@ pub const P_AGC_STRENGTH: usize = 28;  // Human-Brain Auditory Adaptation (0..1)
 pub const P_DOORS_SEALED: usize = 29;
 pub const P_MODE_3D: usize = 30;       // 0 = 2D, 1 = 3D
 pub const P_MASTER_VOL: usize = 31;
+// v2 Real-Time Partitioned FFT Convolution, 3D Binaural & Modular FX Rack (32..47)
+pub const P_CONV_ROOM_MIX: usize = 32;     // Multi-Room Morphing FFT Convolution Wet
+pub const P_CONV_BODY_MIX: usize = 33;     // Object/Console Chassis Frame Convolution
+pub const P_CONV_IR_OVERRIDE: usize = 34;  // 0=Auto 3D Morph, 1..6=Lock/Blend Room/Cathedral IR
+pub const P_CONV_PRE_DELAY_MS: usize = 35; // Convolution Pre-Delay (0..45 ms)
+pub const P_CONV_DAMP: usize = 36;         // Convolution HF Air/Wall Absorption
+pub const P_FX_SHIMMER: usize = 37;        // Dual-Grain Cosmic Shimmer Halo (+12st / +7st)
+pub const P_FX_TAPE_DRIVE: usize = 38;     // Warm Eardrum & Console Tape Saturation
+pub const P_FX_MOD_DEPTH: usize = 39;      // 360° Space Diffusion Chorus Breath
+pub const P_FX_WIDTH: usize = 40;          // Stereo Mid/Side Width (0.4..1.8)
+pub const P_FX_SUB_WARMTH: usize = 41;     // Cinema Sub-Warmth Low Shelf
+pub const P_FX_AIR_SILK: usize = 42;       // Cinema Air-Silk High Shelf
+pub const P_3D_ITD_STRENGTH: usize = 43;   // 3D Binaural ITD + Elevation Floor/Ceiling Bounce
+pub const P_HULL_CREAK: usize = 44;        // Thermal Vacuum Hull Groans & Deep Living Ship
+pub const P_FX_BYPASS_MASK: usize = 45;    // Bitmask to live A/B bypass any layer
+pub const P_CONV_DECAY_SCALE: usize = 46;  // Live FFT IR Decay Stretch (0.4..1.8)
+pub const P_SPACE_FEEL: usize = 47;        // Master Ambience Depth / Wetness Feel
+pub const NUM_PARAMS: usize = 48;
 
 pub struct AetherShipEngine {
     sr: f32,
     t: f32,
     rng: Rng,
-    pub params: [f32; 32],
+    pub params: [f32; NUM_PARAMS],
     // Player 3D pose (normalized 0..1 x, 0..1 y height, 0..1 z depth) + yaw rad
     pub px: f32,
     pub py: f32,
@@ -622,18 +649,52 @@ pub struct AetherShipEngine {
     bed_rms_sq: f32,
     pub agc_gain: f32,
 
+    // v2 Real-Time Zero-Latency Partitioned FFT Stereo Convolution (3 simultaneous engines!)
+    ir_body: StereoIrBank,
+    ir_booth: StereoIrBank,
+    ir_rooms: [StereoIrBank; NUM_SPACE_BANKS],
+    body_conv: StereoUpols,
+    booth_conv: StereoUpols,
+    room_conv: StereoUpols,
+    pub room_weights: [f32; NUM_SPACE_BANKS],
+    pub ir_env64: [f32; 64],
+
+    // v2 Modular FX Rack & 3D Binaural / Cosmic Shimmer / Living Hull
+    shimmer: ShimmerHalo,
+    chorus: SpaceChorus,
+    binaural3d: Binaural3D,
+    hull_life: HullLife,
+    eq_width: CinemaEqWidth,
+
     // Scratch buffers (flat WASM memory -> zero alloc!)
     pub out_l: [f32; MAX_BLOCK],
     pub out_r: [f32; MAX_BLOCK],
     term_l: [f32; MAX_BLOCK],
     term_r: [f32; MAX_BLOCK],
+    dry_buf_l: [f32; CONV_BLOCK],
+    dry_buf_r: [f32; CONV_BLOCK],
+    bed_buf_l: [f32; CONV_BLOCK],
+    bed_buf_r: [f32; CONV_BLOCK],
+    body_in_l: [f32; CONV_BLOCK],
+    body_in_r: [f32; CONV_BLOCK],
+    booth_in_l: [f32; CONV_BLOCK],
+    booth_in_r: [f32; CONV_BLOCK],
+    room_in_l: [f32; CONV_BLOCK],
+    room_in_r: [f32; CONV_BLOCK],
+    metal_in_buf: [f32; CONV_BLOCK],
+    body_out_l: [f32; CONV_BLOCK],
+    body_out_r: [f32; CONV_BLOCK],
+    booth_out_l: [f32; CONV_BLOCK],
+    booth_out_r: [f32; CONV_BLOCK],
+    room_out_l: [f32; CONV_BLOCK],
+    room_out_r: [f32; CONV_BLOCK],
 }
 
 impl AetherShipEngine {
     pub fn new(sr: f32) -> Self {
         let s = sr.max(8000.0);
         let ms = |m: f32| ((m * 0.001 * s) as usize).max(8);
-        let mut p = [0.0f32; 32];
+        let mut p = [0.0f32; NUM_PARAMS];
         p[P_TERM_LEVEL] = 0.72;
         p[P_TERM_DENSITY] = 0.78;
         p[P_TERM_COUNT] = 100.0;
@@ -666,6 +727,23 @@ impl AetherShipEngine {
         p[P_DOORS_SEALED] = 0.0;
         p[P_MODE_3D] = 1.0;
         p[P_MASTER_VOL] = 0.85;
+        // v2 Convolution, 3D Space & Modular FX Defaults (lush, physical, zero pumping!)
+        p[P_CONV_ROOM_MIX] = 0.88;
+        p[P_CONV_BODY_MIX] = 0.62;
+        p[P_CONV_IR_OVERRIDE] = 0.0; // Auto-morph all 5 ship rooms continuously in 3D!
+        p[P_CONV_PRE_DELAY_MS] = 6.5;
+        p[P_CONV_DAMP] = 0.42;
+        p[P_FX_SHIMMER] = 0.28;
+        p[P_FX_TAPE_DRIVE] = 0.34;
+        p[P_FX_MOD_DEPTH] = 0.38;
+        p[P_FX_WIDTH] = 1.22;
+        p[P_FX_SUB_WARMTH] = 0.58;
+        p[P_FX_AIR_SILK] = 0.56;
+        p[P_3D_ITD_STRENGTH] = 0.88;
+        p[P_HULL_CREAK] = 0.48;
+        p[P_FX_BYPASS_MASK] = 0.0;
+        p[P_CONV_DECAY_SCALE] = 1.05;
+        p[P_SPACE_FEEL] = 1.08;
 
         let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
         let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
@@ -725,8 +803,38 @@ impl AetherShipEngine {
             metal_r: [Modal::new(43.1, 2.3, s), Modal::new(68.6, 1.8, s), Modal::new(105.4, 1.4, s), Modal::new(158.2, 0.95, s), Modal::new(231.0, 0.65, s)],
             metal_tail_l: DelayLine::new(ms(43.0)), metal_tail_r: DelayLine::new(ms(51.0)),
             bed_rms_sq: 0.025, agc_gain: 1.0,
+            // Pre-bake 8 physically modeled stereo FFT IR banks (zero runtime allocation!)
+            ir_body:  synth_physical_ir(s, BODY_PARTS,  0.14, 0.95, 5800.0, 0.28, 0.45, 0xB0D1_0001),
+            ir_booth: synth_physical_ir(s, BOOTH_PARTS, 0.27, 1.00, 6600.0, 0.08, 0.72, 0xB007_0002),
+            ir_rooms: [
+                synth_physical_ir(s, ROOM_PARTS, 0.72, 0.92, 8200.0, 0.36, 1.05, 0xA001_0010),
+                synth_physical_ir(s, ROOM_PARTS, 1.18, 0.75, 6800.0, 0.78, 1.40, 0xA002_0020),
+                synth_physical_ir(s, ROOM_PARTS, 0.44, 0.98, 4900.0, 0.12, 0.80, 0xA003_0030),
+                synth_physical_ir(s, ROOM_PARTS, 1.48, 0.70, 6200.0, 0.92, 1.55, 0xA004_0040),
+                synth_physical_ir(s, ROOM_PARTS, 1.92, 0.64, 5400.0, 0.80, 1.85, 0xA005_0050),
+                synth_physical_ir(s, ROOM_PARTS, 2.85, 0.85, 7600.0, 0.55, 2.20, 0xA006_0060),
+            ],
+            body_conv:  StereoUpols::new(BODY_PARTS, 256),
+            booth_conv: StereoUpols::new(BOOTH_PARTS, 512),
+            room_conv:  StereoUpols::new(ROOM_PARTS, ((0.048 * s) as usize).max(2048)),
+            room_weights: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            ir_env64: [0.0; 64],
+            shimmer: ShimmerHalo::new(s),
+            chorus: SpaceChorus::new(s),
+            binaural3d: Binaural3D::new(s),
+            hull_life: HullLife::new(s),
+            eq_width: CinemaEqWidth::new(s),
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
+            dry_buf_l: [0.0; CONV_BLOCK], dry_buf_r: [0.0; CONV_BLOCK],
+            bed_buf_l: [0.0; CONV_BLOCK], bed_buf_r: [0.0; CONV_BLOCK],
+            body_in_l: [0.0; CONV_BLOCK], body_in_r: [0.0; CONV_BLOCK],
+            booth_in_l: [0.0; CONV_BLOCK], booth_in_r: [0.0; CONV_BLOCK],
+            room_in_l: [0.0; CONV_BLOCK], room_in_r: [0.0; CONV_BLOCK],
+            metal_in_buf: [0.0; CONV_BLOCK],
+            body_out_l: [0.0; CONV_BLOCK], body_out_r: [0.0; CONV_BLOCK],
+            booth_out_l: [0.0; CONV_BLOCK], booth_out_r: [0.0; CONV_BLOCK],
+            room_out_l: [0.0; CONV_BLOCK], room_out_r: [0.0; CONV_BLOCK],
         };
         eng.update_spatial();
         eng
@@ -773,6 +881,7 @@ impl AetherShipEngine {
     pub fn update_spatial(&mut self) {
         // Determine nearest room + smoothly blend room acoustics by inverse distance weights!
         let mut w_sum = 0.0f32;
+        let mut raw_w = [0.0f32; 5];
         let mut rt_acc = 0.0f32;
         let mut st_acc = 0.0f32;
         let mut lp_acc = 0.0f32;
@@ -781,7 +890,8 @@ impl AetherShipEngine {
         for (idx, r) in ROOMS.iter().enumerate() {
             let d = Self::room_signed_dist(r, self.px, self.pz);
             if d < best_d { best_d = d; best_r = idx; }
-            let w = 1.0 / (0.35 + d * d * 0.65);
+            let w = 1.0 / (0.32 + d * d * 0.72);
+            raw_w[idx] = w;
             w_sum += w;
             rt_acc += r.rt60 * w;
             st_acc += r.steel * w;
@@ -791,6 +901,33 @@ impl AetherShipEngine {
         self.cur_rt60 = rt_acc / w_sum;
         self.cur_steel = st_acc / w_sum;
         self.cur_lp = lp_acc / w_sum;
+
+        // Compute normalized multi-room FFT convolution weights (0..5)
+        let ovr = self.params[P_CONV_IR_OVERRIDE].round() as i32;
+        self.room_weights = [0.0; NUM_SPACE_BANKS];
+        if ovr >= 1 && ovr <= NUM_SPACE_BANKS as i32 {
+            self.room_weights[(ovr - 1) as usize] = 1.0;
+        } else {
+            for idx in 0..5 { self.room_weights[idx] = raw_w[idx] / w_sum; }
+            let shim_w = clamp(self.params[P_FX_SHIMMER] * 0.35, 0.0, 0.35);
+            if shim_w > 0.01 {
+                let k = 1.0 - shim_w;
+                for idx in 0..5 { self.room_weights[idx] *= k; }
+                self.room_weights[5] = shim_w;
+            }
+        }
+        // Update live 64-bin morphed IR envelope for real-time visualization in ship.html?v=2!
+        let d_scale = clamp(self.params[P_CONV_DECAY_SCALE], 0.4, 1.8);
+        for b in 0..64 {
+            let mut v = 0.0f32;
+            for r in 0..NUM_SPACE_BANKS {
+                if self.room_weights[r] > 0.005 {
+                    v += self.ir_rooms[r].env64[b] * self.room_weights[r];
+                }
+            }
+            let t_norm = (b as f32) / 63.0;
+            self.ir_env64[b] = clamp(v * (-(1.0 - d_scale) * t_norm * 1.4).exp(), 0.0, 1.0);
+        }
 
         let mode_3d = self.params[P_MODE_3D] > 0.5;
         let sealed = self.params[P_DOORS_SEALED] > 0.5;
@@ -1230,75 +1367,188 @@ impl AetherShipEngine {
                 }
             }
 
-            // Deep omnidirectional pressurized hull air bed
+            // Deep omnidirectional pressurized hull air bed + living thermal hull creaks!
             let whl = self.rng.signed();
             let whr = self.rng.signed();
             let hull_l = self.svf_hull_l.tick(self.cn_hull_l.brown_tick(whl) * 0.9 + self.cn_hull_l.pink(whl) * 0.18, 128.0, 1.0, sr, 0) * self.params[P_HULL_BED] * 0.55;
             let hull_r = self.svf_hull_r.tick(self.cn_hull_r.brown_tick(whr) * 0.9 + self.cn_hull_r.pink(whr) * 0.18, 134.0, 1.0, sr, 0) * self.params[P_HULL_BED] * 0.55;
-            dry_l += hull_l; dry_r += hull_r;
-            bed_l += hull_l; bed_r += hull_r;
-            metal_in += (hull_l + hull_r) * 0.45;
+            let (creak_l, creak_r) = self.hull_life.process(self.params[P_HULL_CREAK]);
+            dry_l += hull_l + creak_l * 0.45;
+            dry_r += hull_r + creak_r * 0.45;
+            bed_l += hull_l + creak_l * 0.35;
+            bed_r += hull_r + creak_r * 0.35;
+            space_l += creak_l * 0.85;
+            space_r += creak_r * 0.85;
+            metal_in += (hull_l + hull_r) * 0.45 + (creak_l + creak_r) * 0.65;
 
-            // --- LAYER 1: UNIVERSAL VOCAL-BOOTH SHORT STEREO REVERB (0.27s, ALWAYS ON!) ---
-            let mut vb_l = 0.0f32;
-            let mut vb_r = 0.0f32;
-            let vb_damp = clamp(0.42 - stow_damp * 0.26, 0.10, 0.45);
-            for k in 0..4 {
-                vb_l += self.booth_l[k].tick((booth_l * 0.8 + booth_r * 0.2) * 0.34, 0.44, vb_damp);
-                vb_r += self.booth_r[k].tick((booth_r * 0.8 + booth_l * 0.2) * 0.34, 0.44, vb_damp);
+            // Warm asymmetric console/eardrum saturation BEFORE convolution (Leif acoustic physics!)
+            let bypass = self.params[P_FX_BYPASS_MASK] as u32;
+            let drive = if (bypass & (1 << 6)) != 0 { 0.0 } else { self.params[P_FX_TAPE_DRIVE] };
+            let sat_sp_l = warm_tape_sat(space_l, drive);
+            let sat_sp_r = warm_tape_sat(space_r, drive);
+            let sat_vb_l = warm_tape_sat(booth_l, drive * 0.7);
+            let sat_vb_r = warm_tape_sat(booth_r, drive * 0.7);
+
+            // Feed Chassis/Frame Body Convolver (terminals + musical instruments get tactile body!)
+            let body_src_l = self.term_l[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38;
+            let body_src_r = self.term_r[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38;
+
+            if i < CONV_BLOCK {
+                self.dry_buf_l[i] = dry_l;
+                self.dry_buf_r[i] = dry_r;
+                self.bed_buf_l[i] = bed_l;
+                self.bed_buf_r[i] = bed_r;
+                self.body_in_l[i] = body_src_l;
+                self.body_in_r[i] = body_src_r;
+                self.booth_in_l[i] = sat_vb_l;
+                self.booth_in_r[i] = sat_vb_r;
+                self.room_in_l[i] = sat_sp_l;
+                self.room_in_r[i] = sat_sp_r;
+                self.metal_in_buf[i] = metal_in;
             }
+        }
 
-            // --- LAYER 2: 360° TRUE-STEREO CROSS-DISPERSING SHIP SPACE FDN (ZERO BUFFER DROPOUTS!) ---
-            let mono_sp = (space_l + space_r) * 0.5;
+        for i in n..CONV_BLOCK {
+            self.dry_buf_l[i] = 0.0; self.dry_buf_r[i] = 0.0;
+            self.bed_buf_l[i] = 0.0; self.bed_buf_r[i] = 0.0;
+            self.body_in_l[i] = 0.0; self.body_in_r[i] = 0.0;
+            self.booth_in_l[i] = 0.0; self.booth_in_r[i] = 0.0;
+            self.room_in_l[i] = 0.0; self.room_in_r[i] = 0.0;
+            self.metal_in_buf[i] = 0.0;
+        }
+
+        let bypass = self.params[P_FX_BYPASS_MASK] as u32;
+        let conv_body_mix = if (bypass & (1 << 0)) != 0 { 0.0 } else { self.params[P_CONV_BODY_MIX] };
+        let booth_on      = (bypass & (1 << 1)) == 0;
+        let conv_room_mix = if (bypass & (1 << 2)) != 0 { 0.0 } else { self.params[P_CONV_ROOM_MIX] };
+        let fdn_on        = (bypass & (1 << 3)) == 0;
+        let metal_on      = (bypass & (1 << 4)) == 0;
+        let shim_amt      = if (bypass & (1 << 5)) != 0 { 0.0 } else { self.params[P_FX_SHIMMER] };
+        let itd_str       = if (bypass & (1 << 7)) != 0 { 0.0 } else { self.params[P_3D_ITD_STRENGTH] };
+
+        let pre_samples = ((clamp(self.params[P_CONV_PRE_DELAY_MS], 0.0, 45.0) * 0.001) * sr) as usize;
+        let conv_damp   = clamp(self.params[P_CONV_DAMP], 0.0, 1.0);
+        let decay_scale = clamp(self.params[P_CONV_DECAY_SCALE], 0.4, 1.8);
+        let space_feel  = clamp(self.params[P_SPACE_FEEL], 0.4, 1.7);
+        let mod_depth   = clamp(self.params[P_FX_MOD_DEPTH], 0.0, 1.0);
+        let width       = clamp(self.params[P_FX_WIDTH], 0.4, 1.8);
+        let sub_warm    = clamp(self.params[P_FX_SUB_WARMTH], 0.0, 1.0);
+        let air_silk    = clamp(self.params[P_FX_AIR_SILK], 0.0, 1.0);
+        let is_3d       = self.params[P_MODE_3D] >= 0.5;
+
+        // === REAL-TIME ZERO-LATENCY PARTITIONED FFT STEREO CONVOLUTION STAGE (3 ENGINES!) ===
+        if conv_body_mix > 0.005 {
+            self.body_conv.process_single(&self.body_in_l, &self.body_in_r, &self.ir_body, 0, &mut self.body_out_l, &mut self.body_out_r);
+        } else {
+            self.body_out_l.fill(0.0); self.body_out_r.fill(0.0);
+        }
+
+        if booth_on && booth_mix > 0.005 {
+            self.booth_conv.process_single(&self.booth_in_l, &self.booth_in_r, &self.ir_booth, 0, &mut self.booth_out_l, &mut self.booth_out_r);
+        } else {
+            self.booth_out_l.fill(0.0); self.booth_out_r.fill(0.0);
+        }
+
+        if conv_room_mix > 0.005 {
+            self.room_conv.process_morphed(
+                &self.room_in_l, &self.room_in_r,
+                &self.ir_rooms, &self.room_weights,
+                decay_scale, conv_damp, pre_samples,
+                &mut self.room_out_l, &mut self.room_out_r,
+            );
+        } else {
+            self.room_out_l.fill(0.0); self.room_out_r.fill(0.0);
+        }
+
+        // === POST-CONVOLUTION 360° FDN TAIL + SHIMMER + METAL HULL + 3D BINAURAL + NON-PUMPING AGC ===
+        for i in 0..n {
+            let dry_l = self.dry_buf_l[i] + self.body_out_l[i] * conv_body_mix * 0.46;
+            let dry_r = self.dry_buf_r[i] + self.body_out_r[i] * conv_body_mix * 0.46;
+            let bed_l = self.bed_buf_l[i];
+            let bed_r = self.bed_buf_r[i];
+
+            let vb_damp = clamp(0.42 - stow_damp * 0.26, 0.10, 0.45);
+            let mut vb_tap_l = 0.0f32;
+            let mut vb_tap_r = 0.0f32;
+            if booth_on {
+                for k in 0..4 {
+                    vb_tap_l += self.booth_l[k].tick((self.booth_in_l[i] * 0.8 + self.booth_in_r[i] * 0.2) * 0.22, 0.40, vb_damp);
+                    vb_tap_r += self.booth_r[k].tick((self.booth_in_r[i] * 0.8 + self.booth_in_l[i] * 0.2) * 0.22, 0.40, vb_damp);
+                }
+            }
+            let vb_l = (self.booth_out_l[i] * 0.92 + vb_tap_l * 0.38) * if booth_on { 1.0 } else { 0.0 };
+            let vb_r = (self.booth_out_r[i] * 0.92 + vb_tap_r * 0.38) * if booth_on { 1.0 } else { 0.0 };
+
+            let rconv_l = self.room_out_l[i];
+            let rconv_r = self.room_out_r[i];
+
+            let (sh_l, sh_r) = self.shimmer.process(rconv_l + self.room_in_l[i] * 0.4, rconv_r + self.room_in_r[i] * 0.4, shim_amt);
+            let sp_in_l = self.room_in_l[i] * 0.72 + rconv_l * 0.48 + sh_l * 0.85;
+            let sp_in_r = self.room_in_r[i] * 0.72 + rconv_r * 0.48 + sh_r * 0.85;
+            let mono_sp = (sp_in_l + sp_in_r) * 0.5;
             let mut sp_l = 0.0f32;
             let mut sp_r = 0.0f32;
-            for k in 0..8 {
-                let inj = if k % 2 == 0 {
-                    space_l * (1.0 - disp * 0.55) + mono_sp * (disp * 0.55)
-                } else {
-                    space_r * (1.0 - disp * 0.55) + mono_sp * (disp * 0.55)
-                };
-                let o = self.fdn[k].tick(inj * 0.32, fdn_fb, fdn_damp);
-                if k % 2 == 0 { sp_l += o; } else { sp_r += o; }
+            if fdn_on {
+                let eff_fb = clamp(fdn_fb * (0.88 + 0.12 * decay_scale), 0.35, 0.935);
+                for k in 0..8 {
+                    let inj = if k % 2 == 0 {
+                        sp_in_l * (1.0 - disp * 0.55) + mono_sp * (disp * 0.55)
+                    } else {
+                        sp_in_r * (1.0 - disp * 0.55) + mono_sp * (disp * 0.55)
+                    };
+                    let o = self.fdn[k].tick(inj * 0.30, eff_fb, fdn_damp);
+                    if k % 2 == 0 { sp_l += o; } else { sp_r += o; }
+                }
+                sp_l = self.space_lp_l.lp(sp_l, self.cur_lp, sr);
+                sp_r = self.space_lp_r.lp(sp_r, self.cur_lp, sr);
+                let (ch_l, ch_r) = self.chorus.process(sp_l + rconv_l * 0.55, sp_r + rconv_r * 0.55, mod_depth);
+                sp_l = ch_l;
+                sp_r = ch_r;
             }
-            sp_l = self.space_lp_l.lp(sp_l, self.cur_lp, sr);
-            sp_r = self.space_lp_r.lp(sp_r, self.cur_lp, sr);
 
-            // --- LAYER 3: NONLINEAR BASS & LOUD-IMPACT RIBBED ISOGRID METAL HULL RESONATOR (<240Hz!) ---
-            let ml_lo = self.metal_lp_l2.lp(self.metal_lp_l1.lp(metal_in + dry_l * 0.3, 235.0, sr), 245.0, sr);
-            let mr_lo = self.metal_lp_r2.lp(self.metal_lp_r1.lp(metal_in + dry_r * 0.3, 240.0, sr), 250.0, sr);
-            let nl = |x: f32| {
-                let ax = x.abs();
-                if ax < 0.12 { x * 0.18 } else { x.signum() * (0.022 + (ax - 0.12).powf(1.28) * 1.45) }
-            };
-            let drive_m = (1.30 - iso_damp * 0.65) * (0.65 + self.cur_steel * 0.60);
-            let ex_l = nl(ml_lo) * drive_m;
-            let ex_r = nl(mr_lo) * drive_m;
             let mut met_l = 0.0f32;
             let mut met_r = 0.0f32;
-            for k in 0..5 {
-                let w = 1.0 / (1.0 + k as f32 * 0.42);
-                met_l += self.metal_l[k].tick(ex_l) * w;
-                met_r += self.metal_r[k].tick(ex_r) * w;
+            if metal_on {
+                let metal_in = self.metal_in_buf[i];
+                let ml_lo = self.metal_lp_l2.lp(self.metal_lp_l1.lp(metal_in + dry_l * 0.3, 235.0, sr), 245.0, sr);
+                let mr_lo = self.metal_lp_r2.lp(self.metal_lp_r1.lp(metal_in + dry_r * 0.3, 240.0, sr), 250.0, sr);
+                let nl = |x: f32| {
+                    let ax = x.abs();
+                    if ax < 0.12 { x * 0.18 } else { x.signum() * (0.022 + (ax - 0.12).powf(1.28) * 1.45) }
+                };
+                let drive_m = (1.30 - iso_damp * 0.65) * (0.65 + self.cur_steel * 0.60);
+                let ex_l = nl(ml_lo) * drive_m;
+                let ex_r = nl(mr_lo) * drive_m;
+                for k in 0..5 {
+                    let w = 1.0 / (1.0 + k as f32 * 0.42);
+                    met_l += self.metal_l[k].tick(ex_l) * w;
+                    met_r += self.metal_r[k].tick(ex_r) * w;
+                }
+                let mfb = clamp(0.76 - iso_damp * 0.34, 0.28, 0.78);
+                met_l += self.metal_tail_l.tick(met_l * 0.45, mfb, 0.14);
+                met_r += self.metal_tail_r.tick(met_r * 0.45, mfb, 0.14);
             }
-            // Long bass-only metal conduction feedback loop!
-            let mfb = clamp(0.76 - iso_damp * 0.34, 0.28, 0.78);
-            met_l += self.metal_tail_l.tick(met_l * 0.45, mfb, 0.14);
-            met_r += self.metal_tail_r.tick(met_r * 0.45, mfb, 0.14);
 
-            // --- NON-PUMPING HUMAN-BRAIN AUDITORY AGC (Tracks ambient/room BED only, NEVER pumps on weapons!) ---
+            // Non-Pumping Human-Brain Auditory AGC (tracks ambient/room BED only, NEVER weapon spikes!)
             let bed_pwr = 0.5 * (bed_l * bed_l + bed_r * bed_r);
             self.bed_rms_sq += (1.0 / (0.12 * sr)) * (bed_pwr - self.bed_rms_sq);
             let bed_rms = self.bed_rms_sq.sqrt().max(0.025);
             let target_g = clamp((0.20 / bed_rms).powf(agc_str * 0.58), 0.72, 1.85);
             self.agc_gain += (1.0 / (0.28 * sr)) * (target_g - self.agc_gain);
 
-            // Sum all layers + apply smooth Brain AGC + clean analog saturation ceiling (ZERO pumping!)
-            let sum_l = (dry_l * 0.58 + vb_l * booth_mix * 0.42 + sp_l * space_mix * 0.40 + met_l * metal_mix * 0.48) * self.agc_gain * master_vol;
-            let sum_r = (dry_r * 0.58 + vb_r * booth_mix * 0.42 + sp_r * space_mix * 0.40 + met_r * metal_mix * 0.48) * self.agc_gain * master_vol;
+            // Sum all 6 physical layers with Space Feel depth balance
+            let wet_l = (vb_l * booth_mix * 0.40 + rconv_l * conv_room_mix * 0.56 + sp_l * space_mix * 0.34 + sh_l * 0.35 + met_l * metal_mix * 0.46) * space_feel;
+            let wet_r = (vb_r * booth_mix * 0.40 + rconv_r * conv_room_mix * 0.56 + sp_r * space_mix * 0.34 + sh_r * 0.35 + met_r * metal_mix * 0.46) * space_feel;
 
-            self.out_l[i] = fast_tanh(sum_l) * 0.90;
-            self.out_r[i] = fast_tanh(sum_r) * 0.90;
+            let raw_l = (dry_l * 0.52 + wet_l) * self.agc_gain * master_vol;
+            let raw_r = (dry_r * 0.52 + wet_r) * self.agc_gain * master_vol;
+
+            // Layer 6: 3D Binaural ITD + Elevation Floor/Ceiling Bounce -> Cinema Tilt EQ & Mid/Side Width
+            let (b_l, b_r) = self.binaural3d.process(raw_l, raw_r, self.py, is_3d, itd_str);
+            let (eq_l, eq_r) = self.eq_width.process(b_l, b_r, sub_warm, air_silk, width);
+
+            self.out_l[i] = fast_tanh(eq_l) * 0.90;
+            self.out_r[i] = fast_tanh(eq_r) * 0.90;
         }
     }
 }
@@ -1307,19 +1557,33 @@ impl AetherShipEngine {
 // FLAT ZERO-OVERHEAD WASM32 C ABI (Called directly inside AudioWorklet!)
 // ============================================================================
 
-static mut ENGINE: Option<AetherShipEngine> = None;
+struct EngineCell(UnsafeCell<Option<AetherShipEngine>>);
+unsafe impl Sync for EngineCell {}
+static ENGINE: EngineCell = EngineCell(UnsafeCell::new(None));
 
 fn eng() -> &'static mut AetherShipEngine {
     unsafe {
-        if ENGINE.is_none() {
-            ENGINE = Some(AetherShipEngine::new(48000.0));
+        let slot = &mut *ENGINE.0.get();
+        if slot.is_none() {
+            *slot = Some(AetherShipEngine::new(48000.0));
         }
-        ENGINE.as_mut().unwrap()
+        slot.as_mut().unwrap()
     }
 }
 
-#[no_mangle] pub extern "C" fn aether_init(sr: f32) { unsafe { ENGINE = Some(AetherShipEngine::new(sr)); } }
-#[no_mangle] pub extern "C" fn aether_set_param(idx: u32, val: f32) { let e = eng(); if (idx as usize) < 32 { e.params[idx as usize] = val; if matches!(idx as usize, P_TERM_COUNT | P_DOORS_SEALED | P_MODE_3D | P_DISPERSION) { e.update_spatial(); } } }
+#[no_mangle] pub extern "C" fn aether_init(sr: f32) { unsafe { *ENGINE.0.get() = Some(AetherShipEngine::new(sr)); } }
+#[no_mangle] pub extern "C" fn aether_set_param(idx: u32, val: f32) {
+    let e = eng();
+    let i = idx as usize;
+    if i < NUM_PARAMS {
+        e.params[i] = val;
+        if matches!(i, P_TERM_COUNT | P_DOORS_SEALED | P_MODE_3D | P_DISPERSION | P_CONV_IR_OVERRIDE | P_FX_SHIMMER | P_CONV_DECAY_SCALE) {
+            e.update_spatial();
+        }
+    }
+}
+#[no_mangle] pub extern "C" fn aether_ir_env_ptr() -> *const f32 { eng().ir_env64.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_room_weights_ptr() -> *const f32 { eng().room_weights.as_ptr() }
 #[no_mangle] pub extern "C" fn aether_set_player(x: f32, y: f32, z: f32, yaw: f32) { eng().set_player(x, y, z, yaw); }
 #[no_mangle] pub extern "C" fn aether_set_obj(idx: u32, x: f32, y: f32, z: f32) { eng().set_object_pos(idx as usize, x, y, z); }
 #[no_mangle] pub extern "C" fn aether_set_music_layout(spread: u32) { eng().set_music_layout(spread != 0); }

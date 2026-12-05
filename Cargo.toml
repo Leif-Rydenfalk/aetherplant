@@ -1,0 +1,14 @@
+[workspace]
+members = [
+  "crates/aetherplant-dsp",
+  "crates/aether-ship-dsp",
+]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
