@@ -148,6 +148,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         irEnv,
         roomWeights,
         panelAct,
+        farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,
       });
     }
     return true;

@@ -3,212 +3,235 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Aetherplant — Starship 3D Acoustic &amp; Convolution Studio</title>
+<title>AETHERPLANT // DARK-HULL ACOUSTIC TELEMETRY</title>
 <style>
   :root {
-    --bg: #070b11;
-    --surface: #0d131f;
-    --surface2: #121b2b;
-    --border: #1d2a40;
-    --border-hi: #2d4263;
-    --text: #e6eefb;
-    --muted: #8499b8;
-    --accent: #38bdf8;
-    --emerald: #34d399;
-    --amber: #f59e0b;
-    --rose: #fb7185;
-    --violet: #a78bfa;
+    --void: #030507;
+    --hull: #080c10;
+    --panel: #0c1117;
+    --panel2: #111821;
+    --line: #1a2430;
+    --line-hi: #2b3b4e;
+    --text: #d8e2ec;
+    --muted: #6c7f94;
+    --amber: #e59429;
+    --amber-dim: rgba(229,148,41,0.16);
+    --ice: #5ec2e6;
+    --ice-dim: rgba(94,194,230,0.14);
+    --ok: #38b288;
+    --danger: #d95d67;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; height: 100%;
-    background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-    font-size: 13px; overflow: hidden;
+    background: var(--void); color: var(--text);
+    font-family: var(--sans); font-size: 12.5px; overflow: hidden;
   }
-  .app { display: grid; grid-template-rows: 54px 1fr; height: 100vh; }
+  .app { display: grid; grid-template-rows: 50px 1fr; height: 100vh; }
 
-  /* Clean Header */
+  /* Industrial Dark Sci-Fi Header */
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 0 18px; background: #0a0f1a; border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    background: linear-gradient(180deg, #0b1016, #06090d);
+    border-bottom: 1px solid var(--line);
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.01em; }
-  .status-pill {
-    font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
-    background: rgba(148,163,184,0.12); color: var(--muted); border: 1px solid var(--border);
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .dot-live {
+    width: 8px; height: 8px; border-radius: 50%; background: #3b4a5a;
+    box-shadow: 0 0 0 2px rgba(59,74,90,0.3);
   }
-  .status-pill.live {
-    background: rgba(52,211,153,0.14); color: var(--emerald); border-color: rgba(52,211,153,0.4);
+  .dot-live.on { background: var(--amber); box-shadow: 0 0 10px rgba(229,148,41,0.85); }
+  .brand h1 {
+    margin: 0; font-family: var(--mono); font-size: 13px; font-weight: 700;
+    letter-spacing: 0.14em; color: #e2ebf4; text-transform: uppercase;
   }
+  .brand .sub-id {
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+    letter-spacing: 0.08em; padding: 2px 8px; border: 1px solid var(--line);
+    border-radius: 4px; background: #070a0e;
+  }
+  .brand .sub-id.live { color: var(--amber); border-color: rgba(229,148,41,0.45); background: rgba(229,148,41,0.08); }
+
   .hdr-right { display: flex; align-items: center; gap: 10px; }
   .seg {
-    display: inline-flex; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 8px; padding: 2px;
+    display: inline-flex; background: #06090d; border: 1px solid var(--line);
+    border-radius: 5px; padding: 2px;
   }
   .seg button {
     border: none; background: transparent; color: var(--muted);
-    padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    padding: 4px 10px; border-radius: 3px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em;
   }
-  .seg button.active { background: #1a2a44; color: #fff; }
+  .seg button.active { background: #16202c; color: var(--ice); }
 
   button {
     cursor: pointer; font: inherit; font-weight: 600; color: var(--text);
-    background: var(--surface2); border: 1px solid var(--border);
-    padding: 6px 12px; border-radius: 8px; transition: background 0.12s, border-color 0.12s, transform 0.06s;
+    background: var(--panel2); border: 1px solid var(--line);
+    padding: 5px 11px; border-radius: 5px; transition: all 0.12s ease;
   }
-  button:hover { border-color: var(--border-hi); background: #18263d; }
-  button:active { transform: translateY(1px); }
+  button:hover { border-color: var(--line-hi); background: #16202c; }
   button.primary {
-    background: linear-gradient(135deg, #0284c7, #2563eb);
-    border-color: #38bdf8; color: #fff; padding: 7px 18px;
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.09em; text-transform: uppercase;
+    background: rgba(229,148,41,0.16); border-color: rgba(229,148,41,0.65); color: #fbd38d;
+    padding: 6px 16px;
   }
+  button.primary:hover { background: rgba(229,148,41,0.26); }
   button.primary.running {
-    background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399;
+    background: rgba(56,178,136,0.16); border-color: rgba(56,178,136,0.65); color: #9ae6cb;
   }
-  button.active { background: rgba(56,189,248,0.18); border-color: var(--accent); color: #fff; }
+  button.active { background: var(--ice-dim); border-color: rgba(94,194,230,0.55); color: #e0f5fc; }
 
-  /* Two-Column Workspace */
-  .main { display: grid; grid-template-columns: 1fr 410px; height: calc(100vh - 54px); overflow: hidden; }
+  /* Main Layout */
+  .main { display: grid; grid-template-columns: 1fr 405px; height: calc(100vh - 50px); overflow: hidden; }
 
-  /* Left Interactive 3D/2D Stage */
   .stage {
     display: grid; grid-template-rows: auto 1fr auto 84px;
     padding: 12px 14px; gap: 10px; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #090e15 0%, #030507 82%);
   }
-  .stage-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  }
-  .btn-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .room-btn { padding: 5px 10px; font-size: 12px; }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .btn-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .room-btn { font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; padding: 5px 9px; text-transform: uppercase; }
 
+  /* Atmospheric Dark Deck Viewport */
   .canvas-frame {
     position: relative;
-    background: radial-gradient(circle at 50% 42%, #0f1b2f 0%, #060a12 80%);
-    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    background: radial-gradient(circle at 50% 44%, #0b111a 0%, #040609 78%);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+    box-shadow: inset 0 0 70px rgba(0,0,0,0.82);
+  }
+  .canvas-frame::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(255,255,255,0.012) 0px,
+      rgba(255,255,255,0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    );
   }
   canvas#shipCanvas { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
   canvas#shipCanvas:active { cursor: grabbing; }
 
   .hud-top {
-    position: absolute; top: 10px; left: 12px; right: 12px;
-    display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 8px;
+    position: absolute; top: 10px; left: 12px; right: 12px; z-index: 2;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px; flex-wrap: wrap;
   }
   .hud-group { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip {
-    background: rgba(7,11,17,0.82); backdrop-filter: blur(8px);
-    border: 1px solid rgba(148,163,184,0.22); border-radius: 8px;
-    padding: 4px 10px; font-size: 11px; color: var(--muted);
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em;
+    background: rgba(4,6,9,0.86); backdrop-filter: blur(8px);
+    border: 1px solid var(--line); border-radius: 4px;
+    padding: 4px 9px; color: var(--muted);
   }
-  .chip b { color: var(--text); }
-  .chip.cyan b { color: var(--accent); }
-  .chip.good b { color: var(--emerald); }
+  .chip b { color: var(--text); font-weight: 600; }
+  .chip.amber b { color: var(--amber); }
+  .chip.ice b { color: var(--ice); }
+  .chip.ok b { color: var(--ok); }
 
-  .hud-hint {
-    position: absolute; left: 12px; bottom: 10px;
-    background: rgba(7,11,17,0.78); backdrop-filter: blur(6px);
-    border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px;
-    font-size: 11px; color: var(--muted); pointer-events: none;
+  .hud-bottom-bar {
+    position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 2;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none;
   }
-  .live-panel-toast {
-    position: absolute; right: 12px; bottom: 10px;
-    background: rgba(7,11,17,0.84); backdrop-filter: blur(8px);
-    border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; padding: 5px 10px;
-    font-size: 11px; color: #bae6fd; pointer-events: none;
+  .hud-hint, .live-toast {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.03em;
+    background: rgba(4,6,9,0.84); border: 1px solid var(--line);
+    border-radius: 4px; padding: 4px 9px; color: var(--muted);
   }
+  .live-toast { color: #e2b872; border-color: rgba(229,148,41,0.32); }
 
-  /* Clean Event Trigger Bar */
+  /* Event Trigger Strip */
   .events-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px;
+    background: var(--hull); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
   }
-  .trig { font-size: 12px; padding: 5px 10px; }
-  .trig.artillery { border-color: rgba(251,113,133,0.45); color: #fecdd3; }
-  .trig.laser { border-color: rgba(56,189,248,0.45); color: #bae6fd; }
-  .trig.chime { border-color: rgba(245,158,11,0.45); color: #fde68a; }
-  .pose-inline { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
-  .pose-inline input[type="range"] { width: 70px; accent-color: var(--emerald); }
+  .trig { font-family: var(--mono); font-size: 11px; letter-spacing: 0.03em; padding: 5px 9px; }
+  .trig.artillery { border-color: rgba(217,93,103,0.45); color: #f2a7ae; }
+  .trig.laser { border-color: rgba(94,194,230,0.42); color: #a7def2; }
+  .trig.chime { border-color: rgba(229,148,41,0.45); color: #f2ca8c; }
+  .pose-inline {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+  }
+  .pose-inline input[type="range"] { width: 68px; accent-color: var(--amber); }
 
-  /* Bottom Visualizer Strip */
+  /* Bottom Telemetry Visualizers */
   .viz-strip {
-    display: grid; grid-template-columns: 1fr 1fr 130px; gap: 10px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    display: grid; grid-template-columns: 1fr 1fr 148px; gap: 10px;
+    background: var(--hull); border: 1px solid var(--line); border-radius: 6px;
     padding: 7px 10px; align-items: center;
   }
-  .viz-col { display: flex; flex-direction: column; gap: 3px; }
-  .viz-head { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-  canvas.mini { width: 100%; height: 52px; display: block; border-radius: 6px; background: #05080f; border: 1px solid #152033; }
-  .meter-col { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--muted); }
-  .bar-bg { height: 6px; background: #070d18; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
-  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #34d399, #38bdf8 72%, #f59e0b 92%, #fb7185); transition: width 0.06s linear; }
+  .viz-col { display: flex; flex-direction: column; gap: 4px; }
+  .viz-head {
+    display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  canvas.mini { width: 100%; height: 50px; display: block; border-radius: 4px; background: #030508; border: 1px solid #141d28; }
+  .meter-col { display: flex; flex-direction: column; gap: 5px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .bar-bg { height: 5px; background: #05080c; border-radius: 2px; overflow: hidden; border: 1px solid var(--line); }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38b288, #5ec2e6 68%, #e59429 90%, #d95d67); transition: width 0.06s linear; }
+  .bar-fill.far { background: linear-gradient(90deg, #5ec2e6, #e59429); }
 
-  /* Clean Tabbed Right Dock */
+  /* Right Dark Sci-Fi Tabbed Dock */
   .dock {
-    display: grid; grid-template-rows: 44px 1fr;
-    border-left: 1px solid var(--border); background: #0a0f1a; overflow: hidden;
+    display: grid; grid-template-rows: 42px 1fr;
+    border-left: 1px solid var(--line); background: var(--hull); overflow: hidden;
   }
-  .tabs {
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    border-bottom: 1px solid var(--border); background: #080d16;
-  }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); background: #05080c; }
   .tab-btn {
     border: none; border-radius: 0; background: transparent; color: var(--muted);
-    font-size: 11.5px; font-weight: 600; padding: 0 4px;
-    border-bottom: 2px solid transparent;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 0 4px; border-bottom: 2px solid transparent;
   }
-  .tab-btn:hover { background: rgba(56,189,248,0.06); color: var(--text); }
-  .tab-btn.active { color: #fff; border-bottom-color: var(--accent); background: rgba(56,189,248,0.1); }
+  .tab-btn:hover { background: rgba(94,194,230,0.05); color: var(--text); }
+  .tab-btn.active { color: var(--amber); border-bottom-color: var(--amber); background: rgba(229,148,41,0.07); }
 
-  .tab-body { overflow-y: auto; padding: 12px; display: none; flex-direction: column; gap: 10px; }
+  .tab-body { overflow-y: auto; padding: 11px; display: none; flex-direction: column; gap: 10px; }
   .tab-body.active { display: flex; }
 
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 11px; }
   .card h3 {
-    margin: 0 0 9px 0; font-size: 11px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.07em; color: var(--accent); display: flex; justify-content: space-between; align-items: center;
+    margin: 0 0 9px 0; font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.09em; color: var(--ice);
+    display: flex; justify-content: space-between; align-items: center;
   }
-  .card h3 span { font-size: 10px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 500; }
-  .card.violet h3 { color: #c4b5fd; }
-  .card.emerald h3 { color: #6ee7b7; }
+  .card h3 span { font-size: 9.5px; color: var(--muted); text-transform: none; letter-spacing: 0.02em; font-weight: 500; }
+  .card.amber h3 { color: var(--amber); }
 
-  .row { display: grid; grid-template-columns: 148px 1fr 44px; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .row { display: grid; grid-template-columns: 148px 1fr 42px; align-items: center; gap: 8px; margin-bottom: 7px; }
   .row:last-child { margin-bottom: 0; }
-  .row label { font-size: 12px; color: #cad8ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-  .card.violet .row input[type="range"] { accent-color: var(--violet); }
-  .card.emerald .row input[type="range"] { accent-color: var(--emerald); }
-  .row .val { font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .row label { font-size: 11.5px; color: #b8c7d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row input[type="range"] { width: 100%; accent-color: var(--ice); cursor: pointer; }
+  .card.amber .row input[type="range"] { accent-color: var(--amber); }
+  .row .val { font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-align: right; }
 
-  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .preset-grid button { font-size: 11.5px; padding: 7px 9px; text-align: left; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .preset-grid button { font-family: var(--mono); font-size: 10.5px; padding: 7px 8px; text-align: left; letter-spacing: 0.02em; }
 
   .bypass-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 9px; }
   .fx-pill {
-    font-size: 10.5px; padding: 5px 4px; border-radius: 6px; text-align: center;
-    background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.4); color: #a7f3d0;
+    font-family: var(--mono); font-size: 9.5px; padding: 5px 3px; border-radius: 4px; text-align: center;
+    background: rgba(56,178,136,0.12); border-color: rgba(56,178,136,0.4); color: #8fdcc0;
   }
-  .fx-pill.off { background: #0d1421; border-color: #253349; color: #64748b; text-decoration: line-through; }
+  .fx-pill.off { background: #070a0f; border-color: #1a2430; color: #4c5d70; text-decoration: line-through; }
 
-  /* 20 Named Bridge Panels Grid */
-  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .p-btn {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-    padding: 7px 9px; border-radius: 8px; background: #0b111d; border: 1px solid #1b283d;
-    transition: border-color 0.1s, background 0.1s, box-shadow 0.12s;
+    padding: 6px 8px; border-radius: 5px; background: #070b10; border: 1px solid var(--line);
+    transition: all 0.1s;
   }
-  .p-btn:hover { border-color: var(--accent); background: #131f33; }
-  .p-btn.lit {
-    border-color: var(--accent); background: rgba(56,189,248,0.16);
-    box-shadow: 0 0 12px rgba(56,189,248,0.28);
-  }
-  .p-code { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); }
-  .p-name { font-size: 11.5px; font-weight: 600; color: var(--text); }
-  .p-role { font-size: 10px; color: var(--muted); }
+  .p-btn:hover { border-color: var(--ice); background: #0e1620; }
+  .p-btn.lit { border-color: var(--amber); background: rgba(229,148,41,0.14); box-shadow: 0 0 12px rgba(229,148,41,0.25); }
+  .p-code { font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; }
+  .p-name { font-size: 11px; font-weight: 600; color: var(--text); }
+  .p-role { font-size: 9.5px; color: var(--muted); }
 
   select {
-    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 7px; padding: 6px 8px; font: inherit; font-size: 12px; width: 100%;
+    background: #070b10; color: var(--text); border: 1px solid var(--line);
+    border-radius: 5px; padding: 6px 8px; font-family: var(--mono); font-size: 11px; width: 100%;
   }
   .inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 
@@ -223,32 +246,32 @@
 <div class="app">
   <header>
     <div class="brand">
-      <h1>Aetherplant · Starship 3D Acoustic Studio</h1>
-      <span class="status-pill" id="statusBadge">Pure Rust/WASM · Ready</span>
+      <span class="dot-live" id="liveDot"></span>
+      <h1>AETHERPLANT // USCSS DEEP-HULL ACOUSTICS</h1>
+      <span class="sub-id" id="statusBadge">STANDBY · RUST/WASM</span>
     </div>
     <div class="hdr-right">
       <div class="seg">
-        <button id="btnView3D" class="active">3D Isometric</button>
-        <button id="btnView2D">2D Floorplan</button>
+        <button id="btnView3D" class="active">3D DECK</button>
+        <button id="btnView2D">2D PLAN</button>
       </div>
-      <button id="btnStart" class="primary">▶ Start Audio</button>
+      <button id="btnStart" class="primary">▶ ENGAGE AMBIENCE</button>
     </div>
   </header>
 
   <div class="main">
-    <!-- LEFT: 3D/2D Interactive Starship -->
     <div class="stage">
       <div class="stage-bar">
         <div class="btn-row">
-          <button class="room-btn active" data-room="0">Bridge (20 Panels)</button>
-          <button class="room-btn" data-room="1">Spine Corridor</button>
-          <button class="room-btn" data-room="2">Crew Quarters</button>
-          <button class="room-btn" data-room="3">Gun Deck</button>
-          <button class="room-btn" data-room="4">Reactor Bay</button>
+          <button class="room-btn active" data-room="0">01 Bridge</button>
+          <button class="room-btn" data-room="1">02 Spine</button>
+          <button class="room-btn" data-room="2">03 Quarters</button>
+          <button class="room-btn" data-room="3">04 Gun Deck</button>
+          <button class="room-btn" data-room="4">05 Reactor</button>
         </div>
         <div class="btn-row">
           <button id="btnDoors">Bulkheads: Open</button>
-          <button id="btnLayout">Music: Crew Hi-Fi</button>
+          <button id="btnMusicQuick">Music: OFF</button>
         </div>
       </div>
 
@@ -256,188 +279,190 @@
         <canvas id="shipCanvas"></canvas>
         <div class="hud-top">
           <div class="hud-group">
-            <div class="chip cyan">Room: <b id="hudRoom">Command Bridge</b></div>
-            <div class="chip">RT60: <b id="hudRt60">0.72s</b></div>
-            <div class="chip">Brain AGC: <b id="hudAgc">+0.0 dB</b></div>
+            <div class="chip amber">SECTOR: <b id="hudRoom">COMMAND BRIDGE</b></div>
+            <div class="chip ice">NEAR TIGHT: <b id="hudNear">0.22s (72%)</b></div>
+            <div class="chip">FAR HULL/OTHER ROOM: <b id="hudFar">3.4s (28%)</b></div>
           </div>
           <div class="hud-group">
-            <div class="chip good">Rust WASM: <b id="hudCpu">3× FFT Conv</b></div>
+            <div class="chip">AGC: <b id="hudAgc">+0.0 dB</b></div>
+            <div class="chip ok">WASM: <b id="hudCpu">3× FFT</b></div>
           </div>
         </div>
-        <div class="hud-hint">
-          Drag 🧑‍🚀 or use <b>WASD</b> to walk · Drag sources (🎹 🎻 🎷 💨 ⚛️ 💥 ❄️) · Keys <b>1–5</b> trigger ship events
+        <div class="hud-bottom-bar">
+          <div class="hud-hint">WASD / DRAG 🧑‍🚀 TO WALK · VENTILATION EVERYWHERE · KEYS 1–5 TEST OUTSIDE HULL &amp; FAR REVERB</div>
+          <div class="live-toast" id="panelToast">BRIDGE TELEMETRY · 20 PANELS STANDBY</div>
         </div>
-        <div class="live-panel-toast" id="panelToast">Bridge Panels: Standby (20 active)</div>
       </div>
 
       <div class="events-bar">
         <div class="btn-row">
-          <button class="trig artillery" data-trig="1">[1] 💥 Heavy Artillery</button>
-          <button class="trig artillery" data-trig="2">[2] 💣 Siege Howitzer</button>
-          <button class="trig laser" data-trig="3">[3] ❄️ Quiet HEL Laser + Cooling</button>
-          <button class="trig" data-trig="4">[4] 🖥 Bridge Status Check</button>
-          <button class="trig chime" data-trig="5">[5] 🔔 Caution Chime</button>
+          <button class="trig artillery" data-trig="1">[1] Heavy Artillery (Far Hull)</button>
+          <button class="trig artillery" data-trig="2">[2] Siege Howitzer</button>
+          <button class="trig laser" data-trig="3">[3] Quiet HEL Laser + Cooling</button>
+          <button class="trig" data-trig="4">[4] Bridge Check</button>
+          <button class="trig chime" data-trig="5">[5] Caution Bell</button>
         </div>
         <div class="pose-inline">
-          <span>Ear Y</span>
+          <span>Y</span>
           <input id="earY" type="range" min="0.10" max="0.90" step="0.01" value="0.48" />
-          <span>Yaw</span>
+          <span>YAW</span>
           <input id="earYaw" type="range" min="-180" max="180" step="1" value="0" />
         </div>
       </div>
 
       <div class="viz-strip">
         <div class="viz-col">
-          <div class="viz-head"><span>Live Morphed FFT IR</span><span id="irBlendLabel">Bridge 100%</span></div>
+          <div class="viz-head"><span>LIVE MORPHED ROOM FFT IR</span><span id="irBlendLabel">BRIDGE 100%</span></div>
           <canvas id="irCanvas" class="mini"></canvas>
         </div>
         <div class="viz-col">
-          <div class="viz-head"><span>Stereo Output (Rust/WASM)</span><span id="meterDb">-∞ dB</span></div>
+          <div class="viz-head"><span>STEREO HULL SIGNAL</span><span id="meterDb">-∞ dB</span></div>
           <canvas id="scopeCanvas" class="mini"></canvas>
         </div>
         <div class="meter-col">
-          <div style="display:flex;justify-content:space-between"><span>RMS</span><span id="rmsPct">0%</span></div>
+          <div style="display:flex;justify-content:space-between"><span>NEAR / FAR</span><span id="farPct">28% FAR</span></div>
+          <div class="bar-bg"><div class="bar-fill far" id="farBar" style="width:28%"></div></div>
+          <div style="display:flex;justify-content:space-between"><span>RMS / PEAK</span><span id="peakDb">0.00</span></div>
           <div class="bar-bg"><div class="bar-fill" id="rmsBar"></div></div>
-          <div style="display:flex;justify-content:space-between"><span>Peak</span><span id="peakDb">0.00</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="peakBar"></div></div>
         </div>
       </div>
     </div>
 
-    <!-- RIGHT: Clean 4-Tab Modular Dock -->
     <div class="dock">
       <div class="tabs">
-        <button class="tab-btn active" data-tab="space">Space &amp; Conv</button>
+        <button class="tab-btn active" data-tab="space">Reverb/FX</button>
+        <button class="tab-btn" data-tab="ship">Ambience</button>
         <button class="tab-btn" data-tab="panels">20 Panels</button>
-        <button class="tab-btn" data-tab="ship">Ship &amp; Guns</button>
-        <button class="tab-btn" data-tab="music">Jazz / Symph</button>
+        <button class="tab-btn" data-tab="music">Music</button>
       </div>
 
-      <!-- TAB 1: SPACE, CONVOLUTION & MODULAR FX -->
+      <!-- TAB 1: NEAR TIGHT STUDIO vs FAR LONG REVERB + CONVOLUTION -->
       <div class="tab-body active" id="tab-space">
-        <div class="card">
-          <h3>Ship Ambience Presets <span>one-click mood</span></h3>
+        <div class="card amber">
+          <h3>Dark Sci-Fi Scenarios <span>instant acoustic preset</span></h3>
           <div class="preset-grid">
-            <button data-preset="bridgeReal">🖥 Realistic Bridge Night Watch</button>
-            <button data-preset="cosmic">✨ Deep-Space Ambience</button>
-            <button data-preset="artillery">💥 Heavy Artillery Engagement</button>
-            <button data-preset="laserCool">❄️ HEL Laser Thermal Cooling</button>
-            <button data-preset="quarters">🛋 Quiet Crew Quarters Jazz</button>
-            <button data-preset="symphony">🎻 360° Walkable Symphony</button>
+            <button data-preset="darkHull">🌑 Dark Nostromo Night Watch</button>
+            <button data-preset="deepVent">💨 Heavy Ventilation &amp; Fans</button>
+            <button data-preset="artillery">💥 Distant Hull Artillery</button>
+            <button data-preset="laserCool">❄️ Quiet Laser + Cooling</button>
+            <button data-preset="reactor">⚛️ Cavernous Reactor Bay</button>
+            <button data-preset="jazzDark">🎷 Dark Quarters Vinyl Jazz</button>
           </div>
         </div>
 
-        <div class="card violet">
-          <h3>Real-Time FFT Convolution <span>3× zero-latency UPOLS</span></h3>
+        <div class="card">
+          <h3>Near Studio (0.22s) vs Far Hull Reverb <span>3× FFT UPOLS</span></h3>
           <div style="margin-bottom:8px">
             <select id="selIrMode">
-              <option value="0">Auto-Morph 5 Ship Rooms in 3D (Live FFT Blend)</option>
-              <option value="1">Lock IR: Command Bridge (Glass &amp; Consoles)</option>
-              <option value="2">Lock IR: Armored Steel Spine Corridor</option>
-              <option value="3">Lock IR: Warm Damped Crew Quarters</option>
-              <option value="4">Lock IR: Resonant Armored Gun Deck</option>
-              <option value="5">Lock IR: Cavernous Reactor Hall</option>
-              <option value="6">Lock IR: Deep-Space Cosmic Cathedral</option>
+              <option value="0">Auto-Morph 5 Ship Rooms in 3D (Seamless FFT)</option>
+              <option value="1">Lock IR: Command Bridge (Tight Glass/Panels)</option>
+              <option value="2">Lock IR: Armored Spine Steel Shaft</option>
+              <option value="3">Lock IR: Crew Quarters (Damped Velvet)</option>
+              <option value="4">Lock IR: Armored Gun Deck (Steel)</option>
+              <option value="5">Lock IR: Reactor Turbine Cavern</option>
+              <option value="6">Lock IR: Deep-Space Cathedral</option>
             </select>
           </div>
-          <div class="row"><label>Room FFT Conv Mix</label><input type="range" data-p="32" min="0" max="1.6" step="0.01" value="0.88" /><span class="val" data-v="32">0.88</span></div>
-          <div class="row"><label>Vocal Booth FFT (0.27s)</label><input type="range" data-p="22" min="0" max="1.5" step="0.01" value="0.90" /><span class="val" data-v="22">0.90</span></div>
-          <div class="row"><label>Chassis Body Conv</label><input type="range" data-p="33" min="0" max="1.4" step="0.01" value="0.62" /><span class="val" data-v="33">0.62</span></div>
+          <div class="row"><label>Final Tight Studio (0.22s)</label><input type="range" data-p="22" min="0" max="1.5" step="0.01" value="0.82" /><span class="val" data-v="22">0.82</span></div>
+          <div class="row"><label>Far Hull / Other-Room Tail</label><input type="range" data-p="23" min="0" max="1.6" step="0.01" value="0.95" /><span class="val" data-v="23">0.95</span></div>
+          <div class="row"><label>Room FFT Conv Body</label><input type="range" data-p="32" min="0" max="1.5" step="0.01" value="0.66" /><span class="val" data-v="32">0.66</span></div>
+          <div class="row"><label>Chassis / Panel Body Conv</label><input type="range" data-p="33" min="0" max="1.4" step="0.01" value="0.54" /><span class="val" data-v="33">0.54</span></div>
+          <div class="row"><label>Far Decay Length</label><input type="range" data-p="46" min="0.40" max="1.80" step="0.02" value="1.05" /><span class="val" data-v="46">1.05</span></div>
           <div class="row"><label>Conv Pre-Delay (ms)</label><input type="range" data-p="35" min="0" max="45" step="0.5" value="6.5" /><span class="val" data-v="35">6.5</span></div>
-          <div class="row"><label>IR Decay Stretch</label><input type="range" data-p="46" min="0.40" max="1.80" step="0.02" value="1.05" /><span class="val" data-v="46">1.05</span></div>
-          <div class="row"><label>Wall / Air HF Damp</label><input type="range" data-p="36" min="0" max="1" step="0.01" value="0.42" /><span class="val" data-v="36">0.42</span></div>
+          <div class="row"><label>Air / Bulkhead HF Damp</label><input type="range" data-p="36" min="0" max="1" step="0.01" value="0.42" /><span class="val" data-v="36">0.42</span></div>
           <div class="row"><label>Master Space Depth</label><input type="range" data-p="47" min="0.40" max="1.65" step="0.01" value="1.08" /><span class="val" data-v="47">1.08</span></div>
         </div>
 
-        <div class="card emerald">
-          <h3>Modular 8-Layer FX Rack <span>click pills to A/B</span></h3>
+        <div class="card">
+          <h3>8-Layer Audio Chain <span>click to A/B bypass</span></h3>
           <div class="bypass-grid">
             <button class="fx-pill" data-bit="0">Body Conv</button>
-            <button class="fx-pill" data-bit="1">Vocal Booth</button>
+            <button class="fx-pill" data-bit="1">Studio 0.22s</button>
             <button class="fx-pill" data-bit="2">Room FFT</button>
-            <button class="fx-pill" data-bit="3">360° FDN</button>
+            <button class="fx-pill" data-bit="3">Far Reverb</button>
             <button class="fx-pill" data-bit="4">Metal Hull</button>
             <button class="fx-pill" data-bit="5">Shimmer</button>
             <button class="fx-pill" data-bit="6">Tape Sat</button>
             <button class="fx-pill" data-bit="7">3D ITD</button>
           </div>
-          <div class="row"><label>360° Space FDN Tail</label><input type="range" data-p="23" min="0" max="1.5" step="0.01" value="0.78" /><span class="val" data-v="23">0.78</span></div>
-          <div class="row"><label>Cosmic Shimmer (+12/+7)</label><input type="range" data-p="37" min="0" max="1.0" step="0.01" value="0.28" /><span class="val" data-v="37">0.28</span></div>
-          <div class="row"><label>360° Chorus Breath</label><input type="range" data-p="39" min="0" max="1.0" step="0.01" value="0.38" /><span class="val" data-v="39">0.38</span></div>
           <div class="row"><label>Console Tape Warmth</label><input type="range" data-p="38" min="0" max="1.0" step="0.01" value="0.34" /><span class="val" data-v="38">0.34</span></div>
           <div class="row"><label>3D Binaural ITD &amp; Elev</label><input type="range" data-p="43" min="0" max="1.0" step="0.01" value="0.88" /><span class="val" data-v="43">0.88</span></div>
+          <div class="row"><label>360° Air Chorus</label><input type="range" data-p="39" min="0" max="1.0" step="0.01" value="0.34" /><span class="val" data-v="39">0.34</span></div>
+          <div class="row"><label>Dark Cosmic Shimmer</label><input type="range" data-p="37" min="0" max="1.0" step="0.01" value="0.08" /><span class="val" data-v="37">0.08</span></div>
           <div class="row"><label>Stereo M/S Width</label><input type="range" data-p="40" min="0.4" max="1.8" step="0.02" value="1.22" /><span class="val" data-v="40">1.22</span></div>
-          <div class="row"><label>Cinema Sub-Warmth</label><input type="range" data-p="41" min="0" max="1.0" step="0.01" value="0.58" /><span class="val" data-v="41">0.58</span></div>
-          <div class="row"><label>Cinema Air-Silk</label><input type="range" data-p="42" min="0" max="1.0" step="0.01" value="0.56" /><span class="val" data-v="42">0.56</span></div>
+          <div class="row"><label>Sub-Hull Warmth</label><input type="range" data-p="41" min="0" max="1.0" step="0.01" value="0.62" /><span class="val" data-v="41">0.62</span></div>
+          <div class="row"><label>Air-Duct Silk</label><input type="range" data-p="42" min="0" max="1.0" step="0.01" value="0.52" /><span class="val" data-v="42">0.52</span></div>
         </div>
       </div>
 
-      <!-- TAB 2: 20 REAL NAMED BRIDGE CONSOLE PANELS -->
-      <div class="tab-body" id="tab-panels">
-        <div class="card">
-          <h3>Bridge Panel Ambience <span>chill, purposeful cadence</span></h3>
-          <div class="row"><label>Panel Volume</label><input type="range" data-p="0" min="0" max="1.3" step="0.01" value="0.62" /><span class="val" data-v="0">0.62</span></div>
-          <div class="row"><label>Calmness / Cadence</label><input type="range" data-p="1" min="0.05" max="1.4" step="0.01" value="0.42" /><span class="val" data-v="1">0.42</span></div>
-          <div class="row"><label>Active Panels</label><input type="range" data-p="2" min="1" max="20" step="1" value="20" /><span class="val" data-v="2">20</span></div>
-        </div>
-
-        <div class="card">
-          <h3>20 Bridge Consoles <span>click any panel to test in 3D</span></h3>
-          <div class="panel-grid" id="panelGrid"></div>
-        </div>
-      </div>
-
-      <!-- TAB 3: SHIP SYSTEMS, ARTILLERY & COOLING LASER -->
+      <!-- TAB 2: EVERYWHERE FANS, VENTILATION, HULL & WEAPONS -->
       <div class="tab-body" id="tab-ship">
-        <div class="card">
-          <h3>Realistic Weapons &amp; Thermal Cooling <span>zero master pumping</span></h3>
-          <div class="row"><label>Auto Combat Rate</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.22" /><span class="val" data-v="7">0.22</span></div>
-          <div class="row"><label>Heavy Artillery Cannon</label><input type="range" data-p="8" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="8">0.92</span></div>
-          <div class="row"><label>HEL Laser + Cooling</label><input type="range" data-p="9" min="0" max="1.5" step="0.01" value="0.88" /><span class="val" data-v="9">0.88</span></div>
-          <div class="row"><label>Auto Caution Chime</label><input type="range" data-p="10" min="0" max="0.8" step="0.01" value="0.00" /><span class="val" data-v="10">0.00</span></div>
-        </div>
-
-        <div class="card">
-          <h3>Pressurized Ship Life &amp; Ventilation <span>living vessel</span></h3>
-          <div class="row"><label>HVAC Ducts &amp; Fans</label><input type="range" data-p="3" min="0" max="1.4" step="0.01" value="0.66" /><span class="val" data-v="3">0.66</span></div>
-          <div class="row"><label>Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
+        <div class="card amber">
+          <h3>Ventilation, Fans &amp; Dark Cabin Air <span>everywhere in ship</span></h3>
+          <div class="row"><label>All-Room Fans &amp; Vents</label><input type="range" data-p="3" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="3">0.92</span></div>
+          <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
+          <div class="row"><label>Dark Hull Air &amp; Drone</label><input type="range" data-p="11" min="0" max="1.5" step="0.01" value="0.94" /><span class="val" data-v="11">0.94</span></div>
+          <div class="row"><label>Thermal Hull Creaks</label><input type="range" data-p="44" min="0" max="1.3" step="0.01" value="0.68" /><span class="val" data-v="44">0.68</span></div>
           <div class="row"><label>Reactor &amp; Coolant</label><input type="range" data-p="5" min="0" max="1.4" step="0.01" value="0.68" /><span class="val" data-v="5">0.68</span></div>
           <div class="row"><label>Coolant Pump Hz</label><input type="range" data-p="6" min="0.2" max="1.8" step="0.02" value="0.58" /><span class="val" data-v="6">0.58</span></div>
-          <div class="row"><label>Deep Hull Air Bed</label><input type="range" data-p="11" min="0" max="1.4" step="0.01" value="0.72" /><span class="val" data-v="11">0.72</span></div>
-          <div class="row"><label>Thermal Hull Creaks</label><input type="range" data-p="44" min="0" max="1.2" step="0.01" value="0.48" /><span class="val" data-v="44">0.48</span></div>
         </div>
 
         <div class="card">
-          <h3>ISS Metal Hull Physics &amp; Brain AGC <span>solid conduction</span></h3>
+          <h3>Outside-Hull Weapons &amp; Cooling <span>long far reverb</span></h3>
+          <div class="row"><label>Auto Distant Combat</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.14" /><span class="val" data-v="7">0.14</span></div>
+          <div class="row"><label>Heavy Artillery Cannon</label><input type="range" data-p="8" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="8">0.92</span></div>
+          <div class="row"><label>Quiet HEL + Cooling</label><input type="range" data-p="9" min="0" max="1.5" step="0.01" value="0.88" /><span class="val" data-v="9">0.88</span></div>
+          <div class="row"><label>Auto Caution Bell</label><input type="range" data-p="10" min="0" max="0.8" step="0.01" value="0.00" /><span class="val" data-v="10">0.00</span></div>
+        </div>
+
+        <div class="card">
+          <h3>Ribbed Metal Hull &amp; Human-Brain AGC <span>solid steel</span></h3>
           <div class="row"><label>Metal Hull (&lt;240Hz)</label><input type="range" data-p="24" min="0" max="1.6" step="0.01" value="0.88" /><span class="val" data-v="24">0.88</span></div>
           <div class="row"><label>Isogrid Rib Damping</label><input type="range" data-p="25" min="0" max="1" step="0.01" value="0.48" /><span class="val" data-v="25">0.48</span></div>
           <div class="row"><label>Stowage Bag HF Damp</label><input type="range" data-p="26" min="0" max="1" step="0.01" value="0.62" /><span class="val" data-v="26">0.62</span></div>
           <div class="row"><label>360° Dispersion</label><input type="range" data-p="27" min="0" max="1" step="0.01" value="0.88" /><span class="val" data-v="27">0.88</span></div>
           <div class="row"><label>Human-Brain AGC</label><input type="range" data-p="28" min="0" max="1" step="0.01" value="0.82" /><span class="val" data-v="28">0.82</span></div>
-          <div class="row"><label>Master Output Gain</label><input type="range" data-p="31" min="0" max="1.25" step="0.01" value="0.85" /><span class="val" data-v="31">0.85</span></div>
+          <div class="row"><label>Master Output</label><input type="range" data-p="31" min="0" max="1.25" step="0.01" value="0.85" /><span class="val" data-v="31">0.85</span></div>
         </div>
       </div>
 
-      <!-- TAB 4: LIVE JAZZ & 360° SYMPHONY COMPOSER -->
+      <!-- TAB 3: 20 REAL BRIDGE PANELS -->
+      <div class="tab-body" id="tab-panels">
+        <div class="card">
+          <h3>Bridge Console Ambience <span>tight studio reverb nearby</span></h3>
+          <div class="row"><label>Panel Volume</label><input type="range" data-p="0" min="0" max="1.3" step="0.01" value="0.54" /><span class="val" data-v="0">0.54</span></div>
+          <div class="row"><label>Calmness / Cadence</label><input type="range" data-p="1" min="0.05" max="1.4" step="0.01" value="0.34" /><span class="val" data-v="1">0.34</span></div>
+          <div class="row"><label>Active Panels</label><input type="range" data-p="2" min="1" max="20" step="1" value="20" /><span class="val" data-v="2">20</span></div>
+        </div>
+        <div class="card">
+          <h3>20 Named Ship Panels <span>click any console to ping</span></h3>
+          <div class="panel-grid" id="panelGrid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: OPTIONAL QUARTERS JAZZ / 360° SYMPHONY -->
       <div class="tab-body" id="tab-music">
         <div class="card">
-          <h3>Ship Music Player &amp; 360° Symphony <span>5 live instruments</span></h3>
+          <h3>Optional Ship Music Player <span>distant when outside quarters</span></h3>
           <div class="inline-2">
-            <button id="btnMusicOn" class="active">Music: ON</button>
+            <button id="btnMusicOn">Music: OFF</button>
+            <button id="btnLayout">Layout: Crew Hi-Fi</button>
+          </div>
+          <div style="margin-bottom:8px">
             <select id="selProg">
               <option value="0">Midnight Space Jazz</option>
               <option value="1">Revelation Space Noir</option>
-              <option value="2">Symphonic Odyssey</option>
+              <option value="2">Symphonic Space Odyssey</option>
             </select>
           </div>
           <div class="row"><label>Music Master</label><input type="range" data-p="13" min="0" max="1.4" step="0.01" value="0.72" /><span class="val" data-v="13">0.72</span></div>
           <div class="row"><label>Tempo (BPM)</label><input type="range" data-p="15" min="52" max="138" step="1" value="84" /><span class="val" data-v="15">84</span></div>
           <div class="row"><label>Jazz Swing</label><input type="range" data-p="16" min="0.50" max="0.68" step="0.01" value="0.58" /><span class="val" data-v="16">0.58</span></div>
-          <div class="row"><label>🎹 Rhodes Felt Piano</label><input type="range" data-p="17" min="0" max="1.3" step="0.01" value="0.85" /><span class="val" data-v="17">0.85</span></div>
-          <div class="row"><label>🎻 Upright Bass</label><input type="range" data-p="18" min="0" max="1.3" step="0.01" value="0.88" /><span class="val" data-v="18">0.88</span></div>
-          <div class="row"><label>🥁 Brush Drums</label><input type="range" data-p="19" min="0" max="1.3" step="0.01" value="0.65" /><span class="val" data-v="19">0.65</span></div>
-          <div class="row"><label>🎷 Muted Horn</label><input type="range" data-p="20" min="0" max="1.3" step="0.01" value="0.62" /><span class="val" data-v="20">0.62</span></div>
-          <div class="row"><label>🎼 Bowed Strings</label><input type="range" data-p="21" min="0" max="1.3" step="0.01" value="0.45" /><span class="val" data-v="21">0.45</span></div>
+          <div class="row"><label>Rhodes Felt Piano</label><input type="range" data-p="17" min="0" max="1.3" step="0.01" value="0.85" /><span class="val" data-v="17">0.85</span></div>
+          <div class="row"><label>Upright Bass</label><input type="range" data-p="18" min="0" max="1.3" step="0.01" value="0.88" /><span class="val" data-v="18">0.88</span></div>
+          <div class="row"><label>Brush Drums</label><input type="range" data-p="19" min="0" max="1.3" step="0.01" value="0.65" /><span class="val" data-v="19">0.65</span></div>
+          <div class="row"><label>Muted Horn</label><input type="range" data-p="20" min="0" max="1.3" step="0.01" value="0.62" /><span class="val" data-v="20">0.62</span></div>
+          <div class="row"><label>Bowed Strings</label><input type="range" data-p="21" min="0" max="1.3" step="0.01" value="0.45" /><span class="val" data-v="21">0.45</span></div>
         </div>
       </div>
     </div>
@@ -447,53 +472,50 @@
 <script>
 (() => {
   const ROOMS = [
-    { id: 0, name: 'Command Bridge',      short: 'Bridge',   x0: 0.25, z0: 0.04, x1: 0.75, z1: 0.30, color: '#38bdf8', h: 0.38 },
-    { id: 1, name: 'Spine Corridor',      short: 'Corridor', x0: 0.36, z0: 0.30, x1: 0.64, z1: 0.68, color: '#94a3b8', h: 0.34 },
-    { id: 2, name: 'Crew Quarters',       short: 'Quarters', x0: 0.04, z0: 0.32, x1: 0.36, z1: 0.68, color: '#fbbf24', h: 0.30 },
-    { id: 3, name: 'Armored Gun Deck',    short: 'Gun Deck', x0: 0.64, z0: 0.32, x1: 0.96, z1: 0.68, color: '#fb7185', h: 0.40 },
-    { id: 4, name: 'Reactor & Pump Bay',  short: 'Reactor',  x0: 0.14, z0: 0.68, x1: 0.86, z1: 0.96, color: '#34d399', h: 0.48 },
+    { id: 0, name: 'COMMAND BRIDGE',   short: 'BRIDGE',   x0: 0.25, z0: 0.04, x1: 0.75, z1: 0.30, color: '#5ec2e6', h: 0.38, vent: [0.33, 0.14] },
+    { id: 1, name: 'SPINE CORRIDOR',   short: 'SPINE',    x0: 0.36, z0: 0.30, x1: 0.64, z1: 0.68, color: '#78899c', h: 0.34, vent: [0.50, 0.49] },
+    { id: 2, name: 'CREW QUARTERS',    short: 'QUARTERS', x0: 0.04, z0: 0.32, x1: 0.36, z1: 0.68, color: '#e59429', h: 0.30, vent: [0.14, 0.42] },
+    { id: 3, name: 'ARMORED GUN DECK', short: 'GUN DECK', x0: 0.64, z0: 0.32, x1: 0.96, z1: 0.68, color: '#d95d67', h: 0.40, vent: [0.78, 0.44] },
+    { id: 4, name: 'REACTOR BAY',      short: 'REACTOR',  x0: 0.14, z0: 0.68, x1: 0.86, z1: 0.96, color: '#38b288', h: 0.48, vent: [0.30, 0.82] },
   ];
-  const IR_NAMES = ['Bridge', 'Corridor', 'Quarters', 'Gun Deck', 'Reactor', 'Cathedral'];
+  const IR_NAMES = ['BRIDGE', 'SPINE', 'QUARTERS', 'GUN DECK', 'REACTOR', 'CATHEDRAL'];
 
   const PANELS = [
-    { code: 'NAV-01',  name: 'Astrogation',     role: 'Stellar lock ping',       col: '#38bdf8' },
-    { code: 'NAV-02',  name: 'Inertial Gyro',   role: 'Double status confirm',   col: '#38bdf8' },
-    { code: 'NAV-03',  name: 'Orbital Plotter', role: 'Course step chime',       col: '#38bdf8' },
-    { code: 'PROP-01', name: 'Fusion Core',     role: 'Low core heartbeat',      col: '#34d399' },
-    { code: 'PROP-02', name: 'RCS Manifold',    role: 'Valve relay confirm',     col: '#34d399' },
-    { code: 'PROP-03', name: 'Coolant Loop',    role: 'Loop pressure bell',      col: '#34d399' },
-    { code: 'LIFE-01', name: 'O₂ Scrubber',     role: 'Cabin air-OK tone',       col: '#2dd4bf' },
-    { code: 'LIFE-02', name: 'Thermal Array',   role: 'Radiator balance chime',  col: '#2dd4bf' },
-    { code: 'LIFE-03', name: 'Hull Airlocks',   role: 'Seal relay check',        col: '#2dd4bf' },
-    { code: 'SENS-01', name: 'Lidar Sweep',     role: 'Damped long-range ping',  col: '#a78bfa' },
-    { code: 'SENS-02', name: 'Thermal Optics',  role: 'Contact track dual-pip',  col: '#a78bfa' },
-    { code: 'SENS-03', name: 'Mass / Gravity',  role: 'Deep sub-sonar bell',     col: '#a78bfa' },
-    { code: 'COMM-01', name: 'Laser Comms',     role: 'Muffled optical packet',  col: '#60a5fa' },
-    { code: 'COMM-02', name: 'Fleet Buffer',    role: 'Incoming msg chime',      col: '#60a5fa' },
-    { code: 'COMM-03', name: 'Atomic Clock',    role: 'Chronometer sync tick',   col: '#60a5fa' },
-    { code: 'TAC-01',  name: 'Artillery FC',    role: 'Rotary switch + ready',   col: '#fb7185' },
-    { code: 'TAC-02',  name: 'HEL Cooling',     role: 'Cap & coolant status',    col: '#fb7185' },
-    { code: 'TAC-03',  name: 'PD Radar',        role: 'Proximity track pip',     col: '#fb7185' },
-    { code: 'WARN-01', name: 'Master Caution',  role: 'Warm Airbus/NASA bell',   col: '#f59e0b' },
-    { code: 'LOG-01',  name: 'Ship Mainframe',  role: 'Black-box relay click',   col: '#94a3b8' },
+    { code: 'NAV-01',  name: 'Astrogation',     role: 'Stellar lock ping',       col: '#5ec2e6' },
+    { code: 'NAV-02',  name: 'Inertial Gyro',   role: 'Double status confirm',   col: '#5ec2e6' },
+    { code: 'NAV-03',  name: 'Orbital Plotter', role: 'Course step chime',       col: '#5ec2e6' },
+    { code: 'PROP-01', name: 'Fusion Core',     role: 'Low core heartbeat',      col: '#38b288' },
+    { code: 'PROP-02', name: 'RCS Manifold',    role: 'Valve relay confirm',     col: '#38b288' },
+    { code: 'PROP-03', name: 'Coolant Loop',    role: 'Loop pressure bell',      col: '#38b288' },
+    { code: 'LIFE-01', name: 'O₂ Scrubber',     role: 'Cabin air-OK tone',       col: '#4bb8a9' },
+    { code: 'LIFE-02', name: 'Thermal Array',   role: 'Radiator balance chime',  col: '#4bb8a9' },
+    { code: 'LIFE-03', name: 'Hull Airlocks',   role: 'Seal relay check',        col: '#4bb8a9' },
+    { code: 'SENS-01', name: 'Lidar Sweep',     role: 'Damped long-range ping',  col: '#8fa4d6' },
+    { code: 'SENS-02', name: 'Thermal Optics',  role: 'Contact track dual-pip',  col: '#8fa4d6' },
+    { code: 'SENS-03', name: 'Mass / Gravity',  role: 'Deep sub-sonar bell',     col: '#8fa4d6' },
+    { code: 'COMM-01', name: 'Laser Comms',     role: 'Muffled optical packet',  col: '#6aa4d9' },
+    { code: 'COMM-02', name: 'Fleet Buffer',    role: 'Incoming msg chime',      col: '#6aa4d9' },
+    { code: 'COMM-03', name: 'Atomic Clock',    role: 'Chronometer sync tick',   col: '#6aa4d9' },
+    { code: 'TAC-01',  name: 'Artillery FC',    role: 'Rotary switch + ready',   col: '#d95d67' },
+    { code: 'TAC-02',  name: 'HEL Cooling',     role: 'Cap & coolant status',    col: '#d95d67' },
+    { code: 'TAC-03',  name: 'PD Radar',        role: 'Proximity track pip',     col: '#d95d67' },
+    { code: 'WARN-01', name: 'Master Caution',  role: 'Warm Airbus/NASA bell',   col: '#e59429' },
+    { code: 'LOG-01',  name: 'Ship Mainframe',  role: 'Black-box relay click',   col: '#78899c' },
   ];
 
   const OBJS = [
-    { idx: 0, icon: '🖥', label: 'Bridge Array',  x: 0.50, y: 0.45, z: 0.17, r: 0.14, col: '#38bdf8' },
-    { idx: 1, icon: '💨', label: 'HVAC Ducts',    x: 0.45, y: 0.82, z: 0.46, r: 0.18, col: '#93c5fd' },
-    { idx: 2, icon: '⚛️', label: 'Reactor Bay',   x: 0.50, y: 0.40, z: 0.84, r: 0.22, col: '#34d399' },
-    { idx: 3, icon: '💥', label: 'Artillery',     x: 0.90, y: 0.50, z: 0.48, r: 0.44, col: '#fb7185' },
-    { idx: 4, icon: '❄️', label: 'HEL Cooling',   x: 0.84, y: 0.62, z: 0.54, r: 0.36, col: '#38bdf8' },
-    { idx: 5, icon: '🔔', label: 'Caution PA',    x: 0.54, y: 0.78, z: 0.34, r: 0.12, col: '#f59e0b' },
-    { idx: 6, icon: '🎹', label: 'Rhodes',        x: 0.19, y: 0.42, z: 0.48, r: 0.11, col: '#fcd34d' },
-    { idx: 7, icon: '🎻', label: 'Upright Bass',  x: 0.24, y: 0.30, z: 0.54, r: 0.13, col: '#f59e0b' },
-    { idx: 8, icon: '🎷', label: 'Drums/Horn',    x: 0.17, y: 0.48, z: 0.56, r: 0.12, col: '#c084fc' },
+    { idx: 0, icon: '🖥', label: 'BRIDGE',       x: 0.50, y: 0.45, z: 0.17, r: 0.14, col: '#5ec2e6' },
+    { idx: 1, icon: '💨', label: 'MAIN DUCTS',   x: 0.45, y: 0.82, z: 0.46, r: 0.20, col: '#6aa4d9' },
+    { idx: 2, icon: '⚛️', label: 'REACTOR',      x: 0.50, y: 0.40, z: 0.84, r: 0.24, col: '#38b288' },
+    { idx: 3, icon: '💥', label: 'EXT ARTILLERY',x: 0.90, y: 0.50, z: 0.48, r: 0.46, col: '#d95d67' },
+    { idx: 4, icon: '❄️', label: 'HEL COOLING',  x: 0.84, y: 0.62, z: 0.54, r: 0.36, col: '#5ec2e6' },
+    { idx: 5, icon: '🔔', label: 'PA CHIME',     x: 0.54, y: 0.78, z: 0.34, r: 0.12, col: '#e59429' },
+    { idx: 6, icon: '🎹', label: 'RHODES',       x: 0.19, y: 0.42, z: 0.48, r: 0.11, col: '#e59429' },
+    { idx: 7, icon: '🎻', label: 'BASS',         x: 0.24, y: 0.30, z: 0.54, r: 0.13, col: '#c77d20' },
+    { idx: 8, icon: '🎷', label: 'ENSEMBLE',     x: 0.17, y: 0.48, z: 0.56, r: 0.12, col: '#8fa4d6' },
   ];
 
-  // Fallback panel positions until Rust WASM sends exact 3D coordinates
-  let termX = new Float32Array(20);
-  let termY = new Float32Array(20);
-  let termZ = new Float32Array(20);
+  let termX = new Float32Array(20), termY = new Float32Array(20), termZ = new Float32Array(20);
   for (let i = 0; i < 20; i++) {
     termX[i] = 0.28 + (i % 5) * 0.11;
     termZ[i] = 0.08 + Math.floor(i / 5) * 0.06;
@@ -505,13 +527,13 @@
     mode3D: true,
     doorsSealed: false,
     symphonySpread: false,
-    musicOn: true,
+    musicOn: false, // Pure dark sci-fi ambience on load!
     termCount: 20,
     bypassMask: 0,
     player: { x: 0.50, y: 0.48, z: 0.18, yaw: 0 },
     telem: {
       agcGain: 1.0, curRoom: 0, activeTerminals: 0, curRt60: 0.72,
-      rms: 0, peak: 0, blockUs: 0,
+      rms: 0, peak: 0, blockUs: 0, farRatio: 0.28,
       irEnv: new Float32Array(64),
       roomWeights: new Float32Array([1, 0, 0, 0, 0, 0]),
       panelAct: new Float32Array(20),
@@ -520,9 +542,8 @@
     keys: {},
     dragging: null,
   };
-  for (let i = 0; i < 64; i++) state.telem.irEnv[i] = Math.exp(-i * 0.055) * (0.7 + 0.3 * Math.sin(i * 1.9));
+  for (let i = 0; i < 64; i++) state.telem.irEnv[i] = Math.exp(-i * 0.06) * (0.7 + 0.3 * Math.sin(i * 1.9));
 
-  // Build interactive 20-Panel Bridge Console Board
   const panelGrid = document.getElementById('panelGrid');
   const panelEls = PANELS.map((p, idx) => {
     const b = document.createElement('button');
@@ -531,13 +552,12 @@
     b.addEventListener('click', () => {
       if (!state.running) startEngine();
       sendWorklet({ type: 'panel', idx });
-      document.getElementById('panelToast').textContent = `${p.code} · ${p.name} — ${p.role}`;
+      document.getElementById('panelToast').textContent = `${p.code} · ${p.name.toUpperCase()} — ${p.role.toUpperCase()}`;
     });
     panelGrid.appendChild(b);
     return b;
   });
 
-  // Tab switcher
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((x) => x.classList.remove('active'));
@@ -550,10 +570,18 @@
   let audioCtx = null, workletNode = null, analyser = null, timeBuf = null;
   function sendWorklet(msg) { if (workletNode) workletNode.port.postMessage(msg); }
 
+  function syncMusicButtons() {
+    for (const id of ['btnMusicOn', 'btnMusicQuick']) {
+      const el = document.getElementById(id);
+      el.classList.toggle('active', state.musicOn);
+      el.textContent = state.musicOn ? 'Music: ON' : 'Music: OFF';
+    }
+  }
+
   function setParam(idx, val, updateUi = true) {
     const v = +val;
     if (idx === 2) state.termCount = Math.round(v);
-    if (idx === 12) state.musicOn = v >= 0.5;
+    if (idx === 12) { state.musicOn = v >= 0.5; syncMusicButtons(); }
     if (idx === 29) state.doorsSealed = v >= 0.5;
     if (idx === 30) state.mode3D = v >= 0.5;
     if (idx === 34) document.getElementById('selIrMode').value = String(Math.round(v));
@@ -589,33 +617,36 @@
 
   async function startEngine() {
     const badge = document.getElementById('statusBadge');
+    const dot = document.getElementById('liveDot');
     const btn = document.getElementById('btnStart');
     if (audioCtx && audioCtx.state === 'running') {
       await audioCtx.suspend();
       state.running = false;
-      btn.textContent = '▶ Resume Audio';
+      btn.textContent = '▶ RESUME AMBIENCE';
       btn.classList.remove('running');
-      badge.textContent = 'Paused';
-      badge.className = 'status-pill';
+      badge.textContent = 'PAUSED';
+      badge.className = 'sub-id';
+      dot.classList.remove('on');
       return;
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       await audioCtx.resume();
       state.running = true;
-      btn.textContent = '⏸ Pause';
+      btn.textContent = '⏸ PAUSE HULL';
       btn.classList.add('running');
-      badge.textContent = 'LIVE · Rust WASM';
-      badge.className = 'status-pill live';
+      badge.textContent = 'LIVE · RUST/WASM';
+      badge.className = 'sub-id live';
+      dot.classList.add('on');
       return;
     }
 
     try {
-      badge.textContent = 'Loading Rust WASM…';
+      badge.textContent = 'LOADING WASM…';
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=21_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=21_' + ts),
+        fetch('aether_ship.wasm?v=22_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=22_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
@@ -634,25 +665,25 @@
         if (!m) return;
         if (m.type === 'ready') {
           termX = m.tx; termY = m.ty; termZ = m.tz;
-          badge.textContent = `LIVE · Rust WASM @ ${m.sampleRate} Hz`;
-          badge.className = 'status-pill live';
+          badge.textContent = `ONLINE · ${m.sampleRate} HZ`;
+          badge.className = 'sub-id live';
+          dot.classList.add('on');
           pushAllParams();
         } else if (m.type === 'telem') {
           state.telem = m;
           updateHud();
         } else if (m.type === 'error') {
-          badge.textContent = 'Error: ' + m.message;
+          badge.textContent = 'ERR: ' + m.message;
         }
       };
 
       workletNode.port.postMessage({ type: 'wasm', bytes: wasmBytes }, [wasmBytes]);
       await audioCtx.resume();
       state.running = true;
-      btn.textContent = '⏸ Pause';
+      btn.textContent = '⏸ PAUSE HULL';
       btn.classList.add('running');
     } catch (err) {
-      badge.textContent = 'Error: ' + err.message;
-      console.error(err);
+      badge.textContent = 'ERR: ' + err.message;
     }
   }
 
@@ -660,10 +691,16 @@
     const t = state.telem;
     const room = ROOMS[t.curRoom] || ROOMS[0];
     document.getElementById('hudRoom').textContent = room.name;
-    document.getElementById('hudRt60').textContent = t.curRt60.toFixed(2) + 's';
+    const farPct = Math.round(Math.min(1, Math.max(0, t.farRatio || 0.28)) * 100);
+    const nearPct = 100 - farPct;
+    document.getElementById('hudNear').textContent = `0.22s (${nearPct}%)`;
+    document.getElementById('hudFar').textContent = `3.4s (${farPct}%)`;
+    document.getElementById('farPct').textContent = `${farPct}% FAR`;
+    document.getElementById('farBar').style.width = `${farPct}%`;
+
     const agcDb = 20 * Math.log10(Math.max(0.05, t.agcGain));
     document.getElementById('hudAgc').textContent = (agcDb >= 0 ? '+' : '') + agcDb.toFixed(1) + ' dB';
-    document.getElementById('hudCpu').textContent = t.blockUs > 0 ? `${t.blockUs.toFixed(0)} µs / 2667 µs` : '3× FFT Conv';
+    document.getElementById('hudCpu').textContent = t.blockUs > 0 ? `${t.blockUs.toFixed(0)} µs` : '3× FFT';
 
     document.querySelectorAll('.room-btn').forEach((b) => {
       b.classList.toggle('active', parseInt(b.dataset.room, 10) === t.curRoom);
@@ -675,7 +712,7 @@
         const pct = Math.round(t.roomWeights[i] * 100);
         if (pct >= 8) parts.push(`${IR_NAMES[i]} ${pct}%`);
       }
-      document.getElementById('irBlendLabel').textContent = parts.slice(0, 3).join(' · ') || 'Bridge 100%';
+      document.getElementById('irBlendLabel').textContent = parts.slice(0, 3).join(' · ') || 'BRIDGE 100%';
     }
 
     if (t.panelAct) {
@@ -687,17 +724,15 @@
       }
       if (topIdx >= 0) {
         const p = PANELS[topIdx];
-        document.getElementById('panelToast').textContent = `${p.code} · ${p.name} — ${p.role}`;
+        document.getElementById('panelToast').textContent = `${p.code} · ${p.name.toUpperCase()} — ${p.role.toUpperCase()}`;
       }
     }
 
     const rmsDb = t.rms > 1e-5 ? 20 * Math.log10(t.rms) : -96;
     document.getElementById('meterDb').textContent = rmsDb > -90 ? rmsDb.toFixed(1) + ' dB' : '-∞ dB';
     const rmsPct = Math.min(100, Math.max(0, Math.round((rmsDb + 48) / 48 * 100)));
-    document.getElementById('rmsPct').textContent = rmsPct + '%';
     document.getElementById('peakDb').textContent = t.peak.toFixed(2);
     document.getElementById('rmsBar').style.width = rmsPct + '%';
-    document.getElementById('peakBar').style.width = Math.min(100, t.peak * 100) + '%';
   }
 
   // ---- Wire Controls ----
@@ -718,12 +753,13 @@
     });
   });
 
-  document.getElementById('btnMusicOn').addEventListener('click', (e) => {
+  function toggleMusic() {
     state.musicOn = !state.musicOn;
-    e.target.classList.toggle('active', state.musicOn);
-    e.target.textContent = state.musicOn ? 'Music: ON' : 'Music: OFF';
+    syncMusicButtons();
     setParam(12, state.musicOn ? 1 : 0, false);
-  });
+  }
+  document.getElementById('btnMusicOn').addEventListener('click', toggleMusic);
+  document.getElementById('btnMusicQuick').addEventListener('click', toggleMusic);
 
   document.getElementById('btnDoors').addEventListener('click', (e) => {
     state.doorsSealed = !state.doorsSealed;
@@ -735,7 +771,7 @@
   document.getElementById('btnLayout').addEventListener('click', (e) => {
     state.symphonySpread = !state.symphonySpread;
     e.target.classList.toggle('active', state.symphonySpread);
-    e.target.textContent = state.symphonySpread ? 'Music: 360° Symphony' : 'Music: Crew Hi-Fi';
+    e.target.textContent = state.symphonySpread ? 'Layout: 360° Symphony' : 'Layout: Crew Hi-Fi';
     if (state.symphonySpread) {
       OBJS[6].x = 0.19; OBJS[6].y = 0.45; OBJS[6].z = 0.48;
       OBJS[7].x = 0.42; OBJS[7].y = 0.32; OBJS[7].z = 0.84;
@@ -780,19 +816,19 @@
     sendWorklet({ type: 'trigger', kind, vel: 1.0 });
     const srcIdx = kind === 1 || kind === 2 ? 3 : kind === 3 ? 4 : kind === 4 ? 0 : 5;
     const o = OBJS[srcIdx];
-    state.pulses.push({ x: o.x, y: o.y, z: o.z, col: o.col, t: 0, maxR: kind <= 3 ? 0.50 : 0.24 });
+    state.pulses.push({ x: o.x, y: o.y, z: o.z, col: o.col, t: 0, maxR: kind <= 3 ? 0.54 : 0.24 });
   }
   document.querySelectorAll('[data-trig]').forEach((btn) => {
     btn.addEventListener('click', () => fireTrigger(parseInt(btn.dataset.trig, 10)));
   });
 
   const PRESETS = {
-    bridgeReal: { room: 0, spread: false, p: { 0: 0.64, 1: 0.40, 2: 20, 3: 0.72, 5: 0.68, 7: 0.08, 11: 0.78, 13: 0.36, 22: 0.92, 23: 0.76, 24: 0.88, 32: 0.90, 33: 0.68, 34: 0, 35: 6.5,  37: 0.16, 38: 0.32, 39: 0.28, 43: 0.90, 44: 0.58, 46: 1.02, 47: 1.06 } },
-    cosmic:     { room: 1, spread: true,  p: { 0: 0.52, 1: 0.32, 2: 20, 3: 0.64, 5: 0.72, 7: 0.12, 11: 0.82, 13: 0.88, 14: 1, 15: 74, 21: 0.92, 22: 0.95, 23: 1.05, 24: 0.95, 32: 1.18, 33: 0.74, 34: 0, 35: 12.0, 37: 0.62, 38: 0.40, 39: 0.60, 43: 0.95, 44: 0.75, 46: 1.42, 47: 1.28 } },
-    artillery:  { room: 3, spread: false, p: { 0: 0.55, 1: 0.55, 2: 20, 3: 0.70, 5: 0.74, 7: 1.05, 8: 1.28, 9: 0.90, 13: 0.32, 22: 0.96, 23: 0.95, 24: 1.38, 25: 0.28, 32: 1.15, 33: 0.58, 34: 0, 35: 9.0,  37: 0.18, 38: 0.50, 39: 0.30, 43: 0.92, 44: 0.70, 46: 1.28, 47: 1.20 } },
-    laserCool:  { room: 3, spread: false, p: { 0: 0.50, 1: 0.42, 2: 20, 3: 0.88, 5: 0.85, 7: 0.42, 8: 0.45, 9: 1.35, 13: 0.25, 22: 0.94, 23: 0.88, 24: 0.92, 32: 1.04, 33: 0.64, 34: 0, 35: 7.5,  37: 0.22, 38: 0.34, 39: 0.36, 43: 0.92, 44: 0.64, 46: 1.12, 47: 1.12 } },
-    quarters:   { room: 2, spread: false, p: { 0: 0.34, 1: 0.30, 2: 20, 3: 0.54, 5: 0.56, 7: 0.05, 13: 0.94, 14: 0, 15: 80, 22: 1.02, 23: 0.66, 24: 0.70, 25: 0.58, 32: 0.82, 33: 0.78, 34: 0, 35: 4.5,  37: 0.18, 38: 0.42, 39: 0.28, 43: 0.84, 44: 0.38, 46: 0.88, 47: 1.00 } },
-    symphony:   { room: 1, spread: true,  p: { 0: 0.32, 1: 0.26, 2: 16, 3: 0.48, 5: 0.55, 7: 0.06, 13: 1.06, 14: 2, 15: 78, 17: 0.95, 18: 0.96, 19: 0.62, 20: 0.86, 21: 0.98, 22: 0.90, 23: 0.96, 24: 0.78, 32: 1.12, 33: 0.80, 34: 6, 35: 14.0, 37: 0.54, 38: 0.36, 39: 0.54, 43: 0.90, 44: 0.32, 46: 1.48, 47: 1.24 } },
+    darkHull:  { room: 0, p: { 0: 0.52, 1: 0.30, 3: 0.94, 5: 0.72, 7: 0.08, 11: 0.98, 12: 0, 22: 0.84, 23: 0.96, 24: 0.92, 32: 0.66, 33: 0.56, 34: 0, 37: 0.06, 44: 0.78, 46: 1.15, 47: 1.10 } },
+    deepVent:  { room: 1, p: { 0: 0.42, 1: 0.28, 3: 1.32, 4: 26, 5: 0.84, 7: 0.05, 11: 1.08, 12: 0, 22: 0.88, 23: 1.05, 24: 0.96, 32: 0.72, 33: 0.50, 34: 0, 37: 0.04, 44: 0.64, 46: 1.18, 47: 1.14 } },
+    artillery: { room: 1, p: { 0: 0.48, 1: 0.40, 3: 0.88, 5: 0.76, 7: 0.92, 8: 1.30, 9: 0.85, 11: 0.96, 12: 0, 22: 0.82, 23: 1.28, 24: 1.42, 25: 0.28, 32: 0.74, 34: 0, 37: 0.10, 44: 0.82, 46: 1.50, 47: 1.22 } },
+    laserCool: { room: 3, p: { 0: 0.46, 1: 0.36, 3: 1.12, 5: 0.88, 7: 0.38, 8: 0.42, 9: 1.38, 11: 0.92, 12: 0, 22: 0.86, 23: 1.10, 24: 0.94, 32: 0.72, 34: 0, 37: 0.08, 44: 0.68, 46: 1.24, 47: 1.14 } },
+    reactor:   { room: 4, p: { 0: 0.35, 1: 0.25, 3: 1.04, 5: 1.22, 6: 0.62, 7: 0.16, 11: 1.18, 12: 0, 22: 0.78, 23: 1.24, 24: 1.38, 25: 0.24, 32: 0.88, 34: 0, 37: 0.12, 44: 0.95, 46: 1.55, 47: 1.24 } },
+    jazzDark:  { room: 2, p: { 0: 0.26, 1: 0.24, 3: 0.68, 5: 0.56, 7: 0.04, 11: 0.76, 12: 1, 13: 0.82, 14: 1, 15: 76, 22: 0.94, 23: 0.88, 24: 0.76, 32: 0.64, 34: 0, 37: 0.14, 44: 0.45, 46: 1.05, 47: 1.06 } },
   };
   document.querySelectorAll('[data-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -803,7 +839,6 @@
       state.player.x = (r.x0 + r.x1) * 0.5;
       state.player.z = (r.z0 + r.z1) * 0.5;
       sendWorklet({ type: 'player', ...state.player });
-      if (state.symphonySpread !== pr.spread) document.getElementById('btnLayout').click();
       for (const [k, v] of Object.entries(pr.p)) {
         const ki = parseInt(k, 10);
         if (ki === 14) document.getElementById('selProg').value = String(v);
@@ -822,7 +857,7 @@
   });
   window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
 
-  // ---- Canvas Setup ----
+  // ---- Canvas Engine ----
   const canvas = document.getElementById('shipCanvas');
   const ctx = canvas.getContext('2d');
   const irCanvas = document.getElementById('irCanvas');
@@ -890,19 +925,19 @@
       canvas.setPointerCapture(ev.pointerId);
       return;
     }
-    // Check click on any of the 20 named bridge panels to trigger it directly!
     for (let i = 0; i < state.termCount; i++) {
       const tp = project(termX[i], state.mode3D ? termY[i] * 0.42 : 0, termZ[i], w, h);
       if (Math.hypot(mx - tp.sx, my - tp.sy) < 16) {
         if (!state.running) startEngine();
         sendWorklet({ type: 'panel', idx: i });
-        document.getElementById('panelToast').textContent = `${PANELS[i].code} · ${PANELS[i].name} — ${PANELS[i].role}`;
+        document.getElementById('panelToast').textContent = `${PANELS[i].code} · ${PANELS[i].name.toUpperCase()} — ${PANELS[i].role.toUpperCase()}`;
         return;
       }
     }
     for (const o of OBJS) {
+      if (o.idx === 0) continue;
       const op = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
-      if (Math.hypot(mx - op.sx, my - op.sy) < 28) {
+      if (Math.hypot(mx - op.sx, my - op.sy) < 26) {
         state.dragging = { kind: 'obj', obj: o };
         canvas.setPointerCapture(ev.pointerId);
         return;
@@ -932,7 +967,7 @@
   });
   window.addEventListener('pointerup', () => { state.dragging = null; });
 
-  function drawRoom(r, w, h, active, weight) {
+  function drawRoom(r, w, h, active, weight, tSec) {
     const c00 = project(r.x0, 0, r.z0, w, h);
     const c10 = project(r.x1, 0, r.z0, w, h);
     const c11 = project(r.x1, 0, r.z1, w, h);
@@ -941,10 +976,10 @@
     ctx.beginPath();
     ctx.moveTo(c00.sx, c00.sy); ctx.lineTo(c10.sx, c10.sy);
     ctx.lineTo(c11.sx, c11.sy); ctx.lineTo(c01.sx, c01.sy); ctx.closePath();
-    ctx.fillStyle = active ? `rgba(56,189,248,${(0.08 + weight * 0.16).toFixed(2)})` : `rgba(148,163,184,${(0.03 + weight * 0.09).toFixed(2)})`;
+    ctx.fillStyle = active ? 'rgba(229,148,41,0.09)' : `rgba(94,194,230,${(0.02 + weight * 0.06).toFixed(3)})`;
     ctx.fill();
-    ctx.strokeStyle = active ? r.color : `rgba(148,163,184,${(0.24 + weight * 0.42).toFixed(2)})`;
-    ctx.lineWidth = active ? 2.4 : 1.3;
+    ctx.strokeStyle = active ? 'rgba(229,148,41,0.75)' : `rgba(94,120,148,${(0.22 + weight * 0.35).toFixed(2)})`;
+    ctx.lineWidth = active ? 2.1 : 1.1;
     ctx.stroke();
 
     if (state.mode3D) {
@@ -956,10 +991,10 @@
       ctx.beginPath();
       ctx.moveTo(c00.sx, c00.sy); ctx.lineTo(c10.sx, c10.sy);
       ctx.lineTo(t10.sx, t10.sy); ctx.lineTo(t00.sx, t00.sy); ctx.closePath();
-      ctx.fillStyle = active ? 'rgba(56,189,248,0.07)' : 'rgba(148,163,184,0.035)';
+      ctx.fillStyle = active ? 'rgba(229,148,41,0.045)' : 'rgba(120,145,175,0.025)';
       ctx.fill();
 
-      ctx.strokeStyle = active ? 'rgba(125,211,252,0.4)' : 'rgba(148,163,184,0.16)';
+      ctx.strokeStyle = active ? 'rgba(229,148,41,0.34)' : 'rgba(94,120,148,0.14)';
       ctx.lineWidth = 1;
       for (const [b, t] of [[c00, t00], [c10, t10], [c11, t11], [c01, t01]]) {
         ctx.beginPath(); ctx.moveTo(b.sx, b.sy); ctx.lineTo(t.sx, t.sy); ctx.stroke();
@@ -970,17 +1005,32 @@
       ctx.stroke();
     }
 
+    // Subtle live ventilation fan spinner inside EVERY room!
+    const vp = project(r.vent[0], state.mode3D ? r.h * 0.85 : 0, r.vent[1], w, h);
+    ctx.save();
+    ctx.translate(vp.sx, vp.sy);
+    ctx.strokeStyle = active ? 'rgba(94,194,230,0.42)' : 'rgba(94,194,230,0.18)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+    const spin = tSec * (2.6 + r.id * 0.5);
+    for (let b = 0; b < 3; b++) {
+      const a = spin + (b * Math.PI * 2) / 3;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 7.5, Math.sin(a) * 7.5); ctx.stroke();
+    }
+    ctx.restore();
+
     const mid = project((r.x0 + r.x1) * 0.5, 0.02, r.z0 + 0.036, w, h);
-    ctx.fillStyle = active ? '#fff' : 'rgba(203,213,225,0.68)';
-    ctx.font = `700 ${Math.round(Math.max(11, w * 0.011))}px -apple-system, sans-serif`;
+    ctx.fillStyle = active ? '#fbd38d' : 'rgba(148,163,184,0.62)';
+    ctx.font = `700 ${Math.round(Math.max(10, w * 0.0105))}px ui-monospace, Menlo, monospace`;
     ctx.textAlign = 'center';
     const pct = Math.round(weight * 100);
-    ctx.fillText(pct >= 6 ? `${r.short.toUpperCase()} · ${pct}%` : r.short.toUpperCase(), mid.sx, mid.sy);
+    ctx.fillText(pct >= 6 ? `${r.short} // ${pct}%` : r.short, mid.sx, mid.sy);
   }
 
   let lastTs = performance.now();
   function frame(ts) {
     const dt = Math.min(0.05, (ts - lastTs) * 0.001);
+    const tSec = ts * 0.001;
     lastTs = ts;
 
     let dx = 0, dz = 0;
@@ -998,7 +1048,8 @@
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.strokeStyle = 'rgba(56,189,248,0.045)';
+    // Subtle dark hull wireframe grid
+    ctx.strokeStyle = 'rgba(94,194,230,0.035)';
     ctx.lineWidth = 1;
     for (let g = 0; g <= 10; g++) {
       const a = project(g / 10, 0, 0, w, h), b = project(g / 10, 0, 1, w, h);
@@ -1008,15 +1059,17 @@
     }
 
     const rw = state.telem.roomWeights || [1, 0, 0, 0, 0, 0];
-    for (const r of ROOMS) drawRoom(r, w, h, state.telem.curRoom === r.id, rw[r.id] || 0);
+    for (const r of ROOMS) drawRoom(r, w, h, state.telem.curRoom === r.id, rw[r.id] || 0, tSec);
 
-    // Volumetric radiation halos
+    // Volumetric radiation halos (far hull weapons & reactor)
     for (const o of OBJS) {
+      if (o.idx === 0) continue;
+      if ((o.idx >= 6) && !state.musicOn) continue;
       const p = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
-      const rad = o.r * p.scale * (state.mode3D ? 0.58 : 0.68);
+      const rad = o.r * p.scale * (state.mode3D ? 0.56 : 0.64);
       const grad = ctx.createRadialGradient(p.sx, p.sy, 4, p.sx, p.sy, rad);
-      grad.addColorStop(0, o.col + '26');
-      grad.addColorStop(0.55, o.col + '0d');
+      grad.addColorStop(0, o.col + '20');
+      grad.addColorStop(0.55, o.col + '0a');
       grad.addColorStop(1, o.col + '00');
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -1024,7 +1077,7 @@
       ctx.fill();
     }
 
-    // Draw ALL 20 REAL NAMED BRIDGE CONSOLES with LIVE per-panel activity glow!
+    // 20 Real Named Bridge Console Stations
     const act = state.telem.panelAct || new Float32Array(20);
     const lim = Math.max(1, Math.min(20, state.termCount));
     for (let i = 0; i < 20; i++) {
@@ -1034,111 +1087,111 @@
       const col = PANELS[i].col;
       if (state.mode3D && enabled) {
         const base = project(termX[i], 0, termZ[i], w, h);
-        ctx.strokeStyle = g > 0.15 ? col : 'rgba(148,163,184,0.18)';
-        ctx.lineWidth = g > 0.15 ? 1.6 : 1;
+        ctx.strokeStyle = g > 0.15 ? '#e59429' : 'rgba(94,120,148,0.16)';
+        ctx.lineWidth = g > 0.15 ? 1.5 : 0.9;
         ctx.beginPath(); ctx.moveTo(base.sx, base.sy); ctx.lineTo(tp.sx, tp.sy); ctx.stroke();
       }
       if (g > 0.08) {
         ctx.beginPath();
-        ctx.arc(tp.sx, tp.sy, 6 + g * 14, 0, Math.PI * 2);
-        ctx.strokeStyle = col;
-        ctx.globalAlpha = g * 0.7;
-        ctx.lineWidth = 2;
+        ctx.arc(tp.sx, tp.sy, 5 + g * 13, 0, Math.PI * 2);
+        ctx.strokeStyle = '#e59429';
+        ctx.globalAlpha = g * 0.72;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
       ctx.beginPath();
-      ctx.arc(tp.sx, tp.sy, enabled ? (4.2 + g * 3.8) : 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = enabled ? (g > 0.15 ? '#ffffff' : col) : 'rgba(100,116,139,0.28)';
+      ctx.arc(tp.sx, tp.sy, enabled ? (3.5 + g * 3.5) : 2, 0, Math.PI * 2);
+      ctx.fillStyle = enabled ? (g > 0.15 ? '#fde68a' : col) : 'rgba(80,96,115,0.22)';
       ctx.fill();
 
-      // Show panel code cleanly when it pulses!
       if (g > 0.22) {
-        ctx.font = '700 10px -apple-system, sans-serif';
-        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 9.5px ui-monospace, Menlo, monospace';
+        ctx.fillStyle = '#fde68a';
         ctx.textAlign = 'center';
-        ctx.fillText(PANELS[i].code, tp.sx, tp.sy - 12);
+        ctx.fillText(PANELS[i].code, tp.sx, tp.sy - 11);
       }
     }
 
-    // Event acoustic waves
+    // Event shockwaves
     for (let i = state.pulses.length - 1; i >= 0; i--) {
       const pl = state.pulses[i];
-      pl.t += dt * 1.05;
+      pl.t += dt * 0.9;
       if (pl.t >= 1) { state.pulses.splice(i, 1); continue; }
       const pp = project(pl.x, state.mode3D ? pl.y * 0.45 : 0, pl.z, w, h);
       const rr = pl.t * pl.maxR * pp.scale;
       ctx.strokeStyle = pl.col;
       ctx.globalAlpha = 1 - pl.t;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(pp.sx, pp.sy, rr, state.mode3D ? rr * 0.62 : rr, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
-    // Spatial sources (skip obj 0 icon so 20 panels shine cleanly in Bridge!)
+    // Spatial objects
     for (const o of OBJS) {
       if (o.idx === 0) continue;
+      if ((o.idx >= 6) && !state.musicOn) continue;
       const p = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
       if (state.mode3D) {
         const floor = project(o.x, 0, o.z, w, h);
-        ctx.strokeStyle = o.col + '50';
-        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = o.col + '40';
+        ctx.setLineDash([2, 3]);
         ctx.beginPath(); ctx.moveTo(floor.sx, floor.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
         ctx.setLineDash([]);
       }
-      ctx.beginPath(); ctx.arc(p.sx, p.sy, 14, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(10,16,28,0.9)'; ctx.fill();
-      ctx.strokeStyle = o.col; ctx.lineWidth = 1.9; ctx.stroke();
-      ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.beginPath(); ctx.arc(p.sx, p.sy, 13, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6,9,13,0.92)'; ctx.fill();
+      ctx.strokeStyle = o.col; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(o.icon, p.sx, p.sy + 1);
-      ctx.font = '600 10px -apple-system, sans-serif'; ctx.fillStyle = '#cbd5e1';
-      ctx.fillText(o.label, p.sx, p.sy + 22);
+      ctx.font = '600 9px ui-monospace, Menlo, monospace'; ctx.fillStyle = '#9aaec2';
+      ctx.fillText(o.label, p.sx, p.sy + 21);
     }
 
     // Walkable listener 🧑‍🚀
     const plPos = project(state.player.x, state.mode3D ? state.player.y * 0.45 : 0, state.player.z, w, h);
     if (state.mode3D) {
       const pf = project(state.player.x, 0, state.player.z, w, h);
-      ctx.strokeStyle = 'rgba(52,211,153,0.75)'; ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(229,148,41,0.7)'; ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(pf.sx, pf.sy); ctx.lineTo(plPos.sx, plPos.sy); ctx.stroke();
-      ctx.beginPath(); ctx.arc(pf.sx, pf.sy, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#34d399'; ctx.fill();
+      ctx.beginPath(); ctx.arc(pf.sx, pf.sy, 4, 0, Math.PI * 2); ctx.fillStyle = '#e59429'; ctx.fill();
     }
     const yaw = state.player.yaw - Math.PI * 0.5;
     ctx.beginPath();
     ctx.moveTo(plPos.sx, plPos.sy);
-    ctx.arc(plPos.sx, plPos.sy, 36, yaw - 0.45, yaw + 0.45);
+    ctx.arc(plPos.sx, plPos.sy, 34, yaw - 0.44, yaw + 0.44);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(52,211,153,0.16)'; ctx.fill();
-    ctx.beginPath(); ctx.arc(plPos.sx, plPos.sy, 17, 0, Math.PI * 2);
-    ctx.fillStyle = '#064e3b'; ctx.fill();
-    ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.4; ctx.stroke();
-    ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(229,148,41,0.14)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(plPos.sx, plPos.sy, 16, 0, Math.PI * 2);
+    ctx.fillStyle = '#151009'; ctx.fill();
+    ctx.strokeStyle = '#e59429'; ctx.lineWidth = 2.1; ctx.stroke();
+    ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('🧑‍🚀', plPos.sx, plPos.sy + 1);
 
     // Live Morphed FFT IR Visualizer
     const iw = irCanvas.width, ih = irCanvas.height;
-    ictx.fillStyle = '#05080f'; ictx.fillRect(0, 0, iw, ih);
+    ictx.fillStyle = '#030508'; ictx.fillRect(0, 0, iw, ih);
     const env = state.telem.irEnv;
     if (env && env.length === 64) {
       const bw = iw / 64;
       for (let i = 0; i < 64; i++) {
         const v = Math.max(0.03, env[i]);
         const bh = v * (ih - 6);
-        ictx.fillStyle = `hsla(${256 - (i / 64) * 62}, 86%, 68%, 0.85)`;
+        ictx.fillStyle = i < 12 ? 'rgba(229,148,41,0.86)' : 'rgba(94,194,230,0.72)';
         ictx.fillRect(i * bw + 1, ih - bh - 3, Math.max(1.5, bw - 2), bh);
       }
     }
 
     // Live Stereo Waveform Scope
     const sw = scopeCanvas.width, sh = scopeCanvas.height;
-    sctx.fillStyle = '#05080f'; sctx.fillRect(0, 0, sw, sh);
-    sctx.strokeStyle = 'rgba(56,189,248,0.16)';
+    sctx.fillStyle = '#030508'; sctx.fillRect(0, 0, sw, sh);
+    sctx.strokeStyle = 'rgba(94,194,230,0.12)';
     sctx.beginPath(); sctx.moveTo(0, sh * 0.5); sctx.lineTo(sw, sh * 0.5); sctx.stroke();
     if (analyser && timeBuf && state.running) {
       analyser.getFloatTimeDomainData(timeBuf);
-      sctx.strokeStyle = '#38bdf8'; sctx.lineWidth = 2;
+      sctx.strokeStyle = '#e59429'; sctx.lineWidth = 1.8;
       sctx.beginPath();
       for (let i = 0; i < timeBuf.length; i++) {
         const x = (i / (timeBuf.length - 1)) * sw;
