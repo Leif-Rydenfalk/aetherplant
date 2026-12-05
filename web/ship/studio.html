@@ -663,7 +663,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   </div>
 </div>
 
-<script src="aether-suite-core.js?v=83"></script>
+<script src="aether-suite-core.js?v=84"></script>
 <script src="aether-presets.js?v=82"></script>
 <script>
 (() => {
@@ -2353,7 +2353,10 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   const origTriggerNoteAll = triggerNoteAll;
   const origReleaseNoteAll = releaseNoteAll;
   triggerNoteAll = function (midi, vel = 0.92, slide = 0, press = 0) {
-    if (midiCapture) midiCapture.noteOn(midi, vel <= 1 ? Math.round(vel * 127) : vel);
+    if (midiCapture) {
+      const snap = typeof buildSynthSetupSnapshot === 'function' ? buildSynthSetupSnapshot().setup.instrument : null;
+      midiCapture.noteOn(midi, vel <= 1 ? Math.round(vel * 127) : vel, snap);
+    }
     origTriggerNoteAll(midi, vel <= 1 ? vel : vel / 127, slide, press);
   };
   releaseNoteAll = function (midi) {

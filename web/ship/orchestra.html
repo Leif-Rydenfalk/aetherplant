@@ -296,7 +296,7 @@
   </div>
 </div>
 
-<script src="aether-suite-core.js?v=83"></script>
+<script src="aether-suite-core.js?v=84"></script>
 <script>
 (() => {
   const S = window.AetherSuite;
@@ -455,9 +455,12 @@
   function buildOrchestraSetupSnapshot(inst) {
     return {
       instrument: {
-        id: inst.catId, catId: inst.catId, name: inst.name, icon: inst.icon, col: inst.col,
+        uid: inst.uid, id: inst.catId, catId: inst.catId, name: inst.name, icon: inst.icon, col: inst.col,
         type: inst.type, bank: inst.bank, key: inst.key, synthKind: inst.synthKind,
-        sustain: inst.sustain, release: inst.release, pan: inst.pan, vol: inst.vol,
+        sustain: inst.sustain, release: inst.release,
+        sx: inst.sx != null ? inst.sx : 0.5, sy: inst.sy != null ? inst.sy : 0.62,
+        pan: inst.pan, vol: inst.vol,
+        highpassHz: inst.highpassHz || 0, sidechainDepth: inst.sidechainDepth || 0,
         cutoff: inst.cutoff, glideMs: engine.spatial.glideMs, divisi: engine.spatial.divisi, vibrato: engine.spatial.vibrato,
       },
       spatial: { ...engine.spatial },
@@ -901,7 +904,7 @@
       const ch = S.buildDynamicChordForMidi(midi, state.rootKey, state.scale, state.dynVoicing);
       const vs = [];
       for (const n of ch.notes) {
-        midiCapture.noteOn(n, vel);
+        midiCapture.noteOn(n, vel, buildOrchestraSetupSnapshot(inst).instrument);
         const v = await engine.triggerInstrument(inst, n, vel, null);
         if (v) vs.push(v);
         const kel = keyEls.get(n); if (kel) kel.classList.add('down');
@@ -912,7 +915,7 @@
       return;
     }
 
-    midiCapture.noteOn(midi, vel);
+    midiCapture.noteOn(midi, vel, buildOrchestraSetupSnapshot(inst).instrument);
     if (state.legato && inst.sustain) {
       const idx = engine.legatoStack.indexOf(midi);
       if (idx >= 0) engine.legatoStack.splice(idx, 1);
@@ -994,7 +997,7 @@
     const inst = getSelInst();
     const vs = [];
     for (const m of ch.notes) {
-      midiCapture.noteOn(m, state.playVel);
+      midiCapture.noteOn(m, state.playVel, buildOrchestraSetupSnapshot(inst).instrument);
       const v = await engine.triggerInstrument(inst, m, state.playVel, null);
       if (v) vs.push(v);
       const kel = keyEls.get(m); if (kel) kel.classList.add('down');

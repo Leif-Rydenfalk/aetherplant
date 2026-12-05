@@ -208,6 +208,7 @@
       </div>
       <div class="tpl-bar">
         <span style="font-size:10px;font-weight:800;color:var(--muted);">RACK TEMPLATES:</span>
+        <button class="btn sm emerald" data-tpl="scifi_master">☢️ Sci-Fi 3-Band + Hall + SC + Master</button>
         <button class="btn sm" data-tpl="parallel_grit">⚡ Dry + Parallel Tube Grit</button>
         <button class="btn sm" data-tpl="three_band">🎛 3-Band Split (Low/Mid/High)</button>
         <button class="btn sm" data-tpl="shimmer_split">🌌 Dry + Wet Shimmer Delay</button>
@@ -254,7 +255,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="aether-suite-core.js?v=83"></script>
+<script src="aether-suite-core.js?v=84"></script>
 <script>
 (() => {
   'use strict';
@@ -309,7 +310,9 @@
 
   function applyTemplate(tpl) {
     const uid = () => 'g_' + Math.random().toString(36).slice(2, 8);
-    if (tpl === 'parallel_grit') {
+    if (tpl === 'scifi_master') {
+      state.fxGroups = S.buildSciFiSymphonicReeseScore().fx_groups;
+    } else if (tpl === 'parallel_grit') {
       state.fxGroups = [
         { id: uid(), name: 'Chain A — Clean Core', enabled: true, mute: false, solo: false, gain: 0.85, pan: 0, band: 'full',
           fx: [{ id: uid(), kind: 'eq3', enabled: true, p1: 1.5, p2: 0, p3: 2.0, mix: 1.0 }] },
@@ -533,15 +536,19 @@
       card.querySelector('[data-act="addfx"]').onclick = () => {
         const kind = card.querySelector('.add-afx-sel').value;
         const def = S.FX_CATALOG.find((c) => c.kind === kind) || S.FX_CATALOG[0];
+        const noMixKinds = new Set(['eq3', 'comp', 'filter', 'hall', 'spatial', 'sidechain', 'hp_mix', 'master']);
         grp.fx = grp.fx || [];
-        grp.fx.push({ id: 'fx_' + Math.random().toString(36).slice(2, 8), kind: def.kind, enabled: true, p1: def.d1, p2: def.d2, p3: def.d3, mix: def.kind === 'eq3' || def.kind === 'comp' || def.kind === 'filter' ? 1.0 : def.d3 });
+        const unit = { id: 'fx_' + Math.random().toString(36).slice(2, 8), kind: def.kind, enabled: true, p1: def.d1, p2: def.d2, p3: def.d3, mix: noMixKinds.has(def.kind) ? 1.0 : def.d3 };
+        if (def.kind === 'hall') unit.ir = engine.spatial.ir;
+        grp.fx.push(unit);
         syncEngineFx(); renderChains();
       };
 
       const strip = card.querySelector('.fx-strip');
       if (!grp.fx || !grp.fx.length) {
-        strip.innerHTML = `<div class="empty-hint" style="width:100%;">Clean passthrough wire — click <b>+ FX</b> to insert Distortion, EQ, Chorus, Delay, Filter, Glue Comp, LoFi, or Shimmer!</div>`;
+        strip.innerHTML = `<div class="empty-hint" style="width:100%;">Clean passthrough wire — click <b>+ FX</b> to insert Concert Hall, Stage Width, Sidechain Pump, Mix Highpass, Master Limiter, Distortion, EQ, Chorus, Delay, Filter, or Shimmer!</div>`;
       } else {
+        const noMixKinds = new Set(['eq3', 'comp', 'filter', 'hall', 'spatial', 'sidechain', 'hp_mix', 'master']);
         grp.fx.forEach((fx, fi) => {
           if (fi > 0) {
             const sep = document.createElement('div'); sep.className = 'arrow-sep'; sep.textContent = '→';
@@ -550,10 +557,13 @@
           const def = S.FX_CATALOG.find((c) => c.kind === fx.kind) || S.FX_CATALOG[0];
           const box = document.createElement('div');
           box.className = 'afx-box' + (fx.enabled ? '' : ' off');
-          const p3Key = (fx.kind === 'eq3' || fx.kind === 'comp' || fx.kind === 'filter') ? 'p3' : 'mix';
+          const p3Key = noMixKinds.has(fx.kind) ? 'p3' : 'mix';
           const p3Val = p3Key === 'mix' ? (fx.mix ?? def.d3) : (fx.p3 ?? def.d3);
           const FILT_MODES = ['LP', 'BP', 'HP'];
           const fmtVal = (k, v) => (fx.kind === 'filter' && k === 3) ? (FILT_MODES[Math.round(v)] || 'LP') : String(Math.round(v * 100) / 100);
+          const hallSelHtml = fx.kind === 'hall'
+            ? `<select class="fx-hall-ir" style="width:100%;margin-bottom:5px;font-size:9px;">${S.HALL_IRS.map((h) => `<option value="${h.value}" ${(fx.ir || engine.spatial.ir) === h.value ? 'selected' : ''}>${h.name}</option>`).join('')}</select>`
+            : '';
           box.innerHTML = `
             <div class="card-top">
               <div class="led ${fx.enabled ? 'on' : ''}" data-a="on"></div>
@@ -562,10 +572,14 @@
               <button class="btn sm" data-a="r" ${fi === grp.fx.length - 1 ? 'disabled' : ''}>→</button>
               <button class="btn sm" data-a="x">✕</button>
             </div>
+            ${hallSelHtml}
             <div class="knob-row"><span>${def.l1}</span><input type="range" data-p="p1" min="${def.r1[0]}" max="${def.r1[1]}" step="${def.r1[2]}" value="${fx.p1 ?? def.d1}" /><span class="knob-val" data-vp="p1">${fmtVal(1, fx.p1 ?? def.d1)}</span></div>
             <div class="knob-row"><span>${def.l2}</span><input type="range" data-p="p2" min="${def.r2[0]}" max="${def.r2[1]}" step="${def.r2[2]}" value="${fx.p2 ?? def.d2}" /><span class="knob-val" data-vp="p2">${fmtVal(2, fx.p2 ?? def.d2)}</span></div>
             <div class="knob-row"><span>${def.l3}</span><input type="range" data-p="${p3Key}" min="${def.r3[0]}" max="${def.r3[1]}" step="${def.r3[2]}" value="${p3Val}" /><span class="knob-val" data-vp="${p3Key}">${fmtVal(3, p3Val)}</span></div>
           `;
+          if (fx.kind === 'hall') {
+            box.querySelector('.fx-hall-ir').onchange = (e) => { fx.ir = e.target.value; syncEngineFx(); syncSpatialUi(); };
+          }
           box.querySelector('[data-a="on"]').onclick = () => { fx.enabled = !fx.enabled; syncEngineFx(); renderChains(); };
           box.querySelector('[data-a="l"]').onclick = () => { if (fi > 0) { [grp.fx[fi - 1], grp.fx[fi]] = [grp.fx[fi], grp.fx[fi - 1]]; syncEngineFx(); renderChains(); } };
           box.querySelector('[data-a="r"]').onclick = () => { if (fi < grp.fx.length - 1) { [grp.fx[fi + 1], grp.fx[fi]] = [grp.fx[fi], grp.fx[fi + 1]]; syncEngineFx(); renderChains(); } };

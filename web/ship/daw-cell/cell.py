@@ -45,12 +45,19 @@ def _norm_notes(notes: Any) -> list[dict[str, Any]]:
     for n in notes:
         if not isinstance(n, dict):
             continue
-        out.append({
+        item: dict[str, Any] = {
             "b": max(0.0, float(n.get("b", 0.0))),
             "d": max(0.08, float(n.get("d", 0.5))),
             "n": max(0, min(127, int(round(float(n.get("n", 60)))))),
             "vel": _norm_vel127(n.get("vel", n.get("v", 96))),
-        })
+        }
+        if n.get("instId"):
+            item["instId"] = str(n["instId"])
+        if n.get("instName"):
+            item["instName"] = str(n["instName"])
+        if n.get("instCol"):
+            item["instCol"] = str(n["instCol"])
+        out.append(item)
     return out
 
 

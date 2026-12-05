@@ -117,25 +117,28 @@
     return velTo127(v) / 127;
   }
 
-  // ---------------- INSTRUMENT CATALOG (REAL STUDIO SAMPLES + SYNTHS!) ----------------
+  // ---------------- INSTRUMENT CATALOG (REAL STUDIO SAMPLES + SYNTHS + SCI-FI REESE & KICK!) ----------------
   const INSTRUMENT_CATALOG = [
-    { id: 'piano',             name: 'Yamaha C5 Concert Grand',      icon: '🎹', type: 'sample', bank: 'studio',    key: 'piano',             col: '#e8c468', pan: -0.18, vol: 0.92, sustain: false, release: 1.5,  sx: 0.44, sy: 0.64 },
-    { id: 'violin',            name: 'Solo Stradivarius Violin',     icon: '🎻', type: 'sample', bank: 'studio',    key: 'violin',            col: '#f59e0b', pan: -0.52, vol: 0.88, sustain: true,  release: 0.95, sx: 0.25, sy: 0.62 },
-    { id: 'string_ensemble_1', name: 'Symphonic 24-Piece Strings',   icon: '🎻', type: 'sample', bank: 'orchestra', key: 'string_ensemble_1', col: '#fbbf24', pan:  0.00, vol: 0.86, sustain: true,  release: 1.45, sx: 0.50, sy: 0.48 },
-    { id: 'viola',             name: 'Orchestral Viola Section',     icon: '🎻', type: 'sample', bank: 'orchestra', key: 'viola',             col: '#fb923c', pan: -0.22, vol: 0.82, sustain: true,  release: 1.05, sx: 0.37, sy: 0.50 },
-    { id: 'cello',             name: 'Solo Studio Cello',            icon: '🎻', type: 'sample', bank: 'studio',    key: 'cello',             col: '#ef4444', pan:  0.38, vol: 0.88, sustain: true,  release: 1.15, sx: 0.69, sy: 0.58 },
-    { id: 'contrabass',        name: 'Studio Contrabass Section',    icon: '🎻', type: 'sample', bank: 'studio',    key: 'contrabass',        col: '#dc2626', pan:  0.60, vol: 0.92, sustain: true,  release: 1.25, sx: 0.82, sy: 0.50 },
-    { id: 'pizzicato_strings', name: 'Pizzicato Strings',            icon: '🎻', type: 'sample', bank: 'orchestra', key: 'pizzicato_strings', col: '#f472b6', pan: -0.34, vol: 0.84, sustain: false, release: 0.55, sx: 0.31, sy: 0.72 },
-    { id: 'french_horn',       name: 'Orchestral French Horn',       icon: '🎺', type: 'sample', bank: 'studio',    key: 'french-horn',       col: '#38bdf8', pan: -0.28, vol: 0.84, sustain: true,  release: 1.15, sx: 0.34, sy: 0.30 },
-    { id: 'orchestral_harp',   name: 'Concert Orchestral Harp',      icon: '🎵', type: 'sample', bank: 'studio',    key: 'harp',              col: '#a78bfa', pan: -0.68, vol: 0.80, sustain: false, release: 2.2,  sx: 0.14, sy: 0.44 },
-    { id: 'timpani',           name: 'Symphonic Timpani',            icon: '🥁', type: 'sample', bank: 'orchestra', key: 'timpani',           col: '#34d399', pan:  0.04, vol: 0.94, sustain: false, release: 1.6,  sx: 0.52, sy: 0.18 },
-    // Built-in Synths right inside the Orchestra & Composer!
-    { id: 'synth_rhodes',      name: 'Spaceship Lounge Jazz Rhodes', icon: '🎷', type: 'synth',  synthKind: 'rhodes',      col: '#38bdf8', pan: -0.10, vol: 0.90, sustain: false, release: 1.4,  sx: 0.48, sy: 0.74 },
-    { id: 'synth_cs80',        name: 'Blade Runner CS-80 Brass/Str', icon: '🎹', type: 'synth',  synthKind: 'cs80',        col: '#c084fc', pan:  0.22, vol: 0.84, sustain: true,  release: 1.7,  sx: 0.62, sy: 0.36 },
-    { id: 'synth_moog',        name: 'Moog Cinema Sub Bass Synth',   icon: '🔥', type: 'synth',  synthKind: 'moog_sub',    col: '#f43f5e', pan:  0.00, vol: 0.90, sustain: true,  release: 0.55, sx: 0.50, sy: 0.28 },
-    { id: 'synth_pad',         name: 'Celestial Shimmer Choir Pad',  icon: '🌌', type: 'synth',  synthKind: 'shimmer_pad', col: '#818cf8', pan:  0.14, vol: 0.80, sustain: true,  release: 2.2,  sx: 0.64, sy: 0.24 },
-    { id: 'synth_bell',        name: 'Crystalline FM Glass Bell',    icon: '✨', type: 'synth',  synthKind: 'crystal_bell',col: '#67e8f9', pan: -0.42, vol: 0.78, sustain: false, release: 1.9,  sx: 0.24, sy: 0.36 },
-    { id: 'synth_lead',        name: 'Gliding Analog Mono Lead',     icon: '⚡', type: 'synth',  synthKind: 'analog_lead', col: '#facc15', pan:  0.08, vol: 0.82, sustain: true,  release: 0.45, sx: 0.56, sy: 0.68 },
+    { id: 'piano',             name: 'Yamaha C5 Concert Grand',      icon: '🎹', type: 'sample', bank: 'studio',    key: 'piano',             col: '#e8c468', pan: -0.18, vol: 0.92, sustain: false, release: 1.5,  sx: 0.44, sy: 0.64, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'violin',            name: 'Solo Stradivarius Violin',     icon: '🎻', type: 'sample', bank: 'studio',    key: 'violin',            col: '#f59e0b', pan: -0.52, vol: 0.88, sustain: true,  release: 0.95, sx: 0.25, sy: 0.62, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'string_ensemble_1', name: 'Symphonic 24-Piece Strings',   icon: '🎻', type: 'sample', bank: 'orchestra', key: 'string_ensemble_1', col: '#fbbf24', pan:  0.00, vol: 0.86, sustain: true,  release: 1.45, sx: 0.50, sy: 0.48, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'viola',             name: 'Orchestral Viola Section',     icon: '🎻', type: 'sample', bank: 'orchestra', key: 'viola',             col: '#fb923c', pan: -0.22, vol: 0.82, sustain: true,  release: 1.05, sx: 0.37, sy: 0.50, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'cello',             name: 'Solo Studio Cello',            icon: '🎻', type: 'sample', bank: 'studio',    key: 'cello',             col: '#ef4444', pan:  0.38, vol: 0.88, sustain: true,  release: 1.15, sx: 0.69, sy: 0.58, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'contrabass',        name: 'Studio Contrabass Section',    icon: '🎻', type: 'sample', bank: 'studio',    key: 'contrabass',        col: '#dc2626', pan:  0.60, vol: 0.92, sustain: true,  release: 1.25, sx: 0.82, sy: 0.50, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'pizzicato_strings', name: 'Pizzicato Strings',            icon: '🎻', type: 'sample', bank: 'orchestra', key: 'pizzicato_strings', col: '#f472b6', pan: -0.34, vol: 0.84, sustain: false, release: 0.55, sx: 0.31, sy: 0.72, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'french_horn',       name: 'Orchestral French Horn',       icon: '🎺', type: 'sample', bank: 'studio',    key: 'french-horn',       col: '#38bdf8', pan: -0.28, vol: 0.84, sustain: true,  release: 1.15, sx: 0.34, sy: 0.30, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'orchestral_harp',   name: 'Concert Orchestral Harp',      icon: '🎵', type: 'sample', bank: 'studio',    key: 'harp',              col: '#a78bfa', pan: -0.68, vol: 0.80, sustain: false, release: 2.2,  sx: 0.14, sy: 0.44, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'timpani',           name: 'Symphonic Timpani',            icon: '🥁', type: 'sample', bank: 'orchestra', key: 'timpani',           col: '#34d399', pan:  0.04, vol: 0.94, sustain: false, release: 1.6,  sx: 0.52, sy: 0.18, highpassHz: 0,   sidechainDepth: 0.0 },
+    // Built-in Synths + Heavy Sci-Fi Kick, Neuro Reese Bass & Cyberpunk Pluck!
+    { id: 'synth_kick',        name: 'Sci-Fi Sub-Punch Kick (SC)',   icon: '💥', type: 'synth',  synthKind: 'scifi_kick',  col: '#f43f5e', pan:  0.00, vol: 1.00, sustain: false, release: 0.34, sx: 0.50, sy: 0.96, highpassHz: 26,  sidechainTrigger: true, sidechainDepth: 0.0 },
+    { id: 'synth_reese',       name: 'Sci-Fi Neuro Reese Bass',      icon: '☢️', type: 'synth',  synthKind: 'reese_bass',  col: '#10b981', pan:  0.00, vol: 0.96, sustain: true,  release: 0.24, sx: 0.50, sy: 0.90, highpassHz: 32,  sidechainDepth: 0.88, cutoff: 760, drive: 0.58, wobble: 0.35 },
+    { id: 'synth_arp',         name: 'Cyberpunk Sci-Fi Pluck Pulse', icon: '⚡', type: 'synth',  synthKind: 'scifi_arp',   col: '#06b6d4', pan:  0.26, vol: 0.76, sustain: false, release: 0.32, sx: 0.66, sy: 0.56, highpassHz: 240, sidechainDepth: 0.65, cutoff: 2600 },
+    { id: 'synth_rhodes',      name: 'Spaceship Lounge Jazz Rhodes', icon: '🎷', type: 'synth',  synthKind: 'rhodes',      col: '#38bdf8', pan: -0.10, vol: 0.90, sustain: false, release: 1.4,  sx: 0.48, sy: 0.74, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'synth_cs80',        name: 'Blade Runner CS-80 Brass/Str', icon: '🎹', type: 'synth',  synthKind: 'cs80',        col: '#c084fc', pan:  0.22, vol: 0.84, sustain: true,  release: 1.7,  sx: 0.62, sy: 0.36, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'synth_moog',        name: 'Moog Cinema Sub Bass Synth',   icon: '🔥', type: 'synth',  synthKind: 'moog_sub',    col: '#f43f5e', pan:  0.00, vol: 0.90, sustain: true,  release: 0.55, sx: 0.50, sy: 0.28, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'synth_pad',         name: 'Celestial Shimmer Choir Pad',  icon: '🌌', type: 'synth',  synthKind: 'shimmer_pad', col: '#818cf8', pan:  0.14, vol: 0.80, sustain: true,  release: 2.2,  sx: 0.64, sy: 0.24, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'synth_bell',        name: 'Crystalline FM Glass Bell',    icon: '✨', type: 'synth',  synthKind: 'crystal_bell',col: '#67e8f9', pan: -0.42, vol: 0.78, sustain: false, release: 1.9,  sx: 0.24, sy: 0.36, highpassHz: 0,   sidechainDepth: 0.0 },
+    { id: 'synth_lead',        name: 'Gliding Analog Mono Lead',     icon: '⚡', type: 'synth',  synthKind: 'analog_lead', col: '#facc15', pan:  0.08, vol: 0.82, sustain: true,  release: 0.45, sx: 0.56, sy: 0.68, highpassHz: 0,   sidechainDepth: 0.0 },
   ];
 
   const HALL_IRS = [
@@ -147,15 +150,21 @@
     { value: 'samples/ir/spatialized2.mp3',     name: '🏠 Spatialized Orchestra Chamber (Real IR)' },
   ];
 
+  // Unified Ableton Effects Rack Catalog — Concert Hall, Spatial Stage, Sidechain, Mix Highpass & Master ARE ALL FIRST-CLASS FX!
   const FX_CATALOG = [
-    { kind: 'dist',    name: '🔥 Distortion / Tube', l1: 'Drive', r1: [0, 1, 0.02],       d1: 0.35, l2: 'Tone',  r2: [600, 14000, 100], d2: 6800, l3: 'Mix', r3: [0, 1, 0.02], d3: 0.55 },
-    { kind: 'eq3',     name: '🎛 3-Band EQ Eight',   l1: 'Low dB',r1: [-12, 12, 0.5],     d1: 2.0,  l2: 'Mid dB',r2: [-12, 12, 0.5],    d2: 0.5,  l3: 'Hi dB',r3: [-12, 12, 0.5], d3: 2.5 },
-    { kind: 'chorus',  name: '🌊 Stereo Chorus',     l1: 'Rate',  r1: [0.1, 5, 0.05],     d1: 0.65, l2: 'Depth', r2: [0, 1, 0.02],      d2: 0.48, l3: 'Mix', r3: [0, 1, 0.02], d3: 0.42 },
-    { kind: 'delay',   name: '🔁 Ping-Pong Delay',   l1: 'ms',    r1: [40, 950, 10],      d1: 340,  l2: 'Fb',    r2: [0, 0.82, 0.02],   d2: 0.42, l3: 'Mix', r3: [0, 1, 0.02], d3: 0.30 },
-    { kind: 'filter',  name: '🌀 Resonant Filter',   l1: 'Cutoff',r1: [120, 16000, 40],   d1: 4200, l2: 'Res Q', r2: [0.5, 14, 0.2],    d2: 2.2,  l3: 'Mode',r3: [0, 2, 1],    d3: 0 },
-    { kind: 'comp',    name: '💥 Glue Compressor',   l1: 'Thresh',r1: [-36, -2, 1],       d1: -14,  l2: 'Ratio', r2: [1.5, 16, 0.5],    d2: 4.5,  l3: 'Gain',r3: [0.6, 2.2, 0.05], d3: 1.15 },
-    { kind: 'lofi',    name: '📻 Vinyl / Tape Grit', l1: 'Grit',  r1: [0, 1, 0.02],       d1: 0.40, l2: 'Warmth',r2: [900, 9000, 100],  d2: 3400, l3: 'Mix', r3: [0, 1, 0.02], d3: 0.45 },
-    { kind: 'shimmer', name: '✨ Hall Sparkle',      l1: 'Air Hz',r1: [1800, 12000, 100], d1: 4800, l2: 'Decay', r2: [0, 0.82, 0.02],   d2: 0.55, l3: 'Mix', r3: [0, 1, 0.02], d3: 0.38 },
+    { kind: 'hall',      name: '🏛 Concert Hall IR',       l1: 'Wet',    r1: [0, 1.1, 0.02],     d1: 0.52,  l2: 'ToneHz', r2: [1800, 16000, 100],d2: 10800, l3: 'PreMs', r3: [0, 90, 2],       d3: 26 },
+    { kind: 'spatial',   name: '🌐 Stage Width & Depth',   l1: 'Width',  r1: [0.3, 2.0, 0.04],   d1: 1.32,  l2: 'Depth',  r2: [0, 1, 0.02],      d2: 0.36,  l3: 'Early', r3: [0, 0.85, 0.02],  d3: 0.34 },
+    { kind: 'sidechain', name: '💥 Sidechain Pump (SC)',   l1: 'Depth',  r1: [0, 0.96, 0.02],    d1: 0.84,  l2: 'Rel ms', r2: [60, 420, 10],     d2: 190,   l3: 'Punch', r3: [0.5, 2.0, 0.05], d3: 1.0 },
+    { kind: 'hp_mix',    name: '✂️ Mix Highpass Filter',   l1: 'HP Hz',  r1: [20, 650, 5],       d1: 140,   l2: 'Res Q',  r2: [0.5, 4.0, 0.1],   d2: 0.75,  l3: 'Gain',  r3: [0.5, 1.5, 0.05], d3: 1.0 },
+    { kind: 'master',    name: '🎚 Master Tape & Limiter', l1: 'Tape',   r1: [0, 0.85, 0.02],    d1: 0.20,  l2: 'Lim dB', r2: [-18, -0.5, 0.5],  d2: -2.2,  l3: 'Out',   r3: [0.3, 1.3, 0.02], d3: 0.94 },
+    { kind: 'dist',      name: '🔥 Distortion / Tube',     l1: 'Drive',  r1: [0, 1, 0.02],       d1: 0.35,  l2: 'Tone',   r2: [600, 14000, 100], d2: 6800,  l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.55 },
+    { kind: 'eq3',       name: '🎛 3-Band EQ Eight',       l1: 'Low dB', r1: [-12, 12, 0.5],     d1: 2.0,   l2: 'Mid dB', r2: [-12, 12, 0.5],    d2: 0.5,   l3: 'Hi dB', r3: [-12, 12, 0.5],   d3: 2.5 },
+    { kind: 'chorus',    name: '🌊 Stereo Chorus',         l1: 'Rate',   r1: [0.1, 5, 0.05],     d1: 0.65,  l2: 'Depth',  r2: [0, 1, 0.02],      d2: 0.48,  l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.42 },
+    { kind: 'delay',     name: '🔁 Ping-Pong Delay',       l1: 'ms',     r1: [40, 950, 10],      d1: 340,   l2: 'Fb',     r2: [0, 0.82, 0.02],   d2: 0.42,  l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.30 },
+    { kind: 'filter',    name: '🌀 Resonant Filter',       l1: 'Cutoff', r1: [120, 16000, 40],   d1: 4200,  l2: 'Res Q',  r2: [0.5, 14, 0.2],    d2: 2.2,   l3: 'Mode',  r3: [0, 2, 1],        d3: 0 },
+    { kind: 'comp',      name: '💥 Glue Compressor',       l1: 'Thresh', r1: [-36, -2, 1],       d1: -14,   l2: 'Ratio',  r2: [1.5, 16, 0.5],    d2: 4.5,   l3: 'Gain',  r3: [0.6, 2.2, 0.05], d3: 1.15 },
+    { kind: 'lofi',      name: '📻 Vinyl / Tape Grit',     l1: 'Grit',   r1: [0, 1, 0.02],       d1: 0.40,  l2: 'Warmth', r2: [900, 9000, 100],  d2: 3400,  l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.45 },
+    { kind: 'shimmer',   name: '✨ Hall Sparkle',          l1: 'Air Hz', r1: [1800, 12000, 100], d1: 4800,  l2: 'Decay',  r2: [0, 0.82, 0.02],   d2: 0.55,  l3: 'Mix',   r3: [0, 1, 0.02],     d3: 0.38 },
   ];
 
   // ---------------- ULTRA-REALISTIC CONCERT HALL + SYNTH + ABLETON FX RACK AUDIO ENGINE ----------------
@@ -186,11 +195,15 @@
         humanizeMs: 8,
       };
       this.fxRack = [
-        { id: 'fx-eq',   kind: 'eq3',  enabled: true, p1: 1.5, p2: 0.5, p3: 2.2, mix: 1.0 },
-        { id: 'fx-dist', kind: 'dist', enabled: false, p1: 0.32, p2: 6800, p3: 0, mix: 0.42 },
+        { id: 'fx-hall',    kind: 'hall',      enabled: true,  p1: 0.54, p2: 10800, p3: 26,   mix: 1.0, ir: 'samples/ir/berlin_tunnel_ir.wav' },
+        { id: 'fx-spatial', kind: 'spatial',   enabled: true,  p1: 1.32, p2: 0.38,  p3: 0.34, mix: 1.0 },
+        { id: 'fx-eq',      kind: 'eq3',       enabled: true,  p1: 1.5,  p2: 0.5,   p3: 2.2,  mix: 1.0 },
+        { id: 'fx-master',  kind: 'master',    enabled: true,  p1: 0.16, p2: -2.2,  p3: 0.94, mix: 1.0 },
       ];
       this.fxGroups = []; // Parallel Ableton Split & Merge Chains: [{ id, name, enabled, mute, solo, gain, pan, band, fx: [...] }]
       this.fxNodes = [];
+      this.sidechainCfg = { depth: 0.86, releaseMs: 195 };
+      this._scLastTrigMs = 0;
     }
 
     _makeCurve(amount) {
@@ -236,6 +249,10 @@
         const ac = this.ac;
 
         this.stageIn = ac.createGain(); this.stageIn.gain.value = 1.0;
+        // Dedicated Real-Time Audio Sidechain Ducking Bus (ducked by Kick / Sidechain Triggers!)
+        this.sidechainBus = ac.createGain(); this.sidechainBus.gain.value = 1.0;
+        // Clean Direct-Dry Sub/Kick Bus (bypasses Hall reverb so Kicks & Subs hit razor-tight!)
+        this.directDryBus = ac.createGain(); this.directDryBus.gain.value = 1.0;
         this.dryGain = ac.createGain(); this.dryGain.gain.value = 1.0 - this.spatial.stageDepth * 0.45;
 
         // Early Reflections Multi-Tap Wooden Stage Bus!
@@ -281,7 +298,9 @@
         this.analyser = ac.createAnalyser(); this.analyser.fftSize = 1024;
         this.timeBuf = new Float32Array(this.analyser.fftSize);
 
-        // Wire Spatial Hall
+        // Wire Sidechain Bus + Direct Dry Bus + Spatial Hall
+        this.sidechainBus.connect(this.stageIn);
+        this.directDryBus.connect(this.preFxBus);
         this.stageIn.connect(this.dryGain); this.dryGain.connect(this.preFxBus);
         this.stageIn.connect(this.earlySend); erMerge.connect(this.preFxBus);
         this.stageIn.connect(this.revSend);
@@ -346,6 +365,27 @@
       this.masterGain.gain.value = s.masterVol;
     }
 
+    // TRUE REAL-TIME AUDIO SIDECHAIN PUMPING (triggered by Kick / sidechainTrigger tracks!)
+    triggerSidechain(when = null, depth = null, releaseMs = null) {
+      if (!this.ac || !this.sidechainBus) return;
+      const t0 = when != null ? Math.max(this.ac.currentTime, when) : this.ac.currentTime;
+      const d = Math.max(0.0, Math.min(0.96, depth ?? this.sidechainCfg.depth ?? 0.84));
+      const rel = Math.max(0.05, ((releaseMs ?? this.sidechainCfg.releaseMs ?? 190) * 0.001));
+      const g = this.sidechainBus.gain;
+      g.cancelScheduledValues(t0);
+      g.setValueAtTime(Math.max(0.05, Math.min(1.0, g.value || 1.0)), t0);
+      g.linearRampToValueAtTime(Math.max(0.04, 1.0 - d), t0 + 0.005);
+      g.exponentialRampToValueAtTime(1.0, t0 + 0.006 + rel);
+      this._scLastTrigMs = performance.now();
+    }
+
+    getSidechainMeter() {
+      if (!this.ac || !this.sidechainBus) return 0;
+      const dt = (performance.now() - this._scLastTrigMs) / Math.max(80, this.sidechainCfg.releaseMs || 190);
+      if (dt < 0 || dt > 1.2) return 0;
+      return Math.max(0, Math.min(1, (1 - dt) * (this.sidechainCfg.depth || 0.84)));
+    }
+
     _wireSingleFxUnit(ac, cur, fx) {
       const inp = ac.createGain();
       const out = ac.createGain();
@@ -407,6 +447,40 @@
         const mk = ac.createGain(); mk.gain.value = fx.p3 ?? 1.15;
         dry.gain.value = 0; wet.gain.value = 1;
         inp.connect(cmp); cmp.connect(mk); mk.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'hp_mix') {
+        const hp = ac.createBiquadFilter(); hp.type = 'highpass';
+        hp.frequency.value = Math.max(20, Math.min(1800, fx.p1 ?? 140));
+        hp.Q.value = Math.max(0.5, fx.p2 ?? 0.75);
+        const mk = ac.createGain(); mk.gain.value = fx.p3 ?? 1.0;
+        dry.gain.value = 0; wet.gain.value = 1;
+        inp.connect(hp); hp.connect(mk); mk.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'hall') {
+        // Unified Concert Hall IR inside Ableton Effects Rack!
+        this.spatial.revWet = fx.p1 ?? this.spatial.revWet;
+        this.spatial.hallTone = fx.p2 ?? this.spatial.hallTone;
+        this.spatial.preDelayMs = fx.p3 ?? this.spatial.preDelayMs;
+        if (fx.ir && fx.ir !== this.spatial.ir) this.loadIr(fx.ir);
+        this.applySpatial();
+        dry.gain.value = 1; wet.gain.value = 0;
+      } else if (fx.kind === 'spatial') {
+        // Unified Stage Width & Depth Matrix inside Ableton Effects Rack!
+        this.spatial.stereoWidth = fx.p1 ?? this.spatial.stereoWidth;
+        this.spatial.stageDepth = fx.p2 ?? this.spatial.stageDepth;
+        this.spatial.earlyLevel = fx.p3 ?? this.spatial.earlyLevel;
+        this.applySpatial();
+        dry.gain.value = 1; wet.gain.value = 0;
+      } else if (fx.kind === 'sidechain') {
+        // Unified Sidechain Pump module inside Ableton Effects Rack!
+        this.sidechainCfg.depth = fx.p1 ?? 0.84;
+        this.sidechainCfg.releaseMs = fx.p2 ?? 190;
+        dry.gain.value = 1; wet.gain.value = 0;
+      } else if (fx.kind === 'master') {
+        // Unified Master Tape & Brickwall Limiter inside Ableton Effects Rack!
+        this.spatial.tapeDrive = fx.p1 ?? this.spatial.tapeDrive;
+        if (this.limiter && fx.p2 != null) this.limiter.threshold.value = fx.p2;
+        this.spatial.masterVol = fx.p3 ?? this.spatial.masterVol;
+        this.applySpatial();
+        dry.gain.value = 1; wet.gain.value = 0;
       } else {
         inp.connect(out);
       }
@@ -543,15 +617,26 @@
       const vDyn = Math.pow(vNorm, 1.48);
       const hum = (opts.humanize && this.spatial.humanizeMs > 0) ? (Math.random() * this.spatial.humanizeMs * 0.001) : 0;
       const t0 = (when != null ? Math.max(ac.currentTime + 0.004, when) : ac.currentTime + 0.004) + hum;
-      const vol = (inst.vol ?? 0.85) * vDyn;
-      const panVal = Math.max(-0.95, Math.min(0.95, inst.pan ?? 0));
+      const auto = opts.auto || {};
+      const vol = (auto.vol != null ? auto.vol : (inst.vol ?? 0.85)) * vDyn;
+      // Exact 2D Stage Position (sx = Left/Right pan, sy = Front/Back depth & air absorption!)
+      const rawPan = auto.pan != null ? auto.pan : (inst.sx != null ? (inst.sx - 0.5) * 1.82 : (inst.pan ?? 0));
+      const panVal = Math.max(-0.95, Math.min(0.95, rawPan));
+      const stageY = inst.sy != null ? Math.max(0.05, Math.min(1.0, inst.sy)) : 0.65;
+      const hpHz = auto.hpHz != null ? auto.hpHz : (inst.highpassHz || 0);
+      const scDepth = auto.sidechain != null ? auto.sidechain : (inst.sidechainDepth || 0);
+
+      // If this instrument is a Sidechain Trigger (e.g. Sci-Fi Kick), fire real audio sidechain ducking!
+      if (inst.sidechainTrigger) {
+        this.triggerSidechain(t0, this.sidechainCfg.depth, this.sidechainCfg.releaseMs);
+      }
 
       if (inst.type === 'wasm_synth' && this.wasmBridge) {
         return this.wasmBridge.triggerPatchNote(inst.synth_patch, midi, v127, durSec);
       }
 
       if (inst.type === 'synth') {
-        return this._triggerSynthVoice(inst, midi, vol, panVal, durSec, t0, vNorm);
+        return this._triggerSynthVoice(inst, midi, vol, panVal, durSec, t0, vNorm, { stageY, hpHz, scDepth, auto });
       }
 
       const z = this.findZone(inst.bank, inst.key, midi);
@@ -568,21 +653,23 @@
       ] : [{ det: 0, off: 0, pan: panVal, g: 1.0 }];
 
       const env = ac.createGain();
-      const peakGain = Math.max(0.01, vol * 0.64);
+      const distAtten = 0.68 + 0.34 * stageY; // Back of hall sits naturally deeper in the mix!
+      const peakGain = Math.max(0.01, vol * 0.64 * distAtten);
       const atk = inst.sustain ? (0.075 - vNorm * 0.04) : 0.004;
       const rel = inst.release || 0.95;
       env.gain.setValueAtTime(0.0001, t0);
       env.gain.linearRampToValueAtTime(peakGain, t0 + atk);
 
-      // Velocity-coupled acoustic brightness (soft MIDI vel = warm/felt; high MIDI vel = sparkling bright!)
+      // Velocity + Stage-Depth Air Absorption LP filter
       const filt = ac.createBiquadFilter();
       filt.type = 'lowpass';
-      const velBrightHz = 1800 + Math.pow(vNorm, 1.35) * 15500;
+      const airScale = 0.55 + 0.45 * stageY;
+      const velBrightHz = (auto.cutoff != null ? auto.cutoff : (1800 + Math.pow(vNorm, 1.35) * 15500)) * airScale;
       if (inst.sustain) {
-        filt.frequency.setValueAtTime(Math.max(950, velBrightHz * 0.35), t0);
-        filt.frequency.exponentialRampToValueAtTime(Math.min(16500, velBrightHz), t0 + 0.36);
+        filt.frequency.setValueAtTime(Math.max(650, velBrightHz * 0.35), t0);
+        filt.frequency.exponentialRampToValueAtTime(Math.max(400, Math.min(16500, velBrightHz)), t0 + 0.36);
       } else {
-        filt.frequency.value = Math.min(18000, velBrightHz);
+        filt.frequency.value = Math.max(400, Math.min(18000, velBrightHz));
       }
 
       const nodes = [];
@@ -612,7 +699,14 @@
         src.start(t0 + ly.off);
         srcs.push(src); nodes.push(src);
       }
-      filt.connect(env); env.connect(this.stageIn);
+      // Clean Per-Instrument Highpass Filter (prevents orchestral instruments from clashing with heavy Reese/Sub!)
+      let tailNode = filt;
+      if (hpHz > 22) {
+        const hpf = ac.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = hpHz; hpf.Q.value = 0.707;
+        tailNode.connect(hpf); tailNode = hpf;
+      }
+      tailNode.connect(env);
+      this._routeVoiceOutput(env, scDepth, stageY, false);
 
       if (durSec != null) {
         const endT = t0 + Math.max(0.06, durSec);
@@ -624,9 +718,34 @@
       return this._registerVoice({ env, nodes, srcs, rootMidi: z.rootMidi, curMidi: midi, inst, release: rel }, 0);
     }
 
-    _triggerSynthVoice(inst, midi, vol, panVal, durSec, t0, vNorm = 0.78) {
+    _routeVoiceOutput(env, scDepth = 0, stageY = 0.65, bypassHall = false) {
+      if (bypassHall) {
+        // Kicks & tight sub-Reese punch straight to preFxBus (or sidechainBus -> preFxBus) without muddy reverb!
+        if (scDepth > 0.05) {
+          const scOut = this.ac.createGain(); scOut.gain.value = 1.0;
+          env.connect(this.sidechainBus);
+        } else {
+          env.connect(this.directDryBus);
+        }
+        return;
+      }
+      if (scDepth > 0.05) {
+        const scSend = this.ac.createGain(); scSend.gain.value = Math.min(1, scDepth);
+        const stSend = this.ac.createGain(); stSend.gain.value = Math.max(0, 1 - scDepth);
+        env.connect(scSend); scSend.connect(this.sidechainBus);
+        if (stSend.gain.value > 0.02) { env.connect(stSend); stSend.connect(this.stageIn); }
+      } else {
+        env.connect(this.stageIn);
+      }
+    }
+
+    _triggerSynthVoice(inst, midi, vol, panVal, durSec, t0, vNorm = 0.78, meta = {}) {
       const ac = this.ac;
       const sk = inst.synthKind || 'cs80';
+      const auto = meta.auto || {};
+      const stageY = meta.stageY ?? 0.65;
+      const hpHz = meta.hpHz ?? (inst.highpassHz || 0);
+      const scDepth = meta.scDepth ?? (inst.sidechainDepth || 0);
       const freq = 440 * Math.pow(2, (midi - 69) / 12);
       const env = ac.createGain();
       const filt = ac.createBiquadFilter();
@@ -634,9 +753,100 @@
       const nodes = [];
       const pitchOscs = [];
       const rel = inst.release || 1.2;
-      const peak = Math.max(0.03, vol * 0.34);
+      const peak = Math.max(0.03, vol * 0.36);
 
-      if (sk === 'rhodes') {
+      if (sk === 'scifi_kick') {
+        // MASSIVE SCI-FI PUNCH KICK: 175Hz -> 44Hz sub drop + transient click + warm punch saturation!
+        const sub = ac.createOscillator(); sub.type = 'sine';
+        sub.frequency.setValueAtTime(178, t0);
+        sub.frequency.exponentialRampToValueAtTime(58, t0 + 0.038);
+        sub.frequency.exponentialRampToValueAtTime(41, t0 + 0.24);
+        const click = ac.createOscillator(); click.type = 'triangle';
+        click.frequency.setValueAtTime(1450, t0);
+        click.frequency.exponentialRampToValueAtTime(120, t0 + 0.018);
+        const cg = ac.createGain();
+        cg.gain.setValueAtTime(0.45 * vNorm, t0); cg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.024);
+        const drv = ac.createWaveShaper(); drv.curve = this._makeCurve(0.28);
+        sub.connect(drv); click.connect(cg); cg.connect(drv);
+        filt.type = 'lowpass'; filt.frequency.value = 3200;
+        drv.connect(filt);
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(Math.min(1.15, vol * 0.92), t0 + 0.003);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+        sub.start(t0); click.start(t0);
+        sub.stop(t0 + 0.36); click.stop(t0 + 0.06);
+        nodes.push(sub, click);
+        filt.connect(env); env.connect(panner); panner.connect(this.directDryBus);
+        return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, 450);
+      }
+
+      if (sk === 'reese_bass') {
+        // ULTRA-HEAVY SCI-FI NEURO REESE BASS: 5 phase-beating detuned saws + clean mono sub-sine + notch sweep + wavefold grit!
+        const dets = [-24, -10.5, 0, +10.5, +24];
+        const sawBus = ac.createGain(); sawBus.gain.value = 0.78;
+        dets.forEach((det) => {
+          const o = ac.createOscillator(); o.type = 'sawtooth';
+          o.frequency.value = freq; o.detune.value = det;
+          const og = ac.createGain(); og.gain.value = 1 / dets.length;
+          o.connect(og); og.connect(sawBus); o.start(t0); nodes.push(o);
+          pitchOscs.push({ o, mult: 1 });
+        });
+        // Clean solid mono sub foundation!
+        const sub = ac.createOscillator(); sub.type = 'sine'; sub.frequency.value = freq;
+        const subG = ac.createGain(); subG.gain.value = 0.52;
+        sub.connect(subG); sub.start(t0); nodes.push(sub); pitchOscs.push({ o: sub, mult: 1 });
+
+        // Automated Moving Neuro Notch + Resonant Lowpass + Wavefold Tube Drive!
+        const notch = ac.createBiquadFilter(); notch.type = 'notch'; notch.Q.value = 3.2;
+        const cutTarget = Math.max(120, Math.min(8200, auto.cutoff ?? inst.cutoff ?? 760));
+        const wob = Math.max(0, Math.min(1, auto.wobble ?? inst.wobble ?? 0.38));
+        const drvAmt = Math.max(0.1, Math.min(1.0, auto.drive ?? inst.drive ?? 0.58));
+        notch.frequency.setValueAtTime(Math.max(180, cutTarget * 0.55), t0);
+        if (wob > 0.05) {
+          const lfo = ac.createOscillator(); lfo.frequency.value = 1.6 + wob * 4.8;
+          const lg = ac.createGain(); lg.gain.value = cutTarget * (0.35 + wob * 0.5);
+          lfo.connect(lg); lg.connect(notch.frequency); lfo.start(t0); nodes.push(lfo);
+        }
+        const shaper = ac.createWaveShaper(); shaper.curve = this._makeCurve(0.35 + drvAmt * 0.95); shaper.oversample = '2x';
+        filt.type = 'lowpass'; filt.Q.value = 3.6 + wob * 3.0;
+        filt.frequency.setValueAtTime(Math.max(110, cutTarget * 0.55), t0);
+        filt.frequency.exponentialRampToValueAtTime(cutTarget, t0 + 0.14);
+
+        sawBus.connect(notch); notch.connect(shaper); shaper.connect(filt);
+        subG.connect(filt);
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(Math.min(0.95, vol * 0.56), t0 + 0.018);
+
+        let tail = filt;
+        if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; tail.connect(hp); tail = hp; }
+        tail.connect(env); env.connect(panner);
+        // Reese routes through real-time sidechainBus so every Kick punches cleanly through the Reese!
+        this._routeVoiceOutput(panner, Math.max(0.0, scDepth), stageY, true);
+        if (durSec != null) {
+          const endT = t0 + Math.max(0.08, durSec);
+          env.gain.setValueAtTime(Math.max(0.001, vol * 0.50), endT);
+          env.gain.exponentialRampToValueAtTime(0.0001, endT + rel);
+          nodes.forEach((nd) => { try { nd.stop(endT + rel + 0.08); } catch (_) {} });
+          return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst }, Math.ceil((endT - ac.currentTime + rel + 0.25) * 1000));
+        }
+        return this._registerVoice({ env, nodes, pitchOscs, curMidi: midi, inst, release: rel }, 0);
+      }
+
+      if (sk === 'scifi_arp') {
+        const o1 = ac.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = freq;
+        const o2 = ac.createOscillator(); o2.type = 'square'; o2.frequency.value = freq * 2; o2.detune.value = 8;
+        const g2 = ac.createGain(); g2.gain.value = 0.28;
+        o1.connect(filt); o2.connect(g2); g2.connect(filt);
+        const cPk = Math.max(400, Math.min(12000, auto.cutoff ?? inst.cutoff ?? 2800));
+        filt.type = 'lowpass'; filt.Q.value = 3.2;
+        filt.frequency.setValueAtTime(cPk, t0);
+        filt.frequency.exponentialRampToValueAtTime(Math.max(220, cPk * 0.22), t0 + 0.22);
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(peak * 0.95, t0 + 0.004);
+        env.gain.exponentialRampToValueAtTime(peak * 0.14, t0 + 0.28);
+        [o1, o2].forEach((o) => { o.start(t0); nodes.push(o); });
+        pitchOscs.push({ o: o1, mult: 1 }, { o: o2, mult: 2 });
+      } else if (sk === 'rhodes') {
         // Exact Spacegame Dreadnought 1940s Suitcase Rhodes!
         const o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = freq;
         const o2 = ac.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2;
@@ -647,7 +857,7 @@
         const tg = ac.createGain(); tg.gain.value = 0.28;
         trem.connect(tg); tg.connect(panner.pan);
         o1.connect(filt); o2.connect(g2); g2.connect(filt); o7.connect(g7); g7.connect(filt);
-        filt.type = 'lowpass'; filt.frequency.value = inst.cutoff || 8500;
+        filt.type = 'lowpass'; filt.frequency.value = auto.cutoff || inst.cutoff || 8500;
         env.gain.setValueAtTime(0.0001, t0); env.gain.linearRampToValueAtTime(peak * 1.15, t0 + 0.006);
         env.gain.exponentialRampToValueAtTime(peak * 0.25, t0 + 1.4);
         [o1, o2, o7, trem].forEach((o) => { o.start(t0); nodes.push(o); });
@@ -679,16 +889,19 @@
         });
         filt.type = 'lowpass';
         const cStart = sk === 'moog_sub' ? 280 : sk === 'cs80' ? 680 : sk === 'shimmer_pad' ? 950 : 1400;
-        const cPeak = (inst.cutoff || (sk === 'moog_sub' ? 950 : sk === 'cs80' ? 5400 : sk === 'shimmer_pad' ? 6200 : 7800)) * (0.45 + 0.75 * vNorm);
+        const cPeak = (auto.cutoff || inst.cutoff || (sk === 'moog_sub' ? 950 : sk === 'cs80' ? 5400 : sk === 'shimmer_pad' ? 6200 : 7800)) * (0.45 + 0.75 * vNorm);
         filt.Q.value = sk === 'moog_sub' || sk === 'analog_lead' ? 3.8 : 1.6;
         filt.frequency.setValueAtTime(cStart, t0);
-        filt.frequency.exponentialRampToValueAtTime(cPeak, t0 + (sk === 'cs80' ? 0.55 : sk === 'shimmer_pad' ? 0.85 : 0.14));
+        filt.frequency.exponentialRampToValueAtTime(Math.max(200, Math.min(16000, cPeak)), t0 + (sk === 'cs80' ? 0.55 : sk === 'shimmer_pad' ? 0.85 : 0.14));
         const atk = sk === 'shimmer_pad' ? 0.45 : sk === 'cs80' ? 0.18 : 0.012;
         env.gain.setValueAtTime(0.0001, t0);
         env.gain.linearRampToValueAtTime(peak, t0 + atk);
       }
 
-      filt.connect(env); env.connect(panner); panner.connect(this.stageIn);
+      let tail = filt;
+      if (hpHz > 22) { const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpHz; hp.Q.value = 0.707; tail.connect(hp); tail = hp; }
+      tail.connect(env); env.connect(panner);
+      this._routeVoiceOutput(panner, scDepth, stageY, false);
       if (durSec != null) {
         const endT = t0 + Math.max(0.06, durSec);
         env.gain.setValueAtTime(Math.max(0.001, peak * 0.7), endT);
@@ -954,28 +1167,35 @@
     },
   };
 
-  // ---------------- ALWAYS-ON RETROSPECTIVE MIDI CAPTURE (ABLETON CAPTURE MIDI -> 1-CLICK MELODY STUDIO!) ----------------
+  // ---------------- ALWAYS-ON MULTI-INSTRUMENT HIGH-RES MIDI CAPTURE ----------------
+  // Records EVERY note's exact instrument, stage position (sx, sy), highpass, synth patch, and velocity!
   class AetherMidiCapture {
     constructor(onChange = null) {
-      this.events = []; // completed + active { n, vel, tOn, tOff }
+      this.events = []; // { n, vel, tOn, tOff, instId, instName, instCol, instSnap }
       this.open = new Map(); // midi -> event
       this.phraseStartIdx = 0;
       this.lastActivityMs = 0;
       this.onChange = onChange;
     }
-    noteOn(midi, vel = 96) {
+    noteOn(midi, vel = 96, instSnap = null) {
       const now = performance.now();
       const v127 = velTo127(vel);
-      // If user paused > 4.2s and starts a fresh riff, start a clean new phrase window!
       if (this.events.length > 0 && this.open.size === 0 && (now - this.lastActivityMs) > 4200) {
         this.phraseStartIdx = this.events.length;
       }
-      const ev = { n: Math.round(midi), vel: v127, tOn: now, tOff: null };
+      const instId = instSnap ? (instSnap.uid || instSnap.catId || instSnap.id || 'default') : '';
+      const ev = {
+        n: Math.round(midi), vel: v127, tOn: now, tOff: null,
+        instId,
+        instName: instSnap?.name || '',
+        instCol: instSnap?.col || '',
+        instSnap: instSnap ? { ...instSnap } : null,
+      };
       this.events.push(ev);
       this.open.set(ev.n, ev);
       this.lastActivityMs = now;
-      if (this.events.length > 320) {
-        const drop = this.events.length - 320;
+      if (this.events.length > 480) {
+        const drop = this.events.length - 480;
         this.events.splice(0, drop);
         this.phraseStartIdx = Math.max(0, this.phraseStartIdx - drop);
       }
@@ -1006,24 +1226,29 @@
     exportNotes(bpm = 90, quantizeStep = 0) {
       this.closeAll();
       const slice = this.events.slice(this.phraseStartIdx);
-      if (!slice.length) return { notes: [], bars: 4 };
+      if (!slice.length) return { notes: [], bars: 4, instruments: {} };
       const t0 = slice[0].tOn;
       const msPerBeat = 60000 / Math.max(40, Math.min(200, bpm));
+      const instruments = {};
       const notes = slice.map((ev) => {
         const bRaw = Math.max(0, (ev.tOn - t0) / msPerBeat);
-        // HIGH RESOLUTION by default (0.001 beat precision ~ 0.6ms!) — quantize ONLY if requested!
         const b = quantizeStep > 0 ? Math.round(bRaw / quantizeStep) * quantizeStep : Math.round(bRaw * 1000) / 1000;
         const durMs = ev.tOff ? Math.max(60, ev.tOff - ev.tOn) : 450;
         const dRaw = durMs / msPerBeat;
         const d = quantizeStep > 0 ? Math.max(quantizeStep, Math.round(dRaw / quantizeStep) * quantizeStep) : Math.max(0.08, Math.round(dRaw * 1000) / 1000);
-        return { b, d, n: ev.n, vel: ev.vel };
+        if (ev.instId && ev.instSnap) instruments[ev.instId] = ev.instSnap;
+        const out = { b, d, n: ev.n, vel: ev.vel };
+        if (ev.instId) out.instId = ev.instId;
+        if (ev.instCol) out.instCol = ev.instCol;
+        if (ev.instName) out.instName = ev.instName;
+        return out;
       });
       const maxEnd = notes.reduce((mx, x) => Math.max(mx, x.b + x.d), 4);
-      const bars = maxEnd <= 8 ? 2 : maxEnd <= 16 ? 4 : 8;
-      return { notes, bars };
+      const bars = maxEnd <= 8 ? 2 : maxEnd <= 16 ? 4 : maxEnd <= 32 ? 8 : 16;
+      return { notes, bars, instruments };
     }
     async captureAndOpenMelodyStudio({ bpm = 90, rootKey = 2, scale = 'minor', sourceApp = 'orchestra', instKey = '', instCell = null, setup = null, quantizeStep = 0 } = {}) {
-      const { notes, bars } = this.exportNotes(bpm, quantizeStep);
+      const { notes, bars, instruments } = this.exportNotes(bpm, quantizeStep);
       if (!notes.length) { window.location.href = 'melody.html'; return; }
       const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
       const id = `capture-${sourceApp}-${stamp}`;
@@ -1032,20 +1257,329 @@
         const savedInst = await CellClient.save(instCell);
         if (savedInst.ok) instParam = `cell:${savedInst.id}`;
       }
+      const instCount = Object.keys(instruments).length;
+      const mergedSetup = { ...(setup || {}), instruments };
       await CellClient.save({
         id, schema: 'ce-dot/daw-asset@1', kind: 'melody',
-        name: `Captured Riff ${new Date().toTimeString().slice(0, 5)} (${notes.length}n)`,
+        name: `Captured ${instCount > 1 ? instCount + '-Inst ' : ''}Riff ${new Date().toTimeString().slice(0, 5)} (${notes.length}n)`,
         author: 'leif@ce-net', engine_version: 'aetherplant-v82', source_app: sourceApp,
-        bpm, bars, rootKey, scale, notes, setup: setup || null, inst_ref: instParam,
+        bpm, bars, rootKey, scale, notes, setup: mergedSetup, inst_ref: instParam,
       });
       window.location.href = `melody.html?load=${encodeURIComponent(id)}${instParam ? '&inst=' + encodeURIComponent(instParam) : ''}`;
     }
     async captureAndSendToComposer({ bpm = 90, rootKey = 2, scale = 'minor', sourceApp = 'orchestra', trackBase = {}, spatial = null, fx_rack = null, fx_groups = null, quantizeStep = 0 } = {}) {
-      const { notes, bars } = this.exportNotes(bpm, quantizeStep);
-      const tr = { ...trackBase, notes };
-      await DawClient.addTrackToComposer({ track: tr, bpm, bars: Math.max(4, bars), rootKey, scale, spatial, fx_rack, fx_groups });
+      const { notes, bars, instruments } = this.exportNotes(bpm, quantizeStep);
+      const instIds = Object.keys(instruments);
+      if (instIds.length > 1) {
+        // MULTI-INSTRUMENT CAPTURE! Automatically create one properly stage-positioned track per instrument!
+        for (const iid of instIds) {
+          const iSnap = instruments[iid];
+          const subNotes = notes.filter((n) => n.instId === iid);
+          if (!subNotes.length) continue;
+          const tr = {
+            ...iSnap,
+            name: `${iSnap.name || iid} (Captured)`,
+            spatial, fx_rack, fx_groups,
+            notes: subNotes,
+          };
+          await DawClient.addTrackToComposer({ track: tr, bpm, bars: Math.max(4, bars), rootKey, scale, spatial, fx_rack, fx_groups });
+        }
+      } else {
+        const onlyInst = instIds.length === 1 ? instruments[instIds[0]] : {};
+        const tr = { ...onlyInst, ...trackBase, notes };
+        await DawClient.addTrackToComposer({ track: tr, bpm, bars: Math.max(4, bars), rootKey, scale, spatial, fx_rack, fx_groups });
+      }
       window.location.href = 'composer.html?added=1';
     }
+  }
+
+  // ---------------- REAL DAW AUTOMATION ENGINE (SMOOTH BREAKPOINT CURVES PER TRACK & MASTER!) ----------------
+  function evalAutomation(lane, beat) {
+    if (!lane || !Array.isArray(lane.points) || !lane.points.length) return null;
+    const pts = lane.points;
+    let norm = pts[0].v;
+    if (beat <= pts[0].b) norm = pts[0].v;
+    else if (beat >= pts[pts.length - 1].b) norm = pts[pts.length - 1].v;
+    else {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (beat >= a.b && beat <= b.b) {
+          const span = Math.max(0.0001, b.b - a.b);
+          const t = (beat - a.b) / span;
+          norm = a.v + (b.v - a.v) * t;
+          break;
+        }
+      }
+    }
+    const mn = lane.min ?? 0, mx = lane.max ?? 1;
+    return mn + Math.max(0, Math.min(1, norm)) * (mx - mn);
+  }
+
+  function evalTrackAutomation(track, beat) {
+    const out = {};
+    if (!track || !Array.isArray(track.automation)) return out;
+    for (const lane of track.automation) {
+      if (lane.enabled === false) continue;
+      const val = evalAutomation(lane, beat);
+      if (val != null) out[lane.param] = val;
+    }
+    return out;
+  }
+
+  // ---------------- FLAGSHIP PRODUCTION: SCI-FI SYMPHONIC REESE (AUTOMATED + SIDECHAINED + HPF MIXED!) ----------------
+  // Inspired by Leif's Nordic Requiem (Dm -> Bb -> F -> C -> Gm -> A7), Interstellar Piano, & Spaceship Sci-Fi!
+  // Bars 1-4: Pure Beautiful Orchestral Opening | Bars 5-8: Sci-Fi Tension Build & Filter Riser | Bars 9-16: Massive Sidechained Automated Reese Drop + Highpassed Background Orchestra!
+  function buildSciFiSymphonicReeseScore() {
+    const bpm = 124; // Punchy Sci-Fi Half-Time / Neuro Tempo!
+    const bars = 16; // 64 beats full symphonic -> build -> heavy drop progression!
+    const rootKey = 2; // D Minor (Nordic Requiem signature key!)
+    const scale = 'minor';
+    const barDegrees = [0, 5, 2, 4, 0, 5, 3, 4, 0, 5, 2, 6, 0, 5, 3, 4];
+
+    // Chord progression across 16 bars (4 beats/bar): Dm -> Bb -> F -> A7 | Dm -> Bb -> Gm -> A7 | Drop Dm -> Bb -> F -> C -> Dm -> Bb -> Gm -> A7!
+    const prog = [
+      // Bars 1-4: Beautiful Orchestral Opening
+      [38, [50, 57, 62, 65]], [34, [46, 53, 58, 62]], [41, [48, 53, 57, 60]], [33, [45, 52, 57, 61]],
+      // Bars 5-8: Tension Build & Sci-Fi Riser
+      [38, [50, 57, 62, 65]], [34, [46, 53, 58, 62]], [43, [50, 55, 58, 62]], [33, [45, 52, 57, 61]],
+      // Bars 9-12: HEAVY DROP I (Half-Time Sci-Fi Reese + Sidechained Orchestra!)
+      [38, [50, 57, 62, 65]], [34, [46, 53, 58, 62]], [41, [48, 53, 57, 60]], [36, [48, 55, 60, 64]],
+      // Bars 13-16: HEAVY DROP II CLIMAX (Double Kick Energy + Soaring Violin Oct+1 + Reese Wobble!)
+      [38, [50, 57, 62, 65]], [34, [46, 53, 58, 62]], [43, [50, 55, 58, 62]], [33, [45, 52, 57, 61]],
+    ];
+
+    const pianoN = [], violinN = [], stringsN = [], celloN = [], harpN = [], hornN = [];
+    const kickN = [], reeseN = [], cs80N = [], arpN = [];
+
+    prog.forEach(([rt, ch], bar) => {
+      const b0 = bar * 4;
+      // 1. Yamaha C5 Concert Grand (Interstellar-inspired pulsing motif in Intro + sparkling top in Drop!)
+      if (bar < 8) {
+        for (let s = 0; s < 8; s++) {
+          const n = s % 2 === 0 ? ch[2] + 12 : ch[3] + 12;
+          pianoN.push({ b: b0 + s * 0.5, d: 0.65, n, vel: s % 2 === 0 ? 90 : 68 });
+        }
+        pianoN.push({ b: b0, d: 3.6, n: rt + 12, vel: bar < 4 ? 86 : 74 });
+      } else {
+        // High shimmering piano arp in Drop (highpassed so zero low clash!)
+        for (let s = 0; s < 4; s++) {
+          pianoN.push({ b: b0 + s, d: 0.75, n: ch[s % ch.length] + 12, vel: 78 });
+        }
+      }
+
+      // 2. Symphonic 24-Piece Strings (Lush bed throughout; sidechained & highpassed in Drop!)
+      ch.slice(1).forEach((n) => stringsN.push({ b: b0, d: 3.85, n, vel: bar < 4 ? 76 : bar < 8 ? 88 : 82 }));
+
+      // 3. Solo Cello (Intro + Build warmth; steps aside cleanly in Drop for the Reese!)
+      if (bar < 8) {
+        celloN.push({ b: b0, d: 3.7, n: rt + 12, vel: bar < 4 ? 92 : 84 });
+      }
+
+      // 4. Orchestral Harp (Cascading celestial intro & bar-9/13 accent sweeps!)
+      if (bar < 4 || bar === 8 || bar === 12) {
+        ch.forEach((n, idx) => harpN.push({ b: b0 + idx * 0.35, d: 2.2, n: n + 12, vel: 78 - idx * 4 }));
+      }
+
+      // 5. Orchestral French Horn (Heroic cinematic swells in Build & Drop!)
+      if (bar >= 4) {
+        hornN.push({ b: b0 + 0.5, d: 3.2, n: ch[0], vel: bar < 8 ? 84 : 98 });
+      }
+
+      // 6. Sci-Fi Sub-Punch Kick (Sidechain Trigger!)
+      if (bar >= 4 && bar < 7) {
+        // Deep tension build kicks
+        kickN.push({ b: b0, d: 0.35, n: 36, vel: 112 }, { b: b0 + 2, d: 0.35, n: 36, vel: 108 });
+      } else if (bar === 7) {
+        // Classic EDM/Sci-Fi accelerating pre-drop build!
+        [0, 1, 2, 2.5, 3, 3.25, 3.5, 3.75].forEach((off, idx) => kickN.push({ b: b0 + off, d: 0.2, n: 36, vel: 95 + idx * 4 }));
+      } else if (bar >= 8 && bar < 12) {
+        // Heavy Sci-Fi Half-Time / Neuro Groove!
+        [0, 1.5, 2.5].forEach((off) => kickN.push({ b: b0 + off, d: 0.35, n: 36, vel: 125 }));
+      } else if (bar >= 12) {
+        // Driving 4-on-floor Sci-Fi Climax!
+        [0, 1, 2, 3].forEach((off) => kickN.push({ b: b0 + off, d: 0.35, n: 36, vel: 127 }));
+      }
+
+      // 7. MASSIVE AUTOMATED & SIDECHAINED SCI-FI NEURO REESE BASS!
+      const bassNote = rt - 12 < 24 ? rt : rt - 12; // D1(26), Bb0(22->34), F1(29), C1(24), G1(31), A1(33)
+      const reeseN0 = bassNote < 26 ? bassNote + 12 : bassNote;
+      if (bar >= 4 && bar < 8) {
+        // Growing low Reese swell under the build!
+        reeseN.push({ b: b0, d: 3.9, n: reeseN0, vel: 96 + (bar - 4) * 6 });
+      } else if (bar >= 8) {
+        // Filthy sculpted Reese Drop with octave jumps & pitch slides!
+        reeseN.push({ b: b0, d: 2.35, n: reeseN0, vel: 124 });
+        reeseN.push({ b: b0 + 2.5, d: 0.9, n: reeseN0 + 7, vel: 116 });
+        reeseN.push({ b: b0 + 3.5, d: 0.45, n: reeseN0 + (bar % 2 === 0 ? 12 : 3), vel: 120 });
+      }
+
+      // 8. Blade Runner CS-80 Brass Pad (Enters Bar 5, huge sidechained sci-fi shimmer in Drop!)
+      if (bar >= 4) {
+        cs80N.push({ b: b0, d: 3.8, n: ch[1] + 12, vel: bar < 8 ? 76 : 90 });
+        cs80N.push({ b: b0, d: 3.8, n: ch[2] + 12, vel: bar < 8 ? 70 : 86 });
+      }
+
+      // 9. Cyberpunk Sci-Fi 16th/8th Pluck Arp (Rises Bar 5-8, drives Drop Bar 9-16!)
+      if (bar >= 4) {
+        for (let s = 0; s < 8; s++) {
+          const n = ch[s % ch.length] + (s >= 4 ? 12 : 0);
+          arpN.push({ b: b0 + s * 0.5, d: 0.25, n, vel: (s % 2 === 0 ? 96 : 74) });
+        }
+      }
+    });
+
+    // Singing Solo Stradivarius Violin Theme (Nordic Requiem melody in Intro + soaring octave higher in Climax!)
+    [
+      [0, 2.5, 69, 96], [2.5, 1.5, 70, 102], [4, 2.5, 74, 114], [6.5, 1.5, 72, 104],
+      [8, 3.0, 70, 98], [11.0, 1.0, 69, 88], [12, 2.0, 67, 92], [14, 2.0, 65, 86],
+      // Build motif
+      [16, 2.5, 69, 104], [18.5, 1.5, 72, 110], [20, 3.5, 74, 118], [24, 3.5, 76, 120], [28, 3.5, 77, 122],
+      // Drop soaring orchestral hook!
+      [32, 2.5, 81, 114], [34.5, 1.5, 82, 118], [36, 3.5, 86, 124], [40, 2.5, 84, 116], [42.5, 1.5, 81, 108], [44, 3.8, 79, 110],
+      [48, 2.5, 81, 120], [50.5, 1.5, 84, 124], [52, 3.5, 86, 127], [56, 2.5, 82, 118], [58.5, 1.5, 81, 116], [60, 3.8, 76, 112],
+    ].forEach(([b, d, n, vel]) => violinN.push({ b, d, n, vel }));
+
+    const tracks = [
+      {
+        uid: 'tr_scifi_kick', catId: 'synth_kick', name: '💥 Sci-Fi Kick (Sidechain Trigger)',
+        icon: '💥', col: '#f43f5e', type: 'synth', synthKind: 'scifi_kick',
+        sx: 0.50, sy: 0.96, pan: 0, vol: 1.0, sustain: false, release: 0.34,
+        highpassHz: 26, sidechainTrigger: true, sidechainDepth: 0.0, notes: kickN,
+        automation: [],
+      },
+      {
+        uid: 'tr_scifi_reese', catId: 'synth_reese', name: '☢️ Sci-Fi Neuro Reese Bass (Automated)',
+        icon: '☢️', col: '#10b981', type: 'synth', synthKind: 'reese_bass',
+        sx: 0.50, sy: 0.90, pan: 0, vol: 0.96, sustain: true, release: 0.24,
+        highpassHz: 32, sidechainDepth: 0.88, cutoff: 760, drive: 0.58, wobble: 0.38, notes: reeseN,
+        automation: [
+          {
+            param: 'cutoff', label: 'Reese Filter Cutoff (Hz)', color: '#10b981', min: 160, max: 4600,
+            points: [
+              { b: 0, v: 0.04 }, { b: 16, v: 0.06 }, { b: 28, v: 0.45 }, { b: 31.5, v: 0.82 },
+              { b: 32, v: 0.36 }, { b: 36, v: 0.62 }, { b: 40, v: 0.28 }, { b: 44, v: 0.72 },
+              { b: 48, v: 0.55 }, { b: 54, v: 0.95 }, { b: 60, v: 0.42 }, { b: 64, v: 0.85 },
+            ],
+          },
+          {
+            param: 'wobble', label: 'Neuro Notch Wobble', color: '#38bdf8', min: 0.05, max: 0.98,
+            points: [
+              { b: 0, v: 0.1 }, { b: 16, v: 0.15 }, { b: 32, v: 0.48 }, { b: 40, v: 0.75 }, { b: 48, v: 0.88 }, { b: 64, v: 0.96 },
+            ],
+          },
+          {
+            param: 'drive', label: 'Wavefold Tube Drive', color: '#f59e0b', min: 0.2, max: 1.0,
+            points: [
+              { b: 0, v: 0.25 }, { b: 24, v: 0.45 }, { b: 32, v: 0.78 }, { b: 48, v: 0.95 }, { b: 64, v: 1.0 },
+            ],
+          },
+        ],
+      },
+      {
+        uid: 'tr_scifi_arp', catId: 'synth_arp', name: '⚡ Cyberpunk Pluck (HP 240Hz · SC)',
+        icon: '⚡', col: '#06b6d4', type: 'synth', synthKind: 'scifi_arp',
+        sx: 0.68, sy: 0.56, pan: 0.30, vol: 0.68, sustain: false, release: 0.30,
+        highpassHz: 240, sidechainDepth: 0.72, cutoff: 2600, notes: arpN,
+        automation: [
+          {
+            param: 'cutoff', label: 'Arp Cutoff Sweep', color: '#06b6d4', min: 500, max: 9200,
+            points: [{ b: 16, v: 0.12 }, { b: 31, v: 0.85 }, { b: 32, v: 0.45 }, { b: 48, v: 0.78 }, { b: 62, v: 0.96 }],
+          },
+        ],
+      },
+      {
+        uid: 'tr_scifi_piano', catId: 'piano', name: '🎹 Yamaha C5 Grand (HP 160Hz)',
+        icon: '🎹', col: '#e8c468', type: 'sample', bank: 'studio', key: 'piano',
+        sx: 0.44, sy: 0.64, pan: -0.14, vol: 0.84, sustain: false, release: 1.4,
+        highpassHz: 160, sidechainDepth: 0.38, notes: pianoN,
+        automation: [
+          { param: 'hpHz', label: 'Mix Highpass (Hz)', color: '#eab308', min: 45, max: 360, points: [{ b: 0, v: 0.08 }, { b: 16, v: 0.35 }, { b: 32, v: 0.72 }, { b: 64, v: 0.78 }] },
+        ],
+      },
+      {
+        uid: 'tr_scifi_violin', catId: 'violin', name: '🎻 Solo Stradivarius (HP 240Hz)',
+        icon: '🎻', col: '#f59e0b', type: 'sample', bank: 'studio', key: 'violin',
+        sx: 0.24, sy: 0.62, pan: -0.46, vol: 0.86, sustain: true, release: 0.95,
+        highpassHz: 240, sidechainDepth: 0.32, divisi: 0.42, vibrato: 0.44, notes: violinN,
+        automation: [
+          { param: 'vol', label: 'Violin Expression Swell', color: '#f59e0b', min: 0.45, max: 1.05, points: [{ b: 0, v: 0.65 }, { b: 14, v: 0.82 }, { b: 31, v: 0.95 }, { b: 48, v: 1.0 }, { b: 64, v: 0.92 }] },
+        ],
+      },
+      {
+        uid: 'tr_scifi_strings', catId: 'string_ensemble_1', name: '🎻 24-Piece Strings (HP 210Hz · SC)',
+        icon: '🎻', col: '#fbbf24', type: 'sample', bank: 'orchestra', key: 'string_ensemble_1',
+        sx: 0.50, sy: 0.44, pan: 0.0, vol: 0.74, sustain: true, release: 1.5,
+        highpassHz: 210, sidechainDepth: 0.66, divisi: 0.88, vibrato: 0.28, notes: stringsN,
+        automation: [
+          { param: 'hpHz', label: 'Strings Highpass Carve', color: '#fbbf24', min: 80, max: 420, points: [{ b: 0, v: 0.12 }, { b: 16, v: 0.38 }, { b: 32, v: 0.68 }, { b: 64, v: 0.72 }] },
+        ],
+      },
+      {
+        uid: 'tr_scifi_cello', catId: 'cello', name: '🎻 Solo Studio Cello (Intro · HP 110Hz)',
+        icon: '🎻', col: '#ef4444', type: 'sample', bank: 'studio', key: 'cello',
+        sx: 0.69, sy: 0.58, pan: 0.34, vol: 0.80, sustain: true, release: 1.15,
+        highpassHz: 110, sidechainDepth: 0.35, divisi: 0.25, vibrato: 0.38, notes: celloN,
+        automation: [],
+      },
+      {
+        uid: 'tr_scifi_horn', catId: 'french_horn', name: '🎺 French Horn (HP 190Hz · SC)',
+        icon: '🎺', col: '#38bdf8', type: 'sample', bank: 'studio', key: 'french-horn',
+        sx: 0.34, sy: 0.30, pan: -0.28, vol: 0.74, sustain: true, release: 1.15,
+        highpassHz: 190, sidechainDepth: 0.62, notes: hornN,
+        automation: [],
+      },
+      {
+        uid: 'tr_scifi_cs80', catId: 'synth_cs80', name: '🎹 CS-80 Sci-Fi Pad (HP 260Hz · SC)',
+        icon: '🎹', col: '#c084fc', type: 'synth', synthKind: 'cs80',
+        sx: 0.62, sy: 0.34, pan: 0.22, vol: 0.66, sustain: true, release: 1.6,
+        highpassHz: 260, sidechainDepth: 0.78, cutoff: 3400, notes: cs80N,
+        automation: [
+          { param: 'cutoff', label: 'CS-80 Brass Swell', color: '#c084fc', min: 450, max: 7200, points: [{ b: 16, v: 0.15 }, { b: 32, v: 0.68 }, { b: 48, v: 0.92 }, { b: 64, v: 0.76 }] },
+        ],
+      },
+      {
+        uid: 'tr_scifi_harp', catId: 'orchestral_harp', name: '🎵 Concert Harp (HP 280Hz)',
+        icon: '🎵', col: '#a78bfa', type: 'sample', bank: 'studio', key: 'harp',
+        sx: 0.14, sy: 0.44, pan: -0.66, vol: 0.74, sustain: false, release: 2.0,
+        highpassHz: 280, sidechainDepth: 0.25, notes: harpN,
+        automation: [],
+      },
+    ];
+
+    const fx_groups = [
+      {
+        id: 'grp_sub_low', name: 'Low Band (<260Hz) — Tight Mono Punch', enabled: true, mute: false, solo: false, gain: 0.98, pan: 0, band: 'low',
+        fx: [
+          { id: 'fx_sc_1', kind: 'sidechain', enabled: true, p1: 0.86, p2: 190, p3: 1.0, mix: 1.0 },
+          { id: 'fx_cmp_l', kind: 'comp', enabled: true, p1: -16, p2: 5.5, p3: 1.18, mix: 1.0 },
+        ],
+      },
+      {
+        id: 'grp_mid_grit', name: 'Mid Band (260–3.2kHz) — Reese & Orchestra Glue', enabled: true, mute: false, solo: false, gain: 0.90, pan: 0, band: 'mid',
+        fx: [
+          { id: 'fx_hall_m', kind: 'hall', enabled: true, p1: 0.48, p2: 10200, p3: 24, mix: 1.0, ir: 'synth://vienna_golden_hall' },
+          { id: 'fx_dist_m', kind: 'dist', enabled: true, p1: 0.28, p2: 6400, p3: 0, mix: 0.36 },
+          { id: 'fx_eq_m', kind: 'eq3', enabled: true, p1: -1.5, p2: 1.0, p3: 2.0, mix: 1.0 },
+        ],
+      },
+      {
+        id: 'grp_high_air', name: 'High Air (>3.2kHz) — Wide Sci-Fi Shimmer & Master', enabled: true, mute: false, solo: false, gain: 0.88, pan: 0, band: 'high',
+        fx: [
+          { id: 'fx_spat_h', kind: 'spatial', enabled: true, p1: 1.48, p2: 0.38, p3: 0.34, mix: 1.0 },
+          { id: 'fx_shim_h', kind: 'shimmer', enabled: true, p1: 5200, p2: 0.56, p3: 0, mix: 0.42 },
+          { id: 'fx_mast_h', kind: 'master', enabled: true, p1: 0.22, p2: -2.0, p3: 0.94, mix: 1.0 },
+        ],
+      },
+    ];
+
+    return {
+      id: 'active',
+      name: '☢️ Sci-Fi Symphonic Reese (Automated & Sidechained)',
+      bpm, bars, rootKey, scale, barDegrees,
+      spatial: { ir: 'synth://vienna_golden_hall', revWet: 0.48, preDelayMs: 24, hallTone: 10200, stageDepth: 0.38, stereoWidth: 1.48, tapeDrive: 0.22, masterVol: 0.94 },
+      fx_groups,
+      tracks,
+    };
   }
 
   // ---------------- MIDI EFFECTS PROCESSOR (SCALE LOCK, CHORD GEN, VELOCITY COMP, TRANSPOSE, ECHO) ----------------
@@ -1129,6 +1663,7 @@
   global.AetherSuite = {
     NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, FX_CATALOG, MIDI_FX_CATALOG,
     loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, buildDynamicChordForMidi, applyMidiFxChain,
+    evalAutomation, evalTrackAutomation, buildSciFiSymphonicReeseScore,
     scaleNote, midiToName, velTo127, velToNorm, UiState,
     AetherConcertEngine, AetherWasmSynthBridge, AetherMidiCapture, CellClient, DawClient,
   };

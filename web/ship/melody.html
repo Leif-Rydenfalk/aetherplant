@@ -224,7 +224,7 @@
   </div>
 </div>
 
-<script src="aether-suite-core.js?v=83"></script>
+<script src="aether-suite-core.js?v=84"></script>
 <script>
 (() => {
   const S = window.AetherSuite;
@@ -331,18 +331,48 @@
   }
 
   function normNote(n, trackUid = null) {
-    return {
+    const out = {
       b: +n.b || 0,
       d: Math.max(0.08, +n.d || 0.5),
       n: Math.round(+n.n || 60),
       vel: S.velTo127(n.vel != null ? n.vel : n.v),
       _tr: trackUid || n._tr || state.compTrackUid || null,
     };
+    if (n.instId) out.instId = n.instId;
+    if (n.instCol) out.instCol = n.instCol;
+    if (n.instName) out.instName = n.instName;
+    return out;
+  }
+
+  function registerInstInMap(instObj) {
+    if (!instObj) return '';
+    const id = instObj._uid || instObj.uid || instObj.catId || instObj.id || 'piano';
+    state.capturedInsts = state.capturedInsts || {};
+    state.capturedInsts[id] = { ...instObj, _uid: id };
+    return id;
+  }
+
+  function resolveNoteInstrument(ev, trackByUid) {
+    if (state.compAllMode && ev._tr && trackByUid && trackByUid.get(ev._tr)) return trackByUid.get(ev._tr);
+    if (ev.instId && state.capturedInsts && state.capturedInsts[ev.instId]) return state.capturedInsts[ev.instId];
+    if (ev.instId) {
+      const bare = ev.instId.replace(/^builtin:/, '').replace(/_\d+$/, '');
+      const cat = S.INSTRUMENT_CATALOG.find((x) => x.id === bare || x.id === ev.instId);
+      if (cat) return cat;
+    }
+    return state.activeInst;
   }
 
   function applySetupSnapshot(setup) {
     if (!setup) return;
     state.activeSetup = setup;
+    if (setup.instruments && typeof setup.instruments === 'object') {
+      state.capturedInsts = { ...(state.capturedInsts || {}), ...setup.instruments };
+    }
+    if (setup.instrument) {
+      const iid = registerInstInMap(setup.instrument);
+      selectActiveInst({ ...setup.instrument, _uid: iid });
+    }
     if (setup.spatial) {
       Object.assign(engine.spatial, setup.spatial);
       if (setup.spatial.ir) { selIr.value = setup.spatial.ir; engine.loadIr(setup.spatial.ir); }
@@ -365,6 +395,8 @@
 
   function getCurrentSetup() {
     return {
+      instrument: { ...state.activeInst },
+      instruments: { ...(state.capturedInsts || {}) },
       spatial: { ...engine.spatial },
       fx_rack: engine.fxRack.map((x) => ({ ...x })),
       fx_groups: engine.fxGroups.map((g) => ({ ...g, fx: (g.fx || []).map((x) => ({ ...x })) })),
@@ -540,7 +572,13 @@
     const res = await S.CellClient.save({
       id, kind: 'melody', name: state.name, source_app: 'melody',
       bpm: state.bpm, bars: state.bars, rootKey: state.rootKey, scale: state.scale,
-      notes: state.notes.map(({ b, d, n, vel }) => ({ b, d, n, vel })),
+      notes: state.notes.map((x) => {
+        const o = { b: x.b, d: x.d, n: x.n, vel: x.vel };
+        if (x.instId) o.instId = x.instId;
+        if (x.instCol) o.instCol = x.instCol;
+        if (x.instName) o.instName = x.instName;
+        return o;
+      }),
       setup: getCurrentSetup(),
       inst_ref: state.activeInst._uid || '',
     });
@@ -575,6 +613,31 @@
     }
 
     await saveCurrentMelody();
+    // MULTI-INSTRUMENT SUPPORT: If melody switches between instruments (e.g. Piano + Violin), create 1 positioned track per instrument!
+    const distinctInstIds = Array.from(new Set(state.notes.map((n) => n.instId).filter(Boolean)));
+    if (distinctInstIds.length > 1) {
+      for (const iid of distinctInstIds) {
+        const iObj = resolveNoteInstrument({ instId: iid }, null) || state.activeInst;
+        const subNotes = state.notes.filter((n) => n.instId === iid).map(({ b, d, n, vel }) => ({ b, d, n, vel }));
+        if (!subNotes.length) continue;
+        const tr = {
+          catId: iObj.catId || iObj.id || 'violin',
+          name: `${iObj.name || iid} (${state.name.slice(0, 12)})`,
+          icon: iObj.icon || '🎻', col: iObj.col || '#38bdf8',
+          type: iObj.type || 'sample', bank: iObj.bank, key: iObj.key, synthKind: iObj.synthKind,
+          synth_patch: iObj.synth_patch || null, cell_id: iObj.cell_id || '',
+          sustain: iObj.sustain, release: iObj.release || 1.0,
+          sx: iObj.sx != null ? iObj.sx : 0.5, sy: iObj.sy != null ? iObj.sy : 0.6,
+          pan: iObj.pan || 0, vol: iObj.vol || 0.88, highpassHz: iObj.highpassHz || 0, sidechainDepth: iObj.sidechainDepth || 0,
+          glideMs: engine.spatial.glideMs, divisi: engine.spatial.divisi, vibrato: engine.spatial.vibrato,
+          fx_rack: setup.fx_rack, fx_groups: setup.fx_groups, midi_fx: setup.midi_fx,
+          notes: subNotes,
+        };
+        await S.DawClient.addTrackToComposer({ track: tr, bpm: state.bpm, bars: Math.max(4, state.bars), rootKey: state.rootKey, scale: state.scale, spatial: setup.spatial, fx_rack: setup.fx_rack, fx_groups: setup.fx_groups });
+      }
+      window.location.href = 'composer.html?added=1';
+      return;
+    }
     const inst = state.activeInst;
     const tr = {
       catId: inst.catId || inst.id || 'violin',
@@ -582,7 +645,9 @@
       icon: inst.icon || '🎻', col: inst.col || '#38bdf8',
       type: inst.type || 'sample', bank: inst.bank, key: inst.key, synthKind: inst.synthKind,
       synth_patch: inst.synth_patch || null, cell_id: inst.cell_id || '',
-      sustain: inst.sustain, release: inst.release || 1.0, pan: inst.pan || 0, vol: inst.vol || 0.88,
+      sustain: inst.sustain, release: inst.release || 1.0,
+      sx: inst.sx != null ? inst.sx : 0.5, sy: inst.sy != null ? inst.sy : 0.6,
+      pan: inst.pan || 0, vol: inst.vol || 0.88, highpassHz: inst.highpassHz || 0, sidechainDepth: inst.sidechainDepth || 0,
       glideMs: engine.spatial.glideMs, divisi: engine.spatial.divisi, vibrato: engine.spatial.vibrato,
       fx_rack: setup.fx_rack, fx_groups: setup.fx_groups, midi_fx: setup.midi_fx,
       notes: state.notes.map(({ b, d, n, vel }) => ({ b, d, n, vel })),
@@ -629,7 +694,7 @@
         const hit = !wrap ? (ev.b >= prev && ev.b < next) : (ev.b >= prev || ev.b < curB);
         if (hit) {
           const offB = ev.b >= prev ? (ev.b - prev) : (totalBeats - prev + ev.b);
-          const targetInst = (state.compAllMode && ev._tr && trackByUid.get(ev._tr)) || state.activeInst;
+          const targetInst = resolveNoteInstrument(ev, trackByUid);
           const midiEvs = S.applyMidiFxChain(ev.n, ev.vel, targetInst.midi_fx || state.activeSetup?.midi_fx, state.rootKey, state.scale);
           for (const me of midiEvs) {
             engine.triggerInstrument(targetInst, me.n, me.vel, Math.max(0.08, ev.d * spb), acNow + offB * spb + me.delayMs * 0.001);
@@ -763,9 +828,13 @@
       marquee = { x0: c.x, y0: c.y, x1: c.x, y1: c.y, b0: c.beat, m0: c.midi, b1: c.beat, m1: c.midi };
       updateSelBadge();
     } else {
-      // Draw new note!
+      // Draw new note tagged with currently selected instrument!
       const b = state.autoQuantize ? Math.max(0, Math.floor(c.beat / state.snap) * state.snap) : Math.max(0, Math.floor(c.beat / state.snap) * state.snap);
-      const nn = { b, d: Math.max(0.25, state.snap), n: Math.max(24, Math.min(96, c.midi)), vel: state.drawVel, _tr: state.compTrackUid };
+      const iid = registerInstInMap(state.activeInst);
+      const nn = {
+        b, d: Math.max(0.25, state.snap), n: Math.max(24, Math.min(96, c.midi)), vel: state.drawVel,
+        _tr: state.compTrackUid, instId: iid, instCol: state.activeInst.col, instName: state.activeInst.name,
+      };
       state.notes.push(nn); state.selectedSet.clear(); state.selectedSet.add(nn); updateSelBadge();
       dragMode = 'resize'; dragNote = nn;
       await engine.ensureReady(); engine.triggerInstrument(state.activeInst, nn.n, nn.vel, 0.45);
@@ -823,7 +892,8 @@
     let dur = endB - startB; if (dur < 0) dur += state.bars * 4;
     const b = state.autoQuantize ? Math.round(startB / state.snap) * state.snap : Math.round(startB * 1000) / 1000;
     const d = state.autoQuantize ? Math.max(state.snap, Math.round(dur / state.snap) * state.snap) : Math.max(0.08, Math.round(dur * 1000) / 1000);
-    state.notes.push({ b, d, n: midi, vel: vel127, _tr: state.compTrackUid });
+    const iid = registerInstInMap(state.activeInst);
+    state.notes.push({ b, d, n: midi, vel: vel127, _tr: state.compTrackUid, instId: iid, instCol: state.activeInst.col, instName: state.activeInst.name });
   }
 
   async function playLiveKey(midi, vel127 = state.drawVel) {
@@ -1017,7 +1087,7 @@
       const x = kw + (n.b / totalBeats) * (pw - kw), nw = Math.max(6, (n.d / totalBeats) * (pw - kw));
       const y = rhTop + (state.prHighMidi - n.n) * rh, vn = n.vel / 127;
       const isSel = state.selectedSet.has(n);
-      const col = (state.compAllMode && n._tr && trColMap.get(n._tr)) || state.activeInst.col || '#38bdf8';
+      const col = (state.compAllMode && n._tr && trColMap.get(n._tr)) || n.instCol || state.activeInst.col || '#38bdf8';
       pctx.fillStyle = isSel ? '#fef08a' : col;
       pctx.globalAlpha = isSel ? 0.96 : (0.38 + 0.62 * vn);
       pctx.fillRect(x, y + 1, nw, Math.max(3, rh - 2));
