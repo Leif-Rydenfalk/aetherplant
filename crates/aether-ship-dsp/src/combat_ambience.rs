@@ -200,13 +200,13 @@ impl CombatBank {
                 slot.m1 = ResModal::new(52.0, 0.65, sr);
                 slot.m2 = ResModal::new(142.0, 0.35, sr);
             }
-            _ => { // 9: Sub-Space Dread / Gravity Wave (dark bowing hull groan + abyssal pulse!)
-                slot.dur = 4.2;
-                slot.f1 = self.rng.range(46.0, 62.0);
-                slot.f2 = slot.f1 * 1.414; // dark eerie tritone / augmented harmonic!
-                slot.m1 = ResModal::new(36.0, 1.85, sr);
-                slot.m2 = ResModal::new(98.0, 1.25, sr);
-                slot.m3 = ResModal::new(212.0, 0.80, sr);
+            _ => { // 9: Cinematic Dark Sci-Fi Dread Wave (Blade Runner / Arrival bowed brass + haunting metallic harmonics!)
+                slot.dur = 4.8;
+                slot.f1 = self.rng.range(73.42, 87.31); // D2..F2 dark brass fundamental (rich harmonics at 147, 220, 294, 440, 587 Hz!)
+                slot.f2 = slot.f1 * 1.4142;             // Eerie tritone overtone (~110..123 Hz -> harmonics at 220, 330, 440, 660 Hz!)
+                slot.m1 = ResModal::new(146.8, 1.65, sr);
+                slot.m2 = ResModal::new(311.1, 1.25, sr); // Eb4 haunting minor/dissonant metallic overtone!
+                slot.m3 = ResModal::new(587.3, 0.85, sr); // D5 airy ghostly bowed-metal resonance!
             }
         }
     }
@@ -341,15 +341,30 @@ impl CombatBank {
                     let body = v.m1.tick(cough * 0.4) + v.m2.tick(groan * 0.25);
                     (groan * 0.55 + cough * 0.55 + body * 0.45) * 0.54
                 }
-                _ => { // 9: SUB-SPACE DREAD / GRAVITY WAVE (dark bowing hull groan + abyssal pulse!)
+                _ => { // 9: BONE-CHILLING SCI-FI DREAD WAVE (rich audible bowed-brass harmonics 140..900Hz + haunting metallic groan!)
                     let u = t / v.dur;
-                    let env = (u * PI).sin().max(0.0).powf(1.3);
-                    let f = v.f1 * (1.0 - 0.16 * u + 0.03 * (TAU * 0.8 * t).sin());
-                    v.ph1 += TAU * f * dt;
-                    v.ph2 += TAU * (v.f2 * (1.0 - 0.12 * u)) * dt;
-                    let bow = (v.ph1.sin() * 0.72 + v.ph2.sin() * 0.34 + (v.ph1 * 3.0).sin() * 0.12) * env;
-                    let deep = v.m1.tick(bow * 0.35) * 1.1 + v.m2.tick(bow * 0.22) * 0.6 + v.m3.tick(self.rng.s() * 0.08 * env) * 0.45;
-                    (bow * 0.55 + deep * 0.55) * 0.60
+                    let env = (t / 0.35).min(1.0) * (1.0 - u).max(0.0).powf(0.85);
+                    let bend = 1.0 - 0.10 * u + 0.015 * (TAU * 0.65 * t).sin();
+                    let f1 = v.f1 * bend;
+                    let f2 = v.f2 * (1.0 - 0.07 * u);
+                    v.ph1 += TAU * f1 * dt;
+                    v.ph2 += TAU * f2 * dt;
+                    v.ph3 += TAU * (f1 * 3.005) * dt;
+                    // Rich harmonic saw-like bowed brass stack (audible on EVERY speaker/headphone!)
+                    let brass = (v.ph1.sin() * 0.50
+                        + (v.ph1 * 2.0).sin() * 0.48
+                        + (v.ph1 * 3.0).sin() * 0.42
+                        + (v.ph1 * 4.0).sin() * 0.34
+                        + (v.ph1 * 5.0).sin() * 0.24
+                        + (v.ph1 * 6.0).sin() * 0.16) * 0.55;
+                    // Eerie dissonant tritone + ghostly bowed-titanium upper overtone!
+                    let eerie = (v.ph2.sin() * 0.38 + (v.ph2 * 2.0).sin() * 0.34 + (v.ph2 * 3.0).sin() * 0.24 + v.ph3.sin() * 0.22) * 0.52;
+                    // Slowly opening resonant brass/metal filter sweep (220Hz -> 920Hz -> 260Hz)
+                    let cut = 220.0 + 760.0 * (u * PI).sin().max(0.0);
+                    let raw_horn = material_clash((brass + eerie) * (0.85 + 0.55 * env), 2.4);
+                    let filtered = v.lp1.tick(raw_horn + self.rng.s() * 0.12 * env, cut, sr);
+                    let res = v.m1.tick(filtered * 1.4) * 0.9 + v.m2.tick(filtered * 1.3) * 0.85 + v.m3.tick(self.rng.s() * 0.28 * env) * 0.75;
+                    (filtered * 0.85 + res * 0.65) * env * 1.25
                 }
             };
             out[k] += s * v.vel;
@@ -544,8 +559,8 @@ impl DarkDreadEngine {
         Self {
             ph1: 0.0, ph2: 1.1, ph3: 2.3, lfo: 0.0,
             wind_l: Lp1::default(), wind_r: Lp1::default(),
-            pipe_l: ResModal::new(116.54, 1.4, s),
-            pipe_r: ResModal::new(164.81, 1.2, s),
+            pipe_l: ResModal::new(146.83, 1.5, s),
+            pipe_r: ResModal::new(233.08, 1.3, s),
             cryo_m: ResModal::new(2680.0, 0.022, s),
             cryo_pan: -0.5,
             drip_age: 9.0, drip_dur: 0.06, drip_f0: 780.0, drip_ph: 0.0, drip_pan: 0.6, drip_timer: 2.8,
@@ -575,10 +590,10 @@ impl DarkDreadEngine {
 
         let sub_l = (self.ph1.sin() * 0.48 + self.ph2.sin() * 0.22 + self.ph3.sin() * 0.14) * breath;
         let sub_r = (self.ph1.sin() * 0.48 - self.ph2.sin() * 0.20 + self.ph3.sin() * 0.18) * breath;
-        let wl = self.wind_l.tick(self.rng.s(), 250.0 + 130.0 * breath, sr) * 0.22;
-        let wr = self.wind_r.tick(self.rng.s(), 270.0 + 130.0 * (1.0 - breath), sr) * 0.22;
-        let ghost_l = self.pipe_l.tick(wl) * 0.44;
-        let ghost_r = self.pipe_r.tick(wr) * 0.44;
+        let wl = self.wind_l.tick(self.rng.s(), 420.0 + 280.0 * breath, sr) * 0.32;
+        let wr = self.wind_r.tick(self.rng.s(), 460.0 + 280.0 * (1.0 - breath), sr) * 0.32;
+        let ghost_l = self.pipe_l.tick(wl) * 0.75;
+        let ghost_r = self.pipe_r.tick(wr) * 0.75;
 
         // B. Cryo-Pipe Frost Cracking & Thermal Ticks (sparse brittle crystalline snaps!)
         let cryo_exc = if self.rng.f() < 0.000018 * (0.5 + amount) {
