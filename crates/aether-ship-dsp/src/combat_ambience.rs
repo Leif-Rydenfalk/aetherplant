@@ -57,6 +57,15 @@ impl ResModal {
         let g = (1.0 - r) * (2.0 * w.sin()).min(1.0) * 0.72;
         Self { y1: 0.0, y2: 0.0, a1: 2.0 * r * w.cos(), a2: -(r * r), g }
     }
+    fn retune(&mut self, freq: f32, decay_s: f32, sr: f32) {
+        let f = clamp(freq, 22.0, sr * 0.42);
+        let r = (-3.0 / (decay_s.max(0.02) * sr)).exp();
+        let w = TAU * f / sr;
+        self.a1 = 2.0 * r * w.cos();
+        self.a2 = -(r * r);
+        self.g = (1.0 - r) * (2.0 * w.sin()).min(1.0) * 0.72;
+    }
+
     #[inline(always)]
     fn tick(&mut self, x: f32) -> f32 {
         let y = self.g * x + self.a1 * self.y1 + self.a2 * self.y2;
@@ -733,24 +742,39 @@ impl ContrastPost {
     }
 }
 
-/// Continuous Heavy Industrial Munitions & Bullet Manufacturing Line (Room 4: Armory Factory!)
-/// Produces warm-distorted, continuous, heavy reverberant factory machinery:
-///   - Primary hydraulic bullet-stamping press (~1.85 Hz rhythmic smash + deep anvil shock)
-///   - Secondary shell-casing forge hammer (~0.92 Hz offset heavy clunk)
-///   - Continuous brass-casing hopper rattle & CNC rifling lathe motor hum + pneumatic ejectors!
+/// Complex 9-Layer Polyrhythmic Industrial Munitions & Bullet Manufacturing Factory (Room 4: Armory!)
+/// Continuously choreographs realistic multi-machine factory production cycles:
+///   1. Press A (Primary Hydraulic Bullet-Stamping Press: anvil smash -> spring rebound clank -> air exhaust)
+///   2. Press B (Secondary Out-of-Phase Polyrhythmic Stamping Press + hydraulic piston rise whine)
+///   3. Colossal Shell-Jacket Forge Swager (~0.54 Hz deep 34-56 Hz structural floor shock + iron bell)
+///   4. Twin CNC Rifling Lathes (torque-loaded RPM pitch dip during metal cutting + oil hiss + chatter)
+///   5. Robotic Primer-Inserter & Crimping Arm (periodic fast 5-burst servo-whir + pneumatic ka-chunk!)
+///   6. Multi-Modal Brass Shell-Casing Tumbler & Gravity Hopper (3 staggered brass modes cascading in waves)
+///   7. Overhead Gantry Crane & Motorized Ammo Conveyor (rolling steel rail rumble + roller clacks + brake clunk)
+///   8. High-Pressure Pneumatic Air Compressor & Cyclic Safety Steam/Air Relief Valve (chug + periodic TSSSSSH!)
+///   9. Induction Annealing Furnace Transformer (warm 50/100/150 Hz electrical coil buzz)
 pub struct ArmoryFactoryEngine {
-    press_t: f32,
-    press_period: f32,
-    forge_t: f32,
-    forge_period: f32,
-    motor_ph: f32,
-    lathe_ph: f32,
-    hopper_t: f32,
-    anvil_m: ResModal,
-    die_m: ResModal,
-    brass_m: ResModal,
-    lp_motor: Lp1,
-    lp_air: Lp1,
+    batch_t: f32,
+    press_a_t: f32, press_a_per: f32,
+    press_b_t: f32, press_b_per: f32,
+    hyd_ph: f32,
+    anvil_a: ResModal, die_a: ResModal,
+    anvil_b: ResModal, die_b: ResModal,
+    forge_t: f32, forge_per: f32,
+    forge_m: ResModal,
+    lathe1_ph: f32, lathe2_ph: f32,
+    cut_t: f32, cut_per: f32,
+    crimp_t: f32, crimp_per: f32,
+    crimp_m: ResModal,
+    brass_m1: ResModal, brass_m2: ResModal, brass_m3: ResModal,
+    crane_t: f32, crane_per: f32,
+    crane_ph: f32,
+    conveyor_t: f32,
+    brake_m: ResModal,
+    comp_ph: f32,
+    relief_t: f32, relief_per: f32,
+    furn_ph: f32,
+    lp_lathe: Lp1, lp_air: Lp1, lp_brass: Lp1, lp_crane: Lp1, lp_master: Lp1,
     rng: RngC,
     sr: f32,
 }
@@ -759,13 +783,30 @@ impl ArmoryFactoryEngine {
     pub fn new(sr: f32) -> Self {
         let s = sr.max(8000.0);
         Self {
-            press_t: 0.0, press_period: 0.54,
-            forge_t: 0.25, forge_period: 1.12,
-            motor_ph: 0.0, lathe_ph: 0.0, hopper_t: 0.0,
-            anvil_m: ResModal::new(62.0, 0.42, s),
-            die_m: ResModal::new(285.0, 0.16, s),
-            brass_m: ResModal::new(1480.0, 0.045, s),
-            lp_motor: Lp1::default(), lp_air: Lp1::default(),
+            batch_t: 0.0,
+            press_a_t: 0.0, press_a_per: 0.56,
+            press_b_t: 0.31, press_b_per: 0.78,
+            hyd_ph: 0.0,
+            anvil_a: ResModal::new(58.0, 0.48, s), die_a: ResModal::new(268.0, 0.18, s),
+            anvil_b: ResModal::new(48.0, 0.54, s), die_b: ResModal::new(342.0, 0.15, s),
+            forge_t: 0.40, forge_per: 1.85,
+            forge_m: ResModal::new(42.0, 0.78, s),
+            lathe1_ph: 0.0, lathe2_ph: 1.1,
+            cut_t: 0.0, cut_per: 2.8,
+            crimp_t: 1.2, crimp_per: 3.9,
+            crimp_m: ResModal::new(520.0, 0.09, s),
+            brass_m1: ResModal::new(980.0,  0.055, s),
+            brass_m2: ResModal::new(1580.0, 0.042, s),
+            brass_m3: ResModal::new(2240.0, 0.032, s),
+            crane_t: 2.0, crane_per: 7.4,
+            crane_ph: 0.0,
+            conveyor_t: 0.0,
+            brake_m: ResModal::new(138.0, 0.28, s),
+            comp_ph: 0.0,
+            relief_t: 3.5, relief_per: 8.8,
+            furn_ph: 0.0,
+            lp_lathe: Lp1::default(), lp_air: Lp1::default(), lp_brass: Lp1::default(),
+            lp_crane: Lp1::default(), lp_master: Lp1::default(),
             rng: RngC::new(0xA404_8811), sr: s,
         }
     }
@@ -776,49 +817,151 @@ impl ArmoryFactoryEngine {
         let sr = self.sr;
         let dt = 1.0 / sr;
 
-        // 1. Primary Hydraulic Bullet-Stamping Press (continuous rhythmic heavy steel smash!)
-        self.press_t += dt;
-        if self.press_t >= self.press_period {
-            self.press_t = 0.0;
-            self.press_period = self.rng.range(0.49, 0.58);
-            self.anvil_m = ResModal::new(self.rng.range(54.0, 72.0), 0.46, sr);
-            self.die_m = ResModal::new(self.rng.range(240.0, 340.0), 0.17, sr);
-        }
-        let pt = self.press_t;
-        let press_hit = (-pt * 24.0).exp() * (0.65 + 0.35 * self.rng.s());
-        // Pneumatic return hiss after each bullet stamp
-        let air_burst = if pt > 0.14 && pt < 0.32 {
-            let u = (pt - 0.14) / 0.18;
-            self.lp_air.tick(self.rng.s(), 950.0, sr) * (u * PI).sin().max(0.0) * 0.28
-        } else { 0.0 };
+        // 0. Organic 16s production batch choreography
+        self.batch_t += dt;
+        if self.batch_t >= 16.0 { self.batch_t -= 16.0; }
+        let b_u = self.batch_t / 16.0;
+        let press_intensity = 0.68 + 0.32 * (TAU * b_u).sin().max(-0.4);
+        let hopper_wave = 0.30 + 0.70 * ((TAU * (b_u - 0.35)).sin().max(0.0));
 
-        // 2. Secondary Heavy Shell-Casing Forge Hammer (deep offset industrial thud!)
+        // 1. PRIMARY HYDRAULIC STAMPING PRESS A (smash -> spring rebound clank -> pneumatic exhaust!)
+        self.press_a_t += dt;
+        if self.press_a_t >= self.press_a_per {
+            self.press_a_t = 0.0;
+            self.press_a_per = self.rng.range(0.50, 0.64);
+            self.anvil_a.retune(self.rng.range(52.0, 68.0), 0.48, sr);
+            self.die_a.retune(self.rng.range(230.0, 320.0), 0.17, sr);
+        }
+        let pa = self.press_a_t;
+        let pa_smash = (pa / 0.003).min(1.0) * (-pa * 26.0).exp() * (0.65 + 0.35 * self.rng.s());
+        let pa_clank = if pa > 0.095 && pa < 0.135 {
+            let rt = pa - 0.095;
+            (-rt * 75.0).exp() * self.rng.s() * 0.55
+        } else { 0.0 };
+        let pa_vent = if pa > 0.15 && pa < 0.33 {
+            let u = (pa - 0.15) / 0.18;
+            self.rng.s() * (u * PI).sin().max(0.0) * 0.34
+        } else { 0.0 };
+        let press_a = (self.anvil_a.tick(pa_smash * 1.15) * 1.20
+            + self.die_a.tick(pa_smash * 0.85 + pa_clank * 1.1) * 0.62) * press_intensity;
+
+        // 2. SECONDARY OUT-OF-PHASE STAMPING PRESS B (polyrhythmic + hydraulic piston rise whine!)
+        self.press_b_t += dt;
+        if self.press_b_t >= self.press_b_per {
+            self.press_b_t = 0.0;
+            self.press_b_per = self.rng.range(0.71, 0.89);
+            self.anvil_b.retune(self.rng.range(42.0, 56.0), 0.56, sr);
+            self.die_b.retune(self.rng.range(290.0, 410.0), 0.15, sr);
+        }
+        let pb = self.press_b_t;
+        let pb_smash = (pb / 0.003).min(1.0) * (-pb * 22.0).exp() * (0.60 + 0.40 * self.rng.s());
+        let pb_rem = self.press_b_per - pb;
+        let hyd_whine = if pb_rem < 0.18 {
+            let u = 1.0 - pb_rem / 0.18;
+            self.hyd_ph += TAU * (210.0 + 185.0 * u) * dt;
+            self.hyd_ph.sin() * u * 0.16
+        } else { 0.0 };
+        let press_b = (self.anvil_b.tick(pb_smash * 1.25) * 1.15
+            + self.die_b.tick(pb_smash * 0.78) * 0.52
+            + hyd_whine) * (0.75 + 0.25 * press_intensity);
+
+        // 3. COLOSSAL SHELL-JACKET FORGE SWAGER (~0.54 Hz earth-shaking industrial hammer!)
         self.forge_t += dt;
-        if self.forge_t >= self.forge_period {
+        if self.forge_t >= self.forge_per {
             self.forge_t = 0.0;
-            self.forge_period = self.rng.range(1.02, 1.24);
+            self.forge_per = self.rng.range(1.65, 2.15);
+            self.forge_m.retune(self.rng.range(36.0, 48.0), 0.82, sr);
         }
         let ft = self.forge_t;
-        let forge_sub = (TAU * (46.0 + 38.0 * (-ft * 9.0).exp()) * ft).sin() * (-ft * 4.2).exp() * 0.72;
-        let forge_hit = (-ft * 16.0).exp() * self.rng.s() * 0.55;
+        let forge_atk = (ft / 0.004).min(1.0);
+        let forge_sub = (TAU * (34.0 + 42.0 * (-ft * 7.5).exp()) * ft).sin() * forge_atk * (-ft * 2.6).exp() * 0.92;
+        let forge_imp = forge_atk * (-ft * 15.0).exp() * self.rng.s() * 0.75;
+        let forge = forge_sub + self.forge_m.tick(forge_imp) * 1.25;
 
-        // 3. Continuous Brass-Casing Hopper Cascade (dense metallic chattering!)
-        self.hopper_t += dt;
-        let hop_exc = if self.rng.f() < 0.0014 { self.rng.s() * 0.55 } else { 0.0 };
-        let brass = self.brass_m.tick(hop_exc) * 0.42;
+        // 4. TWIN CNC RIFLING LATHES (realistic RPM pitch dip under heavy metal-cutting torque!)
+        self.cut_t += dt;
+        if self.cut_t >= self.cut_per {
+            self.cut_t = 0.0;
+            self.cut_per = self.rng.range(2.2, 3.8);
+        }
+        let cut_load = if self.cut_t < 1.35 {
+            (PI * (self.cut_t / 1.35)).sin().max(0.0)
+        } else { 0.0 };
+        let rpm1 = 158.0 - 28.0 * cut_load + 3.5 * (self.batch_t * 1.4).sin();
+        let rpm2 = 214.0 - 18.0 * (1.0 - cut_load) + 2.8 * (self.batch_t * 2.1).cos();
+        self.lathe1_ph += TAU * rpm1 * dt;
+        self.lathe2_ph += TAU * rpm2 * dt;
+        if self.lathe1_ph > TAU * 64.0 { self.lathe1_ph -= TAU * 64.0; }
+        if self.lathe2_ph > TAU * 64.0 { self.lathe2_ph -= TAU * 64.0; }
+        let lathe_raw = self.lathe1_ph.sin() * 0.34 + (self.lathe1_ph * 2.0).sin() * 0.18 * (0.4 + 0.6 * cut_load)
+            + self.lathe2_ph.sin() * 0.24 + self.rng.s() * 0.14 * cut_load;
+        let lathes = self.lp_lathe.tick(lathe_raw, 480.0 + 360.0 * cut_load, sr) * 0.56;
 
-        // 4. Continuous Heavy Industrial Conveyor & CNC Rifling Lathe Drone (warm saturated harmonics!)
-        self.motor_ph += TAU * 56.0 * dt;
-        self.lathe_ph += TAU * (112.0 + 4.5 * (self.motor_ph * 0.04).sin()) * dt;
-        let raw_motor = self.motor_ph.sin() * 0.55 + (self.motor_ph * 2.0).sin() * 0.35 + self.lathe_ph.sin() * 0.28;
-        let motor = self.lp_motor.tick(raw_motor + self.rng.s() * 0.12, 360.0, sr) * 0.58;
+        // 5. ROBOTIC PRIMER-INSERTER & CRIMPING ARM (fast 5-shot mechanical ka-chunk bursts!)
+        self.crimp_t += dt;
+        if self.crimp_t >= self.crimp_per {
+            self.crimp_t = 0.0;
+            self.crimp_per = self.rng.range(3.2, 5.4);
+            self.crimp_m.retune(self.rng.range(440.0, 660.0), 0.08, sr);
+        }
+        let crimp = if self.crimp_t < 0.75 {
+            let step_t = (self.crimp_t * 6.8).fract() / 6.8;
+            let hit = (step_t / 0.003).min(1.0) * (-step_t * 58.0).exp() * (0.55 + 0.45 * self.rng.s());
+            self.crimp_m.tick(hit * 1.2) * 0.68
+        } else { 0.0 };
 
-        let anvil = self.anvil_m.tick(press_hit * 1.15 + forge_hit * 0.95) * 1.35;
-        let die = self.die_m.tick(press_hit * 0.95 + forge_hit * 0.55) * 0.65;
+        // 6. MULTI-MODAL BRASS SHELL-CASING TUMBLER & GRAVITY HOPPER CASCADE
+        let drop_prob = 0.0018 * (0.45 + 1.35 * hopper_wave);
+        let b1 = if self.rng.f() < drop_prob { self.rng.s() * 0.65 } else { 0.0 };
+        let b2 = if self.rng.f() < drop_prob * 0.85 { self.rng.s() * 0.58 } else { 0.0 };
+        let b3 = if self.rng.f() < drop_prob * 0.65 { self.rng.s() * 0.50 } else { 0.0 };
+        let raw_brass = self.brass_m1.tick(b1) * 0.48 + self.brass_m2.tick(b2) * 0.36 + self.brass_m3.tick(b3) * 0.24;
+        let brass = self.lp_brass.tick(raw_brass, 1650.0, sr) * 0.85;
 
-        // Warm mechanical distortion (loud = rich saturated machinery, NEVER harsh earrape!)
-        let raw = motor + anvil + die + forge_sub + brass + air_burst;
-        material_clash(raw * 1.15, 1.55) * 0.92 * level
+        // 7. OVERHEAD GANTRY CRANE & MOTORIZED AMMO-CRATE CONVEYOR
+        self.crane_t += dt;
+        if self.crane_t >= self.crane_per {
+            self.crane_t = 0.0;
+            self.crane_per = self.rng.range(6.2, 9.8);
+        }
+        let crane = if self.crane_t < 2.6 {
+            let u = self.crane_t / 2.6;
+            let env = (u * PI).sin().max(0.0);
+            self.crane_ph += TAU * (68.0 + 18.0 * env) * dt;
+            let rail = self.lp_crane.tick(self.rng.s() * 0.48 + self.crane_ph.sin() * 0.45, 220.0, sr) * env * 0.52;
+            let brake_exc = if self.crane_t > 2.48 && self.crane_t < 2.52 { self.rng.s() * 1.4 } else { 0.0 };
+            rail + self.brake_m.tick(brake_exc) * 0.65
+        } else { 0.0 };
+        self.conveyor_t += dt;
+        if self.conveyor_t >= 0.36 { self.conveyor_t -= 0.36; }
+        let conv_clack = if self.conveyor_t < 0.012 {
+            (-self.conveyor_t * 240.0).exp() * self.rng.s() * 0.16 * (0.4 + 0.6 * press_intensity)
+        } else { 0.0 };
+
+        // 8. HIGH-PRESSURE PNEUMATIC COMPRESSOR CHUG + PERIODIC SAFETY RELIEF VALVE (TSSSSSH!)
+        self.comp_ph += TAU * 7.8 * dt;
+        if self.comp_ph > TAU * 64.0 { self.comp_ph -= TAU * 64.0; }
+        let comp_chug = (self.comp_ph.sin().max(0.0)).powf(2.0) * (TAU * 94.0 * self.batch_t).sin() * 0.18;
+        self.relief_t += dt;
+        if self.relief_t >= self.relief_per {
+            self.relief_t = 0.0;
+            self.relief_per = self.rng.range(7.2, 11.5);
+        }
+        let relief_raw = if self.relief_t < 1.15 {
+            let u = self.relief_t / 1.15;
+            self.rng.s() * (u / 0.08).min(1.0) * (1.0 - u).max(0.0).powf(1.3) * 0.62
+        } else { 0.0 };
+        let air_mix = self.lp_air.tick(pa_vent + relief_raw, 1180.0, sr) * 0.72;
+
+        // 9. INDUCTION ANNEALING FURNACE TRANSFORMER HUM
+        self.furn_ph += TAU * 50.0 * dt;
+        if self.furn_ph > TAU * 64.0 { self.furn_ph -= TAU * 64.0; }
+        let furnace = (self.furn_ph.sin() * 0.44 + (self.furn_ph * 2.0).sin() * 0.26 + (self.furn_ph * 3.0).sin() * 0.14) * 0.52;
+
+        // Combine all 9 interlocking layers through warm mechanical saturation!
+        let sum = press_a + press_b + forge + lathes + crimp + brass + crane + conv_clack + comp_chug + air_mix + furnace;
+        let warm = material_clash(sum * 0.92, 1.48);
+        self.lp_master.tick(warm, 3200.0, sr) * 0.96 * level
     }
 }
 

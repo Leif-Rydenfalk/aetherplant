@@ -834,8 +834,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=66_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=66_' + ts),
+        fetch('aether_ship.wasm?v=67_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=67_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();

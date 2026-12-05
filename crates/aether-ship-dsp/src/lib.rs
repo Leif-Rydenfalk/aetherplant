@@ -1055,7 +1055,7 @@ impl AetherShipEngine {
         for (idx, r) in ROOMS.iter().enumerate() {
             let d = Self::room_signed_dist(r, self.px, self.pz);
             if d < best_d { best_d = d; best_r = idx; }
-            let w = 1.0 / (0.32 + d * d * 0.72);
+            let w = 1.0 / (0.65 + d * d * 0.36);
             raw_w[idx] = w;
             w_sum += w;
             rt_acc += r.rt60 * w;
@@ -1522,7 +1522,7 @@ impl AetherShipEngine {
             let mut bed_r = 0.0f32;
 
             // Smooth per-sample spatial slew (~18ms -> ZERO zipper crackling when walking or dragging!)
-            let slew = 1.0 - (-1.0 / (0.022 * sr)).exp();
+            let slew = 1.0 - (-1.0 / (0.055 * sr)).exp();
 
             // 0: Bridge 20-Panel Console Array (governed by the EXACT SAME emergent 65 dB acoustic law!)
             {
@@ -2139,5 +2139,57 @@ mod tests {
         assert!(rhodes_open_hz > rhodes_sealed_hz * 1.45, "Open doorway cones did not brighten Rhodes! open={rhodes_open_hz:.0} sealed={rhodes_sealed_hz:.0}");
         assert!(armory_open_hz > armory_sealed_hz * 1.30, "Open doorway cones did not brighten Armory! open={armory_open_hz:.0} sealed={armory_sealed_hz:.0}");
         assert!(us_per_trace < 1200.0, "Cone raytracer too slow: {us_per_trace:.1} us");
+    }
+
+    #[test]
+    fn gradual_open_doorway_transition_has_zero_instant_cliffs() {
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_DOORS_SEALED] = 0.0;
+        // Walk smoothly from Bridge (z=0.18) straight through the OPEN doorway (z=0.28) into Spine (z=0.40) in 32 tiny steps!
+        let mut prev_hz = 0.0f32;
+        let mut prev_wet = 0.0f32;
+        let mut max_hz_ratio = 1.0f32;
+        let mut max_wet_delta = 0.0f32;
+        for step in 0..=32 {
+            let z = 0.18 + (step as f32 / 32.0) * 0.22;
+            e.set_player(0.50, 0.48, z, 0.0);
+            for o in &mut e.objs { o.smooth_step(1.0); }
+            let hz = e.objs[0].occ_hz;
+            let wet = e.objs[0].booth_g + e.objs[0].space_g;
+            if step > 0 {
+                let ratio = (hz / prev_hz.max(1.0)).max(prev_hz / hz.max(1.0));
+                if ratio > max_hz_ratio { max_hz_ratio = ratio; }
+                let dw = (wet - prev_wet).abs();
+                if dw > max_wet_delta { max_wet_delta = dw; }
+            }
+            prev_hz = hz;
+            prev_wet = wet;
+        }
+        println!("GRADUAL OPEN-DOOR TEST OK | max_hz_ratio_per_step={max_hz_ratio:.3} | max_wet_delta_per_step={max_wet_delta:.3}");
+        assert!(max_hz_ratio < 1.30, "Instant Hz cliff across open doorway! max_hz_ratio={max_hz_ratio:.3}");
+        assert!(max_wet_delta < 0.14, "Instant gain cliff across open doorway! max_wet_delta={max_wet_delta:.3}");
+    }
+
+    #[test]
+    fn armory_9_layer_factory_has_rich_dynamic_complexity() {
+        let mut arm = ArmoryFactoryEngine::new(48000.0);
+        let mut min_win = 999.0f32;
+        let mut max_win = 0.0f32;
+        // Measure 40 consecutive 100ms windows (4.0 seconds) -> verify rich polyrhythmic variation!
+        for _ in 0..40 {
+            let mut sq = 0.0f32;
+            for _ in 0..4800 {
+                let s = arm.tick(1.0);
+                assert!(s.is_finite() && s.abs() < 2.5);
+                sq += s * s;
+            }
+            let rms = (sq / 4800.0).sqrt();
+            if rms < min_win { min_win = rms; }
+            if rms > max_win { max_win = rms; }
+        }
+        let dyn_ratio = max_win / min_win.max(1e-4);
+        println!("ARMORY 9-LAYER COMPLEXITY OK | 4s window rms min={min_win:.3} max={max_win:.3} dyn_ratio={dyn_ratio:.2}x");
+        assert!(max_win > 0.20, "Armory too quiet: {max_win}");
+        assert!(dyn_ratio > 1.35, "Armory too monotonous/flat: dyn_ratio={dyn_ratio:.2}");
     }
 }

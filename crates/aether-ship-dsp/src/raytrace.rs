@@ -365,14 +365,53 @@ pub struct SourceRayPath {
     pub cone_hits: f32,     // Real accumulated acoustic cone energy captured from the 64x6 bounce field!
 }
 
-/// 100% RAYTRACED DUAL-BAND ACOUSTIC PROPAGATION (Cone-Traced 64x6 Bounces + Through-Wall Physics!)
+/// 5-Ray Fresnel Aperture Diffraction Bundle across the source-to-listener path!
+/// Instead of a razor-thin 1-line check that snaps 0->1 at a doorway frame, casts 5 parallel
+/// wavelength-spaced rays (center + +/-0.022 + +/-0.048 perpendicular) to model real acoustic
+/// diffraction around open doorways -> 100% GRADUAL room-to-room transitions!
+fn trace_fresnel_bundle_dual_band(
+    sx: f32, sz: f32, px: f32, pz: f32, doors_sealed: bool
+) -> (f32, f32, f32, f32, u32) {
+    let dx = px - sx;
+    let dz = pz - sz;
+    let len = dx.hypot(dz).max(1e-5);
+    let nx = -dz / len;
+    let nz = dx / len;
+    let ap_scale = (len / 0.14).clamp(0.18, 1.0);
+    const OFFSETS: [f32; 5] = [-0.048, -0.022, 0.0, 0.022, 0.048];
+    const WEIGHTS: [f32; 5] = [0.14, 0.22, 0.28, 0.22, 0.14];
+
+    let mut t_low_acc = 0.0f32;
+    let mut t_high_acc = 0.0f32;
+    let mut open_frac = 0.0f32;
+    let mut avg_walls = 0.0f32;
+    let mut center_walls = 0u32;
+
+    for k in 0..5 {
+        let off = OFFSETS[k] * ap_scale;
+        let w = WEIGHTS[k];
+        let mx = clamp_safe(0.5 * (sx + px) + nx * off, 0.01, 0.99);
+        let mz = clamp_safe(0.5 * (sz + pz) + nz * off, 0.01, 0.99);
+        let (h1, tl1, th1) = trace_through_walls_dual_band(sx, sz, mx, mz, doors_sealed);
+        let (h2, tl2, th2) = trace_through_walls_dual_band(mx, mz, px, pz, doors_sealed);
+        let hits = h1 + h2;
+        if k == 2 { center_walls = hits; }
+        let tl = (tl1 * tl2).clamp(0.05, 1.0);
+        let th = (th1 * th2).clamp(0.001, 1.0);
+        t_low_acc += tl * w;
+        t_high_acc += th * w;
+        if hits == 0 { open_frac += w; }
+        avg_walls += (hits as f32) * w;
+    }
+    (t_low_acc, t_high_acc, open_frac, avg_walls, center_walls)
+}
+
+/// 100% RAYTRACED DUAL-BAND ACOUSTIC PROPAGATION (5-Ray Fresnel Doorway Diffraction + 64x6 Cone Bounces!)
 ///
-/// ZERO hardcoded doorways, ZERO hardcoded source IDs:
-///   1. Traces the direct dual-band through-wall ray (`trans_low` vs `trans_high` + air absorption).
-///   2. Queries the listener's 64-ray x 6-bounce expanding acoustic cone field (`rf.segs[0..rf.num_segs]`)
-///      to capture REAL specular reflections & open-doorway corridor diffraction!
-///   3. Computes `occ_hz`, arrival direction `(eff_x, eff_z)`, angular stereo spread, and dry/wet/far gains
-///      purely from the combined raytraced Low-Band vs High-Band energy!
+/// ZERO binary `if same_room` cliffs! Stepping through an open doorway transitions 100% smoothly & continuously:
+///   1. 5-ray Fresnel diffraction bundle smoothly measures how much of the open doorway / line-of-sight is clear.
+///   2. Shared 64-ray x 6-bounce expanding acoustic cone field captures multi-bounce reflections & open-doorway spill.
+///   3. ONE continuous interior equation blends direct Fresnel visibility + bounced cones -> ZERO sudden 0-1 jumps!
 pub fn trace_source_to_listener(
     sx_in: f32, sz_in: f32,
     px_in: f32, pz_in: f32,
@@ -395,22 +434,21 @@ pub fn trace_source_to_listener(
     let sz_m = clamp_safe(size_m, 0.3, 25.0);
 
     let direct_m = (((sx - px) * sw).hypot((sz - pz) * sl)).max(0.35);
-    let (walls_hit, wall_t_low, wall_t_high) = trace_through_walls_dual_band(sx, sz, px, pz, doors_sealed);
+    let (wall_t_low, wall_t_high, open_frac, avg_walls, center_walls) =
+        trace_fresnel_bundle_dual_band(sx, sz, px, pz, doors_sealed);
 
     let src_room = room_of_point(sx, sz);
     let lis_room = room_of_point(px, pz);
     let across_hull = src_room.is_none() != lis_room.is_none();
     let both_outside = src_room.is_none() && lis_room.is_none();
-    let same_room = src_room.is_some() && src_room == lis_room && walls_hit == 0;
 
-    // 1. DIRECT RAY DUAL-BAND ENERGY (Air absorbs highs ~10x faster than lows; walls block highs ~50x more than lows!)
+    // 1. DIRECT FRESNEL-BUNDLE DUAL-BAND ENERGY
     let direct_air_low  = (-direct_m * 0.014).exp();
-    let direct_air_high = (-direct_m * 0.165).exp();
+    let direct_air_high = (-direct_m * 0.145).exp();
     let direct_low_e  = wall_t_low * direct_air_low;
     let direct_high_e = wall_t_high * direct_air_high;
 
     // 2. REAL 64-RAY x 6-BOUNCE CONE-TRACED SPECULAR & OPEN-DOORWAY CAPTURE!
-    //    Each traced ray is a smoothly widening acoustic cone -> 100% flicker-free as listener moves!
     let mut bounce_low_e = 0.0f32;
     let mut bounce_high_e = 0.0f32;
     let mut bounce_weight_sum = 0.0f32;
@@ -419,12 +457,10 @@ pub fn trace_source_to_listener(
     let mut arr_vz = 0.0f32;
     let mut arr_norm = 0.0f32;
 
-    // Only capture interior air-bounce cones when source & listener aren't separated by the vacuum/outer armor hull
     if !across_hull {
         let src_room_i = src_room.map(|r| r as i8).unwrap_or(-1);
         let src_r_norm = clamp_safe(0.032 + sz_m * 0.0045, 0.035, 0.095);
         for seg in &rf.segs[..rf.num_segs] {
-            // O(1) airtight room filter: skips ~85% of segments in 1 int compare before ANY float math!
             if src_room_i >= 0 && seg.room != src_room_i { continue; }
             let vx = seg.bx - seg.ax;
             let vz = seg.bz - seg.az;
@@ -435,15 +471,13 @@ pub fn trace_source_to_listener(
             let cz = seg.az + vz * t;
             let d2 = (sx - cx) * (sx - cx) + (sz - cz) * (sz - cz);
             let path_m = seg.start_dist_m + seg.seg_len_m * t;
-            // Expanding acoustic cone radius: widens naturally with ray path length (Steam Audio cone model!)
             let cone_r = src_r_norm + (path_m / sw.max(8.0)) * 0.22;
             let r2 = cone_r * cone_r;
             if d2 < r2 * 2.5 {
                 let k = (-d2 / r2.max(1e-5)).exp();
                 let dist_fac = 1.0 / (1.0 + path_m * 0.08);
                 let w_l = k * seg.low_e * dist_fac * (-path_m * 0.012).exp();
-                let w_h = k * seg.high_e * dist_fac * (-path_m * 0.11).exp();
-                // Weight bounce rays strongly when direct line-of-sight is blocked by a wall!
+                let w_h = k * seg.high_e * dist_fac * (-path_m * 0.105).exp();
                 let b_w = if seg.bounce == 0 { 0.45 } else { 1.0 };
                 bounce_low_e += w_l * b_w;
                 bounce_high_e += w_h * b_w;
@@ -457,60 +491,47 @@ pub fn trace_source_to_listener(
         }
     }
 
-    // Normalize cone capture across 64-ray density into clean physical [0..1.5] energy scale
     let cone_low = clamp_safe(bounce_low_e * 0.26, 0.0, 1.45);
     let cone_high = clamp_safe(bounce_high_e * 0.26, 0.0, 1.35);
     let mean_bounce_m = if bounce_weight_sum > 1e-4 {
         clamp_safe(bounce_dist_sum / bounce_weight_sum, direct_m, 45.0)
     } else {
-        direct_m + (walls_hit as f32) * 3.8
+        direct_m + avg_walls * 3.4
     };
 
     // 3. TOTAL DUAL-BAND RAYTRACED ENERGY AT LISTENER'S EARS!
     let tot_low_e = (direct_low_e + cone_low * 0.85).max(1e-4);
     let tot_high_e = (direct_high_e + cone_high * 0.90).max(1e-5);
-    // Real raytraced spectral brightness ratio (high energy / low energy):
-    //   - Same room close: ~0.75..0.95 -> bright & open
-    //   - Open doorway bounce: ~0.12..0.30 -> naturally muffled corridor spill
-    //   - Behind sealed wall / outside armor hull: ~0.008..0.025 -> deeply muffled bass-only!
     let hi_to_lo = clamp_safe(tot_high_e / tot_low_e, 0.004, 1.0);
 
-    // 4. EMERGENT RAYTRACED ARRIVAL DIRECTION & ANGULAR STEREO SPREAD!
-    //    If rays bounce through an open doorway, `arr_vx/arr_vz` points RIGHT AT THE DOORWAY!
-    //    Angular coherence `R = |sum(dir * w)| / sum(w)` in [0..1]:
-    //      R ~ 1.0 -> rays arrive from one crisp direction -> wide stereo!
-    //      R ~ 0.2 -> rays arrive scattered from all directions -> diffuse mono!
+    // 4. CONTINUOUS ARRIVAL DIRECTION (blends smoothly from direct source to doorway cones!)
     let dir_coherence = if arr_norm > 1e-4 {
         clamp_safe(arr_vx.hypot(arr_vz) / arr_norm, 0.0, 1.0)
     } else {
-        0.15
+        0.18
     };
-    let (eff_x, eff_z) = if walls_hit > 0 && arr_norm > 0.08 && !across_hull {
+    let bounce_dir_blend = ((1.0 - open_frac) * (arr_norm * 3.0).clamp(0.0, 1.0) * 0.78).clamp(0.0, 0.78);
+    let (eff_x, eff_z) = if bounce_dir_blend > 0.02 && !across_hull {
         let len = arr_vx.hypot(arr_vz).max(1e-5);
         let step = (mean_bounce_m / sw.max(8.0)).clamp(0.08, 0.45);
-        // Blend true cone-traced arrival direction (points at open doorway/corridor!) with source anchor
         let rx = clamp_safe(px + (arr_vx / len) * step, 0.02, 0.98);
         let rz = clamp_safe(pz + (arr_vz / len) * step, 0.02, 0.98);
-        (rx * 0.78 + sx * 0.22, rz * 0.78 + sz * 0.22)
+        (rx * bounce_dir_blend + sx * (1.0 - bounce_dir_blend), rz * bounce_dir_blend + sz * (1.0 - bounce_dir_blend))
     } else {
         (sx, sz)
     };
 
-    // 5. EMERGENT OCCLUSION CUTOFF PURELY FROM RAYTRACED `hi_to_lo` RATIO!
-    //    Maps hi_to_lo in [0.004..1.0] smoothly via power law into [125 Hz .. 12,500 Hz]:
-    //      hi_to_lo = 0.012 (behind armor hull) -> ~155 Hz!
-    //      hi_to_lo = 0.05  (behind interior wall) -> ~340 Hz!
-    //      hi_to_lo = 0.22  (around corner via open door) -> ~1,150 Hz!
-    //      hi_to_lo = 0.85  (close in same room) -> ~9,800 Hz!
-    let bass_dark = 1.0 - bw * 0.36; // Bass-dominant sources naturally sit deeper when occluded
+    // 5. CONTINUOUS EMERGENT OCCLUSION CUTOFF (ZERO discrete room-border clamp!)
+    let wall_occ = (1.0 - open_frac).clamp(0.0, 1.0);
+    let bass_dark = 1.0 - bw * 0.34 * wall_occ;
+    let quiet_damp = 1.0 - wall_occ * (1.0 - clamp_safe((spl - 58.0) / 36.0, 0.42, 1.0));
     let ray_occ_hz = clamp_safe(
-        125.0 + 12400.0 * hi_to_lo.powf(1.22) * if walls_hit > 0 || across_hull { bass_dark } else { 1.0 },
+        125.0 + 12400.0 * hi_to_lo.powf(1.22) * bass_dark * quiet_damp,
         125.0,
         12500.0,
     );
 
-    // 6. EMERGENT SPL AUDIBILITY & DRY / WET / FAR LAW FROM RAYTRACED ENERGY!
-    //    Across outer hull: lows carry huge energy (~2x louder in Gun Deck AND loud far away), ZERO dry!
+    // A. ACROSS OUTER ARMOR HULL
     if across_hull {
         let spread_db = 8.5 * ((direct_m + sz_m * 0.55) / (1.4 + sz_m * 0.55)).max(1.0).log10();
         let hull_loss_db = 18.0 - bw * 15.0;
@@ -526,14 +547,14 @@ pub fn trace_source_to_listener(
             eff_z: sz,
             path_dist_m: direct_m + 6.5,
             occ_hz: clamp_safe(ray_occ_hz, 125.0, 235.0),
-            walls_crossed: walls_hit.max(1),
+            walls_crossed: center_walls.max(1),
             wall_trans: wall_t_high,
             ear_overload: 0.0,
             cone_hits: 0.0,
         };
     }
 
-    // Both outside in space (listener walked outside beside cannons/thrusters!)
+    // B. BOTH OUTSIDE IN SPACE
     if both_outside {
         let spread_db = 15.0 * ((direct_m + sz_m * 0.35) / (1.0 + sz_m * 0.35)).max(1.0).log10();
         let eff_db = spl - spread_db;
@@ -550,62 +571,48 @@ pub fn trace_source_to_listener(
             eff_z: sz,
             path_dist_m: direct_m,
             occ_hz: clamp_safe(ray_occ_hz * (1.0 - overload * 0.55), 280.0, 9500.0),
-            walls_crossed: walls_hit,
+            walls_crossed: center_walls,
             wall_trans: wall_t_high,
             ear_overload: overload,
             cone_hits: bounce_weight_sum,
         };
     }
 
-    // Same interior room (direct line of sight + live cone bounces!)
-    if same_room {
-        let spread_db = 13.5 * ((direct_m + sz_m * 0.30) / (1.0 + sz_m * 0.30)).max(1.0).log10();
-        let eff_db = spl - spread_db;
-        let atten = clamp_safe((eff_db - 44.0) / 48.0, 0.08, 1.45);
-        let loud_energy = clamp_safe((spl - 56.0) / 48.0, 0.12, 2.2);
-        let dry_frac = clamp_safe((1.0 - direct_m / 2.8).max(0.0).powf(2.0) * 0.14 * (1.0 - bw * 0.55), 0.0, 0.12);
-        let wet_frac = clamp_safe(0.86 + (1.0 - dry_frac) * 0.48 + cone_low * 0.18 + (loud_energy - 0.5).max(0.0) * 0.24, 0.85, 1.58);
-        let far_g = clamp_safe(atten * (0.14 + bw * 0.72 + (loud_energy - 0.65).max(0.0) * 0.42), 0.06, 1.45);
-        let stereo_w = clamp_safe((1.0 / (0.72 + direct_m * 0.16)) * (0.65 + 0.35 * dir_coherence), 0.20, 1.0);
-        return SourceRayPath {
-            dry_g: atten * dry_frac,
-            wet_space_g: atten * wet_frac,
-            far_hull_g: far_g,
-            stereo_width: stereo_w,
-            eff_x: sx,
-            eff_z: sz,
-            path_dist_m: direct_m,
-            occ_hz: clamp_safe(ray_occ_hz, 850.0, 12500.0),
-            walls_crossed: 0,
-            wall_trans: 1.0,
-            ear_overload: 0.0,
-            cone_hits: bounce_weight_sum,
-        };
-    }
+    // C. ONE SINGLE CONTINUOUS INTERIOR EQUATION (ZERO `if same_room` CLIFF!!)
+    let eff_dist = direct_m * open_frac + mean_bounce_m * (1.0 - open_frac);
+    // Real inverse-square spreading (~20 dB/dec for quiet treble sources, ~14.5 dB/dec for massive bassy machines!)
+    let sp_slope = 20.5 - bw * 6.0;
+    let spread_db = sp_slope * ((eff_dist + sz_m * 0.22) / (0.8 + sz_m * 0.22)).max(1.0).log10();
 
-    // Different interior room (walls crossed -> pure raytraced cone diffraction + dual-band through-wall energy!)
-    let eff_dist = if bounce_weight_sum > 0.05 { mean_bounce_m } else { direct_m + (walls_hit as f32) * 3.2 };
-    let spread_db = 14.5 * ((eff_dist + sz_m * 0.30) / (1.0 + sz_m * 0.30)).max(1.0).log10();
-    // Emergent transmission gain from raytraced cones (open doorways!) + dual-band wall transmission!
     let ray_e_comb = clamp_safe(tot_low_e * (0.35 + bw * 0.65) + tot_high_e * (0.65 - bw * 0.45), 0.02, 1.5);
-    let ray_loss_db = (-15.0 * ray_e_comb.log10()).clamp(3.0, 32.0) * (1.0 - bw * 0.42);
-    let eff_db = spl - spread_db - ray_loss_db;
-    let reach = clamp_safe((eff_db - 50.0) / 45.0, 0.0, 1.42);
+    let blocked_loss_db = (-14.5 * ray_e_comb.log10()).clamp(0.0, 30.0) * (1.0 - bw * 0.42);
+    let wall_loss_db = blocked_loss_db * wall_occ;
 
-    // Quiet sources outside their room darken extra discretely, loud bassy rooms keep rich low-end rumble!
-    let quiet_damp = clamp_safe((spl - 58.0) / 36.0, 0.42, 1.0);
-    let final_occ_hz = clamp_safe(ray_occ_hz * quiet_damp, 135.0, 1650.0);
+    let floor_db = 44.0 + 6.0 * wall_occ;
+    let eff_db = spl - spread_db - wall_loss_db;
+    let reach = clamp_safe((eff_db - floor_db) / 47.0, 0.0, 1.45);
+    let loud_energy = clamp_safe((spl - 56.0) / 48.0, 0.12, 2.2);
+
+    let dry_frac = clamp_safe((1.0 - direct_m / 2.8).max(0.0).powf(2.0) * 0.14 * (1.0 - bw * 0.55) * open_frac, 0.0, 0.12);
+    let wet_mult = (0.86 + (1.0 - dry_frac) * 0.48 + cone_low * 0.15 + (loud_energy - 0.5).max(0.0) * 0.22) * open_frac
+                 + (0.95 + bw * 0.25) * wall_occ;
+    let far_mult = (0.14 + bw * 0.72 + (loud_energy - 0.65).max(0.0) * 0.40) * open_frac
+                 + (0.48 + bw * 0.96) * wall_occ;
+
+    let sw_open = clamp_safe((1.0 / (0.72 + direct_m * 0.16)) * (0.65 + 0.35 * dir_coherence), 0.20, 1.0);
+    let sw_wall = clamp_safe(0.10 + 0.24 * dir_coherence * bounce_weight_sum.min(1.0), 0.09, 0.34);
+    let stereo_w = sw_open * open_frac + sw_wall * wall_occ;
 
     SourceRayPath {
-        dry_g: 0.0, // NEVER dry when not in the same room!
-        wet_space_g: reach * (0.95 + bw * 0.25),
-        far_hull_g: clamp_safe(reach * (0.48 + bw * 0.96), 0.0, 1.72),
-        stereo_width: clamp_safe(0.10 + 0.24 * dir_coherence * (bounce_weight_sum.min(1.0)), 0.09, 0.34),
+        dry_g: reach * dry_frac,
+        wet_space_g: clamp_safe(reach * wet_mult, 0.0, 1.65),
+        far_hull_g: clamp_safe(reach * far_mult, 0.0, 1.72),
+        stereo_width: stereo_w,
         eff_x,
         eff_z,
         path_dist_m: eff_dist,
-        occ_hz: final_occ_hz,
-        walls_crossed: walls_hit.max(1),
+        occ_hz: ray_occ_hz,
+        walls_crossed: center_walls,
         wall_trans: wall_t_high,
         ear_overload: 0.0,
         cone_hits: bounce_weight_sum,

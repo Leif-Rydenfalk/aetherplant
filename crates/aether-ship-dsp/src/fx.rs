@@ -358,6 +358,8 @@ pub struct StereoStudioStack {
     er_l: Vec<f32>,
     er_r: Vec<f32>,
     er_w: usize,
+    sm_er_l: [f32; 4],
+    sm_er_r: [f32; 4],
     // Short Studio Chamber A (0.20s ultra-stereo, 4 decorrelated L + 4 decorrelated R lines)
     st_a_l: [Vec<f32>; 4],
     st_a_r: [Vec<f32>; 4],
@@ -388,6 +390,8 @@ impl StereoStudioStack {
             er_l: vec![0.0; ms(64.0)],
             er_r: vec![0.0; ms(64.0)],
             er_w: 0,
+            sm_er_l: [8.0, 16.0, 26.0, 38.0],
+            sm_er_r: [9.5, 18.5, 29.0, 42.0],
             // Mutually prime, deliberately asymmetric L/R short times -> massive natural stereo width!
             st_a_l: [vec![0.0; ms(17.3)], vec![0.0; ms(25.9)], vec![0.0; ms(34.7)], vec![0.0; ms(44.1)]],
             st_a_r: [vec![0.0; ms(19.1)], vec![0.0; ms(28.3)], vec![0.0; ms(37.9)], vec![0.0; ms(48.7)]],
@@ -405,10 +409,14 @@ impl StereoStudioStack {
     }
 
     #[inline(always)]
-    fn read_er(buf: &[f32], w: usize, delay_samps: usize) -> f32 {
+    fn read_er_frac(buf: &[f32], w: usize, delay_f: f32) -> f32 {
         let len = buf.len();
-        let d = delay_samps.min(len - 1);
-        buf[(w + len - d) % len]
+        let d = clamp(delay_f, 1.0, (len - 3) as f32);
+        let d0 = d as usize;
+        let frac = d - d0 as f32;
+        let i0 = (w + len - d0) % len;
+        let i1 = (w + len - d0 - 1) % len;
+        buf[i0] * (1.0 - frac) + buf[i1] * frac
     }
 
     /// Process 1 stereo sample through Ray-Traced Haas Early Reflections + Dual Ultra-Stereo Short Studio Chambers!
@@ -427,14 +435,17 @@ impl StereoStudioStack {
         self.er_r[self.er_w] = in_r;
         let mut erl = 0.0f32;
         let mut err = 0.0f32;
+        let er_slew = 1.0 - (-1.0 / (0.14 * self.sr)).exp();
         for k in 0..4 {
-            let dl = (er_ms_l[k] * ms_k) as usize;
-            let dr = (er_ms_r[k] * ms_k) as usize;
+            // Smoothly slew raytraced early-reflection tap times + linear fractional interpolation -> ZERO walking clicks!
+            self.sm_er_l[k] += er_slew * (clamp(er_ms_l[k], 3.0, 56.0) - self.sm_er_l[k]);
+            self.sm_er_r[k] += er_slew * (clamp(er_ms_r[k], 3.0, 56.0) - self.sm_er_r[k]);
+            let dl = self.sm_er_l[k] * ms_k;
+            let dr = self.sm_er_r[k] * ms_k;
             let w = 0.30 / (1.0 + k as f32 * 0.32);
-            // Cross-wall reflection polarity alternation for natural 3D spaciousness!
             let sgn = if (k & 1) == 0 { 1.0 } else { -1.0 };
-            erl += (Self::read_er(&self.er_l, self.er_w, dl) * 0.72 + Self::read_er(&self.er_r, self.er_w, dr + 19) * 0.28) * w * sgn;
-            err += (Self::read_er(&self.er_r, self.er_w, dr) * 0.72 + Self::read_er(&self.er_l, self.er_w, dl + 23) * 0.28) * w * (-sgn);
+            erl += (Self::read_er_frac(&self.er_l, self.er_w, dl) * 0.72 + Self::read_er_frac(&self.er_r, self.er_w, dr + 19.0) * 0.28) * w * sgn;
+            err += (Self::read_er_frac(&self.er_r, self.er_w, dr) * 0.72 + Self::read_er_frac(&self.er_l, self.er_w, dl + 23.0) * 0.28) * w * (-sgn);
         }
         self.er_w = (self.er_w + 1) % self.er_l.len();
 
