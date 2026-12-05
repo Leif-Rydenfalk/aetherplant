@@ -159,6 +159,7 @@
     <div class="hdr-right">
       <a class="nav-btn" href="ship.html">🚀 Spacegame</a>
       <a class="nav-btn" href="forest.html">🌲 Alien Forest</a>
+      <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
       <button id="btnExport">💾 Export Patch</button>
       <button id="btnImport">📂 Import Patch</button>
       <input type="file" id="patchFileInput" accept=".json" style="display:none" />
@@ -478,8 +479,8 @@
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=73_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=73_' + ts),
+      fetch('aether_ship.wasm?v=74_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=74_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });

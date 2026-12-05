@@ -16,7 +16,9 @@ pub mod weapons_entities;
 pub mod instruments;
 pub mod forest_scene;
 pub mod modular_synth;
+pub mod composer;
 use modular_synth::AetherModularSynth;
+use composer::ComposerEngine;
 use instruments::{BowedMetalRack, Instrument};
 use forest_scene::ForestSoundscape;
 use weapons_entities::{HeavyWeaponExtras, MetalCollisionEngine, RoamingDroidEngine, SingularityChoirEngine, StalkingAlienEngine};
@@ -801,6 +803,7 @@ pub struct AetherShipEngine {
     bowed_rack: BowedMetalRack,
     forest: ForestSoundscape,
     pub modular: AetherModularSynth,
+    pub composer: ComposerEngine,
     entity_sync_t: f32,
 
     // Scratch buffers (flat WASM memory -> zero alloc!)
@@ -1071,6 +1074,7 @@ impl AetherShipEngine {
             bowed_rack: BowedMetalRack::new(s),
             forest: ForestSoundscape::new(s),
             modular: AetherModularSynth::new(s),
+            composer: ComposerEngine::new(s),
             entity_sync_t: 0.0,
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
@@ -1424,6 +1428,7 @@ impl AetherShipEngine {
         let scene_mode = self.params[P_SCENE_MODE].round() as u32;
         let is_forest = scene_mode == 1;
         let is_studio = scene_mode == 2;
+        let is_composer = scene_mode == 3;
         let booth_mix = self.params[P_BOOTH_MIX];
         let space_mix = self.params[P_SPACE_MIX];
         let metal_mix = if is_forest { self.params[P_METAL_MIX] * 0.28 } else { self.params[P_METAL_MIX] };
@@ -1433,7 +1438,32 @@ impl AetherShipEngine {
         let agc_str = clamp(self.params[P_AGC_STRENGTH], 0.0, 1.0);
         let master_vol = clamp(self.params[P_MASTER_VOL], 0.0, 1.4);
 
-        let fdn_fb = if is_studio {
+        let fdn_fb = if is_composer {
+            // UNIVERSAL 3D/2D MULTI-TRACK SONG & SOUNDSCAPE COMPOSER (composer.html + aether-compose CLI!)
+            self.composer.process_block(
+                n, &mut self.modular.sampler,
+                &mut self.dry_buf_l[..n], &mut self.dry_buf_r[..n],
+                &mut self.room_in_l[..n], &mut self.room_in_r[..n],
+            );
+            for i in 0..n {
+                let wl = self.room_in_l[i];
+                let wr = self.room_in_r[i];
+                let dl = self.dry_buf_l[i];
+                let dr = self.dry_buf_r[i];
+                self.booth_in_l[i] = wl * 0.52;
+                self.booth_in_r[i] = wr * 0.52;
+                self.far_in_l[i]   = wl * 0.42;
+                self.far_in_r[i]   = wr * 0.42;
+                self.body_in_l[i]  = dl * 0.18;
+                self.body_in_r[i]  = dr * 0.18;
+                self.metal_in_buf[i] = (wl + wr) * 0.14;
+                self.bed_buf_l[i]  = dl * 0.45;
+                self.bed_buf_r[i]  = dr * 0.45;
+            }
+            self.cur_rt60 = 1.85;
+            self.sm_rt60 = 1.85;
+            0.76
+        } else if is_studio {
             // PHASE-PLANT MODULAR SYNTH LAB (studio.html): 4-Layer Cross-FM + Real Sample/Granular + Auto-Tune + Bode FreqShifter + Modular Delay + Shared Shimmer Reverb & 3-Band Auto-Mixer!
             for i in 0..n {
                 let (dl, dr, wl, wr) = self.modular.tick();
@@ -2238,6 +2268,30 @@ fn eng() -> &'static mut AetherShipEngine {
 }
 #[no_mangle] pub extern "C" fn aether_synth_note_on(midi: f32) { eng().modular.note_on(midi); }
 #[no_mangle] pub extern "C" fn aether_synth_note_off() { eng().modular.note_off(); }
+#[no_mangle] pub extern "C" fn aether_comp_reset(bpm: f32, loop_beats: f32) { eng().composer.reset(bpm, loop_beats); }
+#[no_mangle] pub extern "C" fn aether_comp_set_playing(on: u32) { eng().composer.playing = on != 0; }
+#[no_mangle] pub extern "C" fn aether_comp_seek(beat: f32) { eng().composer.cur_beat = beat.max(0.0); }
+#[no_mangle] pub extern "C" fn aether_comp_beat() -> f32 { eng().composer.cur_beat }
+#[no_mangle] pub extern "C" fn aether_comp_set_bpm(bpm: f32) { eng().composer.bpm = clamp(bpm, 30.0, 240.0); }
+#[no_mangle] pub extern "C" fn aether_comp_set_delay(ms: f32, fb: f32) { eng().composer.delay_time_ms = clamp(ms, 20.0, 1250.0); eng().composer.delay_fb = clamp(fb, 0.0, 0.86); }
+#[no_mangle] pub extern "C" fn aether_comp_set_track(t: u32, engine: u32, voice: u32, vol: f32, pan: f32, space_3d: u32, x: f32, y: f32, z: f32, motion: u32, m_spd: f32, m_rad: f32) {
+    eng().composer.set_track(t as usize, engine as u8, voice as u8, vol, pan, space_3d != 0, x, y, z, motion as u8, m_spd, m_rad);
+}
+#[no_mangle] pub extern "C" fn aether_comp_set_track_fx(t: u32, cutoff: f32, q: f32, drive: f32, bode_hz: f32, bode_mix: f32, at_amt: f32, at_scale: u32, del_send: f32, rev_send: f32, mute: u32, solo: u32) {
+    eng().composer.set_track_fx(t as usize, cutoff, q, drive, bode_hz, bode_mix, at_amt, at_scale as u8, del_send, rev_send, mute != 0, solo != 0);
+}
+#[no_mangle] pub extern "C" fn aether_comp_set_track_env(t: u32, atk: f32, rel: f32, fm: f32, detune: f32, morph: f32, oct: f32) {
+    eng().composer.set_track_env(t as usize, atk, rel, fm, detune, morph, oct);
+}
+#[no_mangle] pub extern "C" fn aether_comp_clear_events() { eng().composer.events.clear(); }
+#[no_mangle] pub extern "C" fn aether_comp_add_event(track: u32, beat: f32, dur: f32, note: f32, vel: f32) {
+    eng().composer.add_event(track as u8, beat, dur, note, vel);
+}
+#[no_mangle] pub extern "C" fn aether_comp_trigger_now(track: u32, note: f32, vel: f32, dur: f32) {
+    eng().composer.trigger_track_event(track as usize, note, vel, dur);
+}
+#[no_mangle] pub extern "C" fn aether_comp_load_preset(id: u32) { eng().composer.load_preset(id); }
+#[no_mangle] pub extern "C" fn aether_comp_track_pos_ptr() -> *const f32 { eng().composer.track_pos_xy.as_ptr() }
 
 #[cfg(test)]
 mod tests {
@@ -2631,5 +2685,39 @@ mod tests {
         }
         println!("HUGE ALIEN LEVIATHANS + RAIN TEST OK | peak={apk:.3}");
         assert!(apk > 0.15 && apk <= 0.92);
+    }
+
+    #[test]
+    fn universal_3d_2d_composer_all_5_presets_and_perf() {
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 3.0;
+        e.params[P_FX_SHIMMER] = 0.35;
+        e.params[P_CONV_ROOM_MIX] = 0.38;
+        e.params[P_SPACE_MIX] = 1.15;
+        for preset in 0..5u32 {
+            e.composer.load_preset(preset);
+            e.composer.playing = true;
+            let t0 = Instant::now();
+            let mut peak = 0.0f32;
+            let mut sum_sq = 0.0f32;
+            let blocks = 375; // 1.0s stereo per preset
+            for _ in 0..blocks {
+                e.process(128);
+                for i in 0..128 {
+                    let l = e.out_l[i];
+                    let r = e.out_r[i];
+                    assert!(l.is_finite() && r.is_finite(), "NaN in composer preset {}", preset);
+                    peak = peak.max(l.abs().max(r.abs()));
+                    sum_sq += 0.5 * (l * l + r * r);
+                }
+            }
+            let us_per_blk = t0.elapsed().as_secs_f64() * 1e6 / blocks as f64;
+            let rms = (sum_sq / (blocks * 128) as f32).sqrt();
+            println!(
+                "COMPOSER PRESET {} PERF: {:.1} us/block ({:.1}% CPU, {:.2}x RT) | rms={:.3} | peak={:.3}",
+                preset, us_per_blk, us_per_blk / 2666.7 * 100.0, 2666.7 / us_per_blk.max(1.0), rms, peak
+            );
+            assert!(peak > 0.05 && peak <= 0.99, "Preset {} peak out of range: {}", preset, peak);
+        }
     }
 }

@@ -9,3 +9,7 @@ name = "aether_ship"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+
+[[bin]]
+name = "aether-compose"
+path = "src/bin/aether_compose.rs"

@@ -14,6 +14,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.panelActPtr = 0;
     this.rayHitsPtr = 0;
     this.entitiesPtr = 0;
+    this.trackPosPtr = 0;
     this.pendingMsgs = [];
     this.pendingPlayer = null; // Coalesce rapid pointermove events -> max 1 raytrace per block!
     this.lastPlayer = { x: 0.5, y: 0.48, z: 0.18, yaw: 0 };
@@ -44,6 +45,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           this.panelActPtr = this.wasm.aether_panel_activity_ptr ? this.wasm.aether_panel_activity_ptr() : 0;
           this.rayHitsPtr = this.wasm.aether_ray_hits_ptr ? this.wasm.aether_ray_hits_ptr() : 0;
           this.entitiesPtr = this.wasm.aether_entities_ptr ? this.wasm.aether_entities_ptr() : 0;
+          this.trackPosPtr = this.wasm.aether_comp_track_pos_ptr ? this.wasm.aether_comp_track_pos_ptr() : 0;
           this.ready = true;
 
           const txPtr = this.wasm.aether_term_x_ptr();
@@ -154,6 +156,70 @@ class AetherShipWorklet extends AudioWorkletProcessor {
             this.port.postMessage({ type: 'sample_loaded', frames: n });
           }
           break;
+        case 'comp_preset':
+          if (w.aether_comp_load_preset) w.aether_comp_load_preset(m.id | 0);
+          break;
+        case 'comp_play':
+          if (w.aether_comp_set_playing) w.aether_comp_set_playing(m.on ? 1 : 0);
+          break;
+        case 'comp_seek':
+          if (w.aether_comp_seek) w.aether_comp_seek(+m.beat);
+          break;
+        case 'comp_bpm':
+          if (w.aether_comp_set_bpm) w.aether_comp_set_bpm(+m.bpm);
+          break;
+        case 'comp_delay':
+          if (w.aether_comp_set_delay) w.aether_comp_set_delay(+m.ms, +m.fb);
+          break;
+        case 'comp_trigger':
+          if (w.aether_comp_trigger_now) w.aether_comp_trigger_now(m.track | 0, +m.note, m.vel != null ? +m.vel : 0.9, m.dur != null ? +m.dur : 0.5);
+          break;
+        case 'comp_track':
+          if (w.aether_comp_set_track) w.aether_comp_set_track(m.t | 0, m.engine | 0, m.voice | 0, +m.vol, +m.pan, m.space3d ? 1 : 0, +m.x, +m.y, +m.z, m.motion | 0, +m.mSpd, +m.mRad);
+          break;
+        case 'comp_track_fx':
+          if (w.aether_comp_set_track_fx) w.aether_comp_set_track_fx(m.t | 0, +m.cutoff, +m.q, +m.drive, +m.bodeHz, +m.bodeMix, +m.atAmt, m.atScale | 0, +m.delSend, +m.revSend, m.mute ? 1 : 0, m.solo ? 1 : 0);
+          break;
+        case 'comp_track_env':
+          if (w.aether_comp_set_track_env) w.aether_comp_set_track_env(m.t | 0, +m.atk, +m.rel, +m.fm, +m.detune, +m.morph, +m.oct);
+          break;
+        case 'comp_load_song':
+          if (w.aether_comp_reset && m.song) {
+            const s = m.song;
+            w.aether_comp_reset(s.bpm || 112, s.loop_beats || 32);
+            if (s.master && w.aether_comp_set_delay) {
+              w.aether_comp_set_delay(s.master.delay_ms != null ? +s.master.delay_ms : 360, s.master.delay_fb != null ? +s.master.delay_fb : 0.44);
+            }
+            const tracks = s.tracks || [];
+            for (let i = 0; i < tracks.length; i++) {
+              const t = tracks[i];
+              const tid = t.id != null ? (t.id | 0) : i;
+              w.aether_comp_set_track(
+                tid, t.engine | 0, t.voice | 0,
+                t.vol != null ? +t.vol : 0.8, t.pan != null ? +t.pan : 0,
+                t.space_3d ? 1 : 0, t.x || 0, t.y || 0, t.z != null ? +t.z : 3,
+                t.motion | 0, t.motion_spd != null ? +t.motion_spd : 0.25, t.motion_rad != null ? +t.motion_rad : 5
+              );
+              w.aether_comp_set_track_env(
+                tid, t.atk != null ? +t.atk : 0.02, t.rel != null ? +t.rel : 0.65,
+                t.fm != null ? +t.fm : 0.2, t.detune != null ? +t.detune : 0.22,
+                t.morph != null ? +t.morph : 0.45, t.oct || 0
+              );
+              w.aether_comp_set_track_fx(
+                tid, t.cutoff != null ? +t.cutoff : 6000, t.q != null ? +t.q : 1.2,
+                t.drive != null ? +t.drive : 0.12, t.bode_hz || 0, t.bode_mix || 0,
+                t.autotune || 0, (t.autotune_scale != null ? t.autotune_scale : 1) | 0,
+                t.delay_send != null ? +t.delay_send : 0.2, t.rev_send != null ? +t.rev_send : 0.45,
+                t.mute ? 1 : 0, t.solo ? 1 : 0
+              );
+            }
+            const evs = s.events || [];
+            for (let i = 0; i < evs.length; i++) {
+              const e = evs[i];
+              w.aether_comp_add_event(e.track | 0, +e.beat, e.dur != null ? +e.dur : 0.5, +e.note, e.vel != null ? +e.vel : 0.85);
+            }
+          }
+          break;
       }
     } catch (err) {
       this.reportError('applyMsg:' + m.type, err);
@@ -260,6 +326,7 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         const panelAct = this.panelActPtr ? new Float32Array(buf, this.panelActPtr, 20).slice() : null;
         const rayHits = this.rayHitsPtr ? new Float32Array(buf, this.rayHitsPtr, 192).slice() : null;
         const entities = this.entitiesPtr ? new Float32Array(buf, this.entitiesPtr, 4).slice() : null;
+        const trackPos = this.trackPosPtr ? new Float32Array(buf, this.trackPosPtr, 24).slice() : null;
         this.port.postMessage({
           type: 'telem',
           agcGain: this.wasm.aether_agc_gain(),
@@ -277,6 +344,8 @@ class AetherShipWorklet extends AudioWorkletProcessor {
           panelAct,
           rayHits,
           entities,
+          trackPos,
+          compBeat: this.wasm.aether_comp_beat ? this.wasm.aether_comp_beat() : 0,
           rayMfp: this.wasm.aether_ray_mfp ? this.wasm.aether_ray_mfp() : 6.5,
           farRatio: this.wasm.aether_far_ratio ? this.wasm.aether_far_ratio() : 0.35,
         });
