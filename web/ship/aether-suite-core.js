@@ -189,6 +189,7 @@
         { id: 'fx-eq',   kind: 'eq3',  enabled: true, p1: 1.5, p2: 0.5, p3: 2.2, mix: 1.0 },
         { id: 'fx-dist', kind: 'dist', enabled: false, p1: 0.32, p2: 6800, p3: 0, mix: 0.42 },
       ];
+      this.fxGroups = []; // Parallel Ableton Split & Merge Chains: [{ id, name, enabled, mute, solo, gain, pan, band, fx: [...] }]
       this.fxNodes = [];
     }
 
@@ -345,6 +346,74 @@
       this.masterGain.gain.value = s.masterVol;
     }
 
+    _wireSingleFxUnit(ac, cur, fx) {
+      const inp = ac.createGain();
+      const out = ac.createGain();
+      const dry = ac.createGain();
+      const wet = ac.createGain();
+      const mix = fx.kind === 'eq3' || fx.kind === 'comp' || fx.kind === 'filter' ? 1.0 : Math.max(0, Math.min(1, fx.mix ?? 0.5));
+      dry.gain.value = 1 - mix * 0.65;
+      wet.gain.value = mix;
+      cur.connect(inp);
+      inp.connect(dry); dry.connect(out);
+      let lfo = null;
+
+      if (fx.kind === 'dist' || fx.kind === 'lofi') {
+        const sh = ac.createWaveShaper();
+        sh.curve = this._makeCurve(fx.kind === 'lofi' ? 0.2 + fx.p1 * 1.4 : fx.p1);
+        sh.oversample = '2x';
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(400, fx.p2 || 5000);
+        inp.connect(sh); sh.connect(lp); lp.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'eq3') {
+        const lo = ac.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 210; lo.gain.value = fx.p1;
+        const md = ac.createBiquadFilter(); md.type = 'peaking'; md.frequency.value = 1200; md.Q.value = 1.0; md.gain.value = fx.p2;
+        const hi = ac.createBiquadFilter(); hi.type = 'highshelf'; hi.frequency.value = 4600; hi.gain.value = fx.p3;
+        dry.gain.value = 0; wet.gain.value = 1;
+        inp.connect(lo); lo.connect(md); md.connect(hi); hi.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'chorus') {
+        const dl = ac.createDelay(0.08); dl.delayTime.value = 0.018;
+        const dr = ac.createDelay(0.08); dr.delayTime.value = 0.025;
+        lfo = ac.createOscillator(); lfo.frequency.value = Math.max(0.05, fx.p1 || 0.6);
+        const lg = ac.createGain(); lg.gain.value = 0.0045 * (fx.p2 || 0.5);
+        const lg2 = ac.createGain(); lg2.gain.value = -0.0045 * (fx.p2 || 0.5);
+        lfo.connect(lg); lg.connect(dl.delayTime);
+        lfo.connect(lg2); lg2.connect(dr.delayTime);
+        lfo.start();
+        const mrg = ac.createChannelMerger(2);
+        inp.connect(dl); inp.connect(dr); dl.connect(mrg, 0, 0); dr.connect(mrg, 0, 1);
+        mrg.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'delay' || fx.kind === 'shimmer') {
+        const tSec = fx.kind === 'shimmer' ? 0.19 : Math.max(0.03, Math.min(1.2, (fx.p1 || 340) * 0.001));
+        const dl = ac.createDelay(1.5); dl.delayTime.value = tSec;
+        const dr = ac.createDelay(1.5); dr.delayTime.value = Math.min(1.45, tSec * 1.33);
+        const fb = ac.createGain(); fb.gain.value = Math.min(0.84, fx.p2 || 0.42);
+        const flt = ac.createBiquadFilter();
+        flt.type = fx.kind === 'shimmer' ? 'highshelf' : 'lowpass';
+        flt.frequency.value = fx.kind === 'shimmer' ? (fx.p1 || 4800) : 4400;
+        if (fx.kind === 'shimmer') flt.gain.value = 7.5;
+        const mrg = ac.createChannelMerger(2);
+        inp.connect(flt); flt.connect(dl); dl.connect(fb); fb.connect(dr); dr.connect(fb);
+        dl.connect(mrg, 0, 0); dr.connect(mrg, 0, 1); mrg.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'filter') {
+        const flt = ac.createBiquadFilter();
+        flt.type = ['lowpass', 'bandpass', 'highpass'][Math.round(fx.p3 || 0)] || 'lowpass';
+        flt.frequency.value = Math.max(80, Math.min(18000, fx.p1 || 4200));
+        flt.Q.value = Math.max(0.5, fx.p2 || 2.0);
+        dry.gain.value = 0; wet.gain.value = 1;
+        inp.connect(flt); flt.connect(wet); wet.connect(out);
+      } else if (fx.kind === 'comp') {
+        const cmp = ac.createDynamicsCompressor();
+        cmp.threshold.value = fx.p1 ?? -14; cmp.ratio.value = fx.p2 ?? 4.5; cmp.knee.value = 10;
+        const mk = ac.createGain(); mk.gain.value = fx.p3 ?? 1.15;
+        dry.gain.value = 0; wet.gain.value = 1;
+        inp.connect(cmp); cmp.connect(mk); mk.connect(wet); wet.connect(out);
+      } else {
+        inp.connect(out);
+      }
+      this.fxNodes.push({ inp, out, lfo });
+      return out;
+    }
+
     rebuildFxRack() {
       if (!this.ac || !this.preFxBus || !this.postFxBus) return;
       try { this.preFxBus.disconnect(); } catch (_) {}
@@ -353,76 +422,51 @@
         try { n.out.disconnect(); } catch (_) {}
       }
       this.fxNodes = [];
-      let cur = this.preFxBus;
       const ac = this.ac;
 
+      // TRUE ABLETON PARALLEL SPLIT & MERGE GROUPS when fxGroups is populated!
+      if (Array.isArray(this.fxGroups) && this.fxGroups.length > 0) {
+        const anySolo = this.fxGroups.some((g) => g.solo);
+        const mergeBus = ac.createGain(); mergeBus.gain.value = 1.0;
+        this.fxNodes.push({ inp: mergeBus, out: mergeBus, lfo: null });
+        let activeBranches = 0;
+        for (const grp of this.fxGroups) {
+          if (grp.enabled === false || grp.mute || (anySolo && !grp.solo)) continue;
+          activeBranches++;
+          let branch = ac.createGain(); branch.gain.value = 1.0;
+          this.preFxBus.connect(branch);
+          this.fxNodes.push({ inp: branch, out: branch, lfo: null });
+          // Optional Band-Split Crossover (Low / Mid / High / Full)!
+          if (grp.band === 'low') {
+            const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.707;
+            branch.connect(lp); branch = lp; this.fxNodes.push({ inp: lp, out: lp, lfo: null });
+          } else if (grp.band === 'mid') {
+            const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 260;
+            const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+            branch.connect(hp); hp.connect(lp); branch = lp; this.fxNodes.push({ inp: hp, out: lp, lfo: null });
+          } else if (grp.band === 'high') {
+            const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200; hp.Q.value = 0.707;
+            branch.connect(hp); branch = hp; this.fxNodes.push({ inp: hp, out: hp, lfo: null });
+          }
+          for (const fx of (grp.fx || [])) {
+            if (!fx.enabled) continue;
+            branch = this._wireSingleFxUnit(ac, branch, fx);
+          }
+          const gGain = ac.createGain(); gGain.gain.value = grp.gain ?? 1.0;
+          const gPan = ac.createStereoPanner(); gPan.pan.value = Math.max(-1, Math.min(1, grp.pan ?? 0));
+          branch.connect(gGain); gGain.connect(gPan); gPan.connect(mergeBus);
+          this.fxNodes.push({ inp: gGain, out: gPan, lfo: null });
+        }
+        if (activeBranches === 0) this.preFxBus.connect(this.postFxBus);
+        else mergeBus.connect(this.postFxBus);
+        return;
+      }
+
+      // Standard Serial Ableton FX Rack
+      let cur = this.preFxBus;
       for (const fx of this.fxRack) {
         if (!fx.enabled) continue;
-        const inp = ac.createGain();
-        const out = ac.createGain();
-        const dry = ac.createGain();
-        const wet = ac.createGain();
-        const mix = fx.kind === 'eq3' || fx.kind === 'comp' || fx.kind === 'filter' ? 1.0 : Math.max(0, Math.min(1, fx.mix ?? 0.5));
-        dry.gain.value = 1 - mix * 0.65;
-        wet.gain.value = mix;
-        cur.connect(inp);
-        inp.connect(dry); dry.connect(out);
-        let lfo = null;
-
-        if (fx.kind === 'dist' || fx.kind === 'lofi') {
-          const sh = ac.createWaveShaper();
-          sh.curve = this._makeCurve(fx.kind === 'lofi' ? 0.2 + fx.p1 * 1.4 : fx.p1);
-          sh.oversample = '2x';
-          const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(400, fx.p2 || 5000);
-          inp.connect(sh); sh.connect(lp); lp.connect(wet); wet.connect(out);
-        } else if (fx.kind === 'eq3') {
-          const lo = ac.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 210; lo.gain.value = fx.p1;
-          const md = ac.createBiquadFilter(); md.type = 'peaking'; md.frequency.value = 1200; md.Q.value = 1.0; md.gain.value = fx.p2;
-          const hi = ac.createBiquadFilter(); hi.type = 'highshelf'; hi.frequency.value = 4600; hi.gain.value = fx.p3;
-          dry.gain.value = 0; wet.gain.value = 1;
-          inp.connect(lo); lo.connect(md); md.connect(hi); hi.connect(wet); wet.connect(out);
-        } else if (fx.kind === 'chorus') {
-          const dl = ac.createDelay(0.08); dl.delayTime.value = 0.018;
-          const dr = ac.createDelay(0.08); dr.delayTime.value = 0.025;
-          lfo = ac.createOscillator(); lfo.frequency.value = Math.max(0.05, fx.p1 || 0.6);
-          const lg = ac.createGain(); lg.gain.value = 0.0045 * (fx.p2 || 0.5);
-          const lg2 = ac.createGain(); lg2.gain.value = -0.0045 * (fx.p2 || 0.5);
-          lfo.connect(lg); lg.connect(dl.delayTime);
-          lfo.connect(lg2); lg2.connect(dr.delayTime);
-          lfo.start();
-          const mrg = ac.createChannelMerger(2);
-          inp.connect(dl); inp.connect(dr); dl.connect(mrg, 0, 0); dr.connect(mrg, 0, 1);
-          mrg.connect(wet); wet.connect(out);
-        } else if (fx.kind === 'delay' || fx.kind === 'shimmer') {
-          const tSec = fx.kind === 'shimmer' ? 0.19 : Math.max(0.03, Math.min(1.2, (fx.p1 || 340) * 0.001));
-          const dl = ac.createDelay(1.5); dl.delayTime.value = tSec;
-          const dr = ac.createDelay(1.5); dr.delayTime.value = Math.min(1.45, tSec * 1.33);
-          const fb = ac.createGain(); fb.gain.value = Math.min(0.84, fx.p2 || 0.42);
-          const flt = ac.createBiquadFilter();
-          flt.type = fx.kind === 'shimmer' ? 'highshelf' : 'lowpass';
-          flt.frequency.value = fx.kind === 'shimmer' ? (fx.p1 || 4800) : 4400;
-          if (fx.kind === 'shimmer') flt.gain.value = 7.5;
-          const mrg = ac.createChannelMerger(2);
-          inp.connect(flt); flt.connect(dl); dl.connect(fb); fb.connect(dr); dr.connect(fb);
-          dl.connect(mrg, 0, 0); dr.connect(mrg, 0, 1); mrg.connect(wet); wet.connect(out);
-        } else if (fx.kind === 'filter') {
-          const flt = ac.createBiquadFilter();
-          flt.type = ['lowpass', 'bandpass', 'highpass'][Math.round(fx.p3 || 0)] || 'lowpass';
-          flt.frequency.value = Math.max(80, Math.min(18000, fx.p1 || 4200));
-          flt.Q.value = Math.max(0.5, fx.p2 || 2.0);
-          dry.gain.value = 0; wet.gain.value = 1;
-          inp.connect(flt); flt.connect(wet); wet.connect(out);
-        } else if (fx.kind === 'comp') {
-          const cmp = ac.createDynamicsCompressor();
-          cmp.threshold.value = fx.p1 ?? -14; cmp.ratio.value = fx.p2 ?? 4.5; cmp.knee.value = 10;
-          const mk = ac.createGain(); mk.gain.value = fx.p3 ?? 1.15;
-          dry.gain.value = 0; wet.gain.value = 1;
-          inp.connect(cmp); cmp.connect(mk); mk.connect(wet); wet.connect(out);
-        } else {
-          inp.connect(out);
-        }
-        this.fxNodes.push({ inp, out, lfo });
-        cur = out;
+        cur = this._wireSingleFxUnit(ac, cur, fx);
       }
       cur.connect(this.postFxBus);
     }
@@ -959,7 +1003,7 @@
     phraseCount() {
       return Math.max(0, this.events.length - this.phraseStartIdx);
     }
-    exportNotes(bpm = 90) {
+    exportNotes(bpm = 90, quantizeStep = 0) {
       this.closeAll();
       const slice = this.events.slice(this.phraseStartIdx);
       if (!slice.length) return { notes: [], bars: 4 };
@@ -967,17 +1011,19 @@
       const msPerBeat = 60000 / Math.max(40, Math.min(200, bpm));
       const notes = slice.map((ev) => {
         const bRaw = Math.max(0, (ev.tOn - t0) / msPerBeat);
-        const b = Math.round(bRaw * 16) / 16; // gentle 1/64 preservation of human feel
-        const durMs = ev.tOff ? Math.max(80, ev.tOff - ev.tOn) : 450;
-        const d = Math.max(0.18, Math.round((durMs / msPerBeat) * 8) / 8);
+        // HIGH RESOLUTION by default (0.001 beat precision ~ 0.6ms!) — quantize ONLY if requested!
+        const b = quantizeStep > 0 ? Math.round(bRaw / quantizeStep) * quantizeStep : Math.round(bRaw * 1000) / 1000;
+        const durMs = ev.tOff ? Math.max(60, ev.tOff - ev.tOn) : 450;
+        const dRaw = durMs / msPerBeat;
+        const d = quantizeStep > 0 ? Math.max(quantizeStep, Math.round(dRaw / quantizeStep) * quantizeStep) : Math.max(0.08, Math.round(dRaw * 1000) / 1000);
         return { b, d, n: ev.n, vel: ev.vel };
       });
       const maxEnd = notes.reduce((mx, x) => Math.max(mx, x.b + x.d), 4);
       const bars = maxEnd <= 8 ? 2 : maxEnd <= 16 ? 4 : 8;
       return { notes, bars };
     }
-    async captureAndOpenMelodyStudio({ bpm = 90, rootKey = 2, scale = 'minor', sourceApp = 'orchestra', instKey = '', instCell = null } = {}) {
-      const { notes, bars } = this.exportNotes(bpm);
+    async captureAndOpenMelodyStudio({ bpm = 90, rootKey = 2, scale = 'minor', sourceApp = 'orchestra', instKey = '', instCell = null, setup = null, quantizeStep = 0 } = {}) {
+      const { notes, bars } = this.exportNotes(bpm, quantizeStep);
       if (!notes.length) { window.location.href = 'melody.html'; return; }
       const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
       const id = `capture-${sourceApp}-${stamp}`;
@@ -987,18 +1033,103 @@
         if (savedInst.ok) instParam = `cell:${savedInst.id}`;
       }
       await CellClient.save({
-        id, schema: 'ce-net.music.cell/v1', kind: 'melody',
+        id, schema: 'ce-dot/daw-asset@1', kind: 'melody',
         name: `Captured Riff ${new Date().toTimeString().slice(0, 5)} (${notes.length}n)`,
         author: 'leif@ce-net', engine_version: 'aetherplant-v82', source_app: sourceApp,
-        bpm, bars, rootKey, scale, notes,
+        bpm, bars, rootKey, scale, notes, setup: setup || null, inst_ref: instParam,
       });
       window.location.href = `melody.html?load=${encodeURIComponent(id)}${instParam ? '&inst=' + encodeURIComponent(instParam) : ''}`;
     }
+    async captureAndSendToComposer({ bpm = 90, rootKey = 2, scale = 'minor', sourceApp = 'orchestra', trackBase = {}, spatial = null, fx_rack = null, fx_groups = null, quantizeStep = 0 } = {}) {
+      const { notes, bars } = this.exportNotes(bpm, quantizeStep);
+      const tr = { ...trackBase, notes };
+      await DawClient.addTrackToComposer({ track: tr, bpm, bars: Math.max(4, bars), rootKey, scale, spatial, fx_rack, fx_groups });
+      window.location.href = 'composer.html?added=1';
+    }
   }
 
+  // ---------------- MIDI EFFECTS PROCESSOR (SCALE LOCK, CHORD GEN, VELOCITY COMP, TRANSPOSE, ECHO) ----------------
+  const MIDI_FX_CATALOG = [
+    { kind: 'scale_lock', name: '🎹 Scale Lock',      l1: 'Root',  r1: [0, 11, 1],    d1: 2,  l2: 'Active', r2: [0, 1, 1],    d2: 1,   l3: '—',    r3: [0, 1, 1],   d3: 0 },
+    { kind: 'chord_gen',  name: '🎼 Chord Expander',  l1: 'Voice', r1: [0, 5, 1],     d1: 2,  l2: 'Spread', r2: [0, 60, 2],   d2: 14,  l3: 'Vel%', r3: [40, 100, 2],d3: 85 },
+    { kind: 'vel_comp',   name: '🎚 Velocity Shape',  l1: 'Min',   r1: [1, 120, 1],   d1: 42, l2: 'Max',    r2: [20, 127, 1], d2: 118, l3: 'Rand', r3: [0, 32, 1],  d3: 8 },
+    { kind: 'transpose',  name: '↕ Pitch & Octave',   l1: 'Semi',  r1: [-24, 24, 1],  d1: 0,  l2: 'Oct+1',  r2: [0, 1, 1],    d2: 0,   l3: 'Sub-1',r3: [0, 1, 1],   d3: 0 },
+    { kind: 'midi_echo',  name: '⏱ MIDI Delay Echo',  l1: 'Reps',  r1: [1, 4, 1],     d1: 2,  l2: 'ms',     r2: [60, 600, 10],d2: 220, l3: 'Dec%', r3: [30, 90, 5], d3: 68 },
+  ];
+
+  function applyMidiFxChain(midi, vel127, midiFxList, rootKey = 2, scaleId = 'minor') {
+    let evs = [{ n: Math.round(midi), vel: velTo127(vel127), delayMs: 0 }];
+    const VOICINGS = ['triad', '7th', '9th', 'maj7_open', 'sus4', 'add9'];
+    for (const fx of (midiFxList || [])) {
+      if (!fx.enabled) continue;
+      if (fx.kind === 'scale_lock') {
+        const sc = (SCALES[scaleId] || SCALES.minor).iv;
+        const rk = fx.p1 != null ? Math.round(fx.p1) : rootKey;
+        evs = evs.map((e) => {
+          const rel = ((e.n - rk) % 12 + 12) % 12;
+          let best = sc[0], bd = 99;
+          for (const s of sc) { const d = Math.abs((s % 12) - rel); if (d < bd) { bd = d; best = s % 12; } }
+          return { ...e, n: Math.floor((e.n - rk) / 12) * 12 + rk + best };
+        });
+      } else if (fx.kind === 'chord_gen') {
+        const vName = VOICINGS[Math.round(fx.p1 || 0)] || '9th';
+        const spr = fx.p2 || 0, vMul = (fx.p3 || 85) / 100;
+        const next = [];
+        for (const e of evs) {
+          const ch = buildDynamicChordForMidi(e.n, rootKey, scaleId, vName);
+          ch.notes.forEach((cn, i) => next.push({ n: cn, vel: i === 0 ? e.vel : Math.max(1, Math.round(e.vel * vMul)), delayMs: e.delayMs + i * spr }));
+        }
+        evs = next;
+      } else if (fx.kind === 'vel_comp') {
+        const mn = fx.p1 ?? 40, mx = fx.p2 ?? 120, rnd = fx.p3 ?? 0;
+        evs = evs.map((e) => {
+          let v = mn + (e.vel / 127) * Math.max(1, mx - mn) + (Math.random() - 0.5) * 2 * rnd;
+          return { ...e, vel: Math.max(1, Math.min(127, Math.round(v))) };
+        });
+      } else if (fx.kind === 'transpose') {
+        const semi = Math.round(fx.p1 || 0);
+        const next = [];
+        for (const e of evs) {
+          const base = Math.max(12, Math.min(115, e.n + semi));
+          next.push({ ...e, n: base });
+          if (fx.p2 >= 0.5) next.push({ ...e, n: Math.min(115, base + 12), vel: Math.round(e.vel * 0.78) });
+          if (fx.p3 >= 0.5) next.push({ ...e, n: Math.max(18, base - 12), vel: Math.round(e.vel * 0.82) });
+        }
+        evs = next;
+      } else if (fx.kind === 'midi_echo') {
+        const reps = Math.max(1, Math.min(4, Math.round(fx.p1 || 2)));
+        const ms = fx.p2 || 220, dec = (fx.p3 || 68) / 100;
+        const next = [...evs];
+        for (const e of evs) {
+          let vv = e.vel;
+          for (let r = 1; r <= reps; r++) {
+            vv = Math.max(8, Math.round(vv * dec));
+            next.push({ n: e.n, vel: vv, delayMs: e.delayMs + r * ms });
+          }
+        }
+        evs = next;
+      }
+    }
+    return evs;
+  }
+
+  // Persistent UI State helper across reloads & pages
+  const UiState = {
+    load(page, defaults = {}) {
+      try {
+        const raw = localStorage.getItem(`aether_uistate_${page}_v1`);
+        return raw ? { ...defaults, ...JSON.parse(raw) } : { ...defaults };
+      } catch (_) { return { ...defaults }; }
+    },
+    save(page, obj) {
+      try { localStorage.setItem(`aether_uistate_${page}_v1`, JSON.stringify(obj)); } catch (_) {}
+    },
+  };
+
   global.AetherSuite = {
-    NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, FX_CATALOG,
-    loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, buildDynamicChordForMidi, scaleNote, midiToName, velTo127, velToNorm,
+    NOTE_NAMES, SCALES, ABLETON_NOTE_KEYS, CHORD_KEYS, INSTRUMENT_CATALOG, HALL_IRS, FX_CATALOG, MIDI_FX_CATALOG,
+    loadCvbnmConfig, saveCvbnmConfig, buildScaleChord, buildDynamicChordForMidi, applyMidiFxChain,
+    scaleNote, midiToName, velTo127, velToNorm, UiState,
     AetherConcertEngine, AetherWasmSynthBridge, AetherMidiCapture, CellClient, DawClient,
   };
 })(window);

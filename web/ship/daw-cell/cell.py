@@ -274,6 +274,8 @@ def save_melody(payload: dict, ctx) -> dict:
         "source_app": str(payload.get("source_app", "melody")),
         "tags": list(payload.get("tags", [])),
         "notes": _norm_notes(payload.get("notes", [])),
+        "setup": payload.get("setup"),
+        "inst_ref": str(payload.get("inst_ref", "")),
         "engine_version": ENGINE_VERSION,
         "tenant_id": getattr(ctx, "tenant_id", "leif@ce-net"),
         "author": getattr(ctx, "user_id", "leif"),
@@ -424,6 +426,8 @@ def add_track_to_composition(payload: dict, ctx) -> dict:
         proj["spatial"] = payload["spatial"]
     if payload.get("fx_rack"):
         proj["fx_rack"] = payload["fx_rack"]
+    if payload.get("fx_groups"):
+        proj["fx_groups"] = payload["fx_groups"]
     proj.update({
         "engine_version": ENGINE_VERSION,
         "tenant_id": getattr(ctx, "tenant_id", "leif@ce-net"),

@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Aetherplant — Ableton MIDI & Parallel Split/Merge Effects Rack (.cell)</title>
+<style>
+  :root {
+    --bg: #08090e; --panel: #10131e; --panel2: #161b2a; --line: #252d46;
+    --gold: #eab308; --amber: #f59e0b; --cyan: #38bdf8; --emerald: #34d399;
+    --violet: #a78bfa; --rose: #fb7185; --ink: #f1f5f9; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; height: 100%; background: radial-gradient(circle at 50% 0%, #15192e, var(--bg) 72%);
+    color: var(--ink); font: 12px/1.35 'Inter', system-ui, -apple-system, sans-serif; overflow: hidden;
+  }
+  .app { display: grid; grid-template-rows: 52px 118px 1fr; height: 100vh; }
+  header {
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+    background: rgba(11, 13, 22, 0.96); border-bottom: 1px solid var(--line);
+    overflow-x: auto; white-space: nowrap;
+  }
+  .brand { font-weight: 900; letter-spacing: 0.12em; color: var(--gold); font-size: 13px; flex-shrink: 0; }
+  .pill {
+    padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 800;
+    background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.45); color: #ddd6fe;
+  }
+  .btn {
+    border: 1px solid #303a58; background: #1a2034; color: var(--ink);
+    padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    text-decoration: none; transition: 0.12s; flex-shrink: 0;
+  }
+  .btn:hover { border-color: var(--gold); background: #232b45; }
+  .btn.gold { background: linear-gradient(135deg, #f59e0b, #eab308); color: #120e02; border-color: #fde047; font-weight: 900; }
+  .btn.cyan { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #02121f; border-color: #7dd3fc; font-weight: 900; }
+  .btn.violet { background: linear-gradient(135deg, #7c3aed, #a78bfa); color: #fff; border-color: #c4b5fd; font-weight: 900; }
+  .btn.emerald { background: linear-gradient(135deg, #059669, #34d399); color: #021a12; border-color: #6ee7b7; font-weight: 900; }
+  .btn.stop { background: linear-gradient(135deg, #b91c1c, #ef4444); color: #fff; border-color: #fca5a5; font-weight: 900; }
+  .btn.sm { padding: 3px 7px; font-size: 10px; }
+  .btn.active { border-color: var(--gold); box-shadow: 0 0 10px rgba(234,179,8,0.35); background: rgba(234,179,8,0.18); color: #fef08a; }
+  select, input[type=text], input[type=number] {
+    background: #0d111e; color: var(--ink); border: 1px solid #2e3857;
+    border-radius: 6px; padding: 4px 7px; font-size: 11px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--cyan); }
+  .spacer { flex: 1; }
+
+  /* Signal Flow Visualizer Banner */
+  .flow-bar {
+    position: relative; background: #0a0d16; border-bottom: 1px solid var(--line);
+    display: grid; grid-template-columns: 1fr 270px; overflow: hidden;
+  }
+  #flowCanvas { width: 100%; height: 100%; display: block; }
+  .flow-meta {
+    border-left: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column;
+    justify-content: space-between; background: rgba(16,19,30,0.85);
+  }
+  .midi-mon {
+    font-family: ui-monospace, SFMono-Regular, monospace; font-size: 10px;
+    color: var(--cyan); background: #0b1020; border: 1px solid #243052;
+    padding: 5px 7px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* 3-Column Ableton Rack Workspace */
+  .main {
+    display: grid; grid-template-columns: 300px 1fr 280px; gap: 0; min-height: 0; overflow: hidden;
+  }
+  .col {
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    border-right: 1px solid var(--line); background: rgba(13, 16, 26, 0.85);
+  }
+  .col:last-child { border-right: none; }
+  .col-head {
+    padding: 9px 11px; background: rgba(20, 25, 40, 0.95); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  }
+  .col-title { font-size: 11px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
+  .col-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 9px; }
+
+  /* MIDI FX Cards */
+  .mfx-card {
+    background: var(--panel2); border: 1px solid #2b3556; border-left: 3px solid var(--cyan);
+    border-radius: 9px; padding: 8px 9px;
+  }
+  .mfx-card.off { opacity: 0.55; border-left-color: #475569; }
+  .card-top { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .led {
+    width: 11px; height: 11px; border-radius: 50%; border: 1px solid #475569;
+    background: #1e293b; cursor: pointer; flex-shrink: 0;
+  }
+  .led.on { background: var(--emerald); border-color: #a7f3d0; box-shadow: 0 0 8px var(--emerald); }
+  .led.cyan.on { background: var(--cyan); border-color: #bae6fd; box-shadow: 0 0 8px var(--cyan); }
+  .card-name { font-weight: 800; font-size: 11px; flex: 1; }
+  .knob-row { display: grid; grid-template-columns: 56px 1fr 44px; align-items: center; gap: 6px; margin: 3px 0; font-size: 10px; color: var(--muted); }
+  .knob-row input[type=range] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+  .knob-val { text-align: right; color: var(--ink); font-family: ui-monospace, monospace; font-size: 10px; }
+
+  /* Parallel Signal Split/Merge Group Chains */
+  .tpl-bar {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px;
+    background: rgba(15, 20, 34, 0.92); border-bottom: 1px solid var(--line); align-items: center;
+  }
+  .chain-card {
+    background: linear-gradient(180deg, #14192a, #101423);
+    border: 1px solid #2b3658; border-radius: 11px; padding: 9px 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.28);
+  }
+  .chain-card.muted { opacity: 0.5; }
+  .chain-card.solo { border-color: var(--gold); box-shadow: 0 0 14px rgba(234,179,8,0.22); }
+  .chain-hdr {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-bottom: 8px;
+    border-bottom: 1px solid #222b45; margin-bottom: 8px;
+  }
+  .chain-name-in {
+    background: #0a0e1b; border: 1px solid #2c3759; color: var(--gold); font-weight: 800;
+    font-size: 11px; padding: 3px 7px; border-radius: 6px; width: 155px;
+  }
+  .band-tag { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+  .band-full { background: rgba(56,189,248,0.15); color: #7dd3fc; }
+  .band-low  { background: rgba(244,63,94,0.18); color: #fda4af; }
+  .band-mid  { background: rgba(234,179,8,0.18); color: #fde047; }
+  .band-high { background: rgba(167,139,250,0.20); color: #ddd6fe; }
+
+  .fx-strip {
+    display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; align-items: stretch;
+  }
+  .afx-box {
+    min-width: 178px; max-width: 190px; background: #0c101d; border: 1px solid #2b3556;
+    border-top: 3px solid var(--amber); border-radius: 8px; padding: 7px 8px; flex-shrink: 0;
+  }
+  .afx-box.off { opacity: 0.52; border-top-color: #475569; }
+  .afx-box input[type=range] { accent-color: var(--amber); }
+  .arrow-sep {
+    display: flex; align-items: center; color: #475569; font-weight: 900; font-size: 14px; flex-shrink: 0;
+  }
+  .empty-hint {
+    color: var(--muted); font-size: 11px; padding: 12px; border: 1px dashed #2b3556;
+    border-radius: 8px; text-align: center;
+  }
+
+  /* Hall & Master Right Column */
+  .hall-box {
+    background: var(--panel2); border: 1px solid #2b3556; border-radius: 9px; padding: 9px 10px;
+  }
+  .hall-box input[type=range] { accent-color: var(--violet); }
+  .toast {
+    position: fixed; bottom: 14px; right: 16px; background: #141a2e;
+    border: 1px solid var(--gold); color: #fef08a; padding: 8px 14px;
+    border-radius: 8px; font-weight: 800; font-size: 11px; opacity: 0;
+    pointer-events: none; transition: 0.18s; z-index: 99; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .toast.show { opacity: 1; }
+  .kbd-hint { font-size: 10px; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="brand">✨ AETHERPLANT EFFECTS RACK</span>
+    <span class="pill" id="ceBadge">.cell/ Split &amp; Merge</span>
+
+    <select id="targetSelect" title="Select Composition Track or Instrument to process" style="max-width:250px;font-weight:700;"></select>
+    <button class="btn gold" id="playBtn">▶ PLAY LOOP (Space)</button>
+    <button class="btn stop" id="stopAllBtn">⏹ STOP ALL (Esc)</button>
+    <button class="btn emerald" id="saveTrackBtn">💾 Save FX to Track</button>
+
+    <div class="spacer"></div>
+    <a class="btn sm" href="studio.html">🎛 Synth</a>
+    <a class="btn sm" href="orchestra.html">🎻 Orchestra</a>
+    <a class="btn sm" href="melody.html">🎵 Melodies</a>
+    <a class="btn sm active" href="effects.html">✨ Effects</a>
+    <a class="btn sm cyan" id="backComposerLink" href="composer.html">🎼 Composer</a>
+  </header>
+
+  <div class="flow-bar">
+    <canvas id="flowCanvas"></canvas>
+    <div class="flow-meta">
+      <div>
+        <div style="font-size:10px;font-weight:900;color:var(--gold);letter-spacing:0.08em;margin-bottom:4px;">LIVE SIGNAL ROUTING &amp; MONITOR</div>
+        <div class="midi-mon" id="midiMon">MIDI Ready — play A–L / W–P, 1–7, C V B N M</div>
+      </div>
+      <div class="kbd-hint">
+        <b>Live Audition:</b> <code>Space</code> Play Track · <code>A–L</code>/<code>W–P</code> Keys · <code>Z/X</code> Oct (<span id="octLbl">C4</span>) · <code>1–7</code> Scale Chords · <code>Esc</code> Panic Stop
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- LEFT: MIDI EFFECTS CHAIN -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-title" style="color:var(--cyan);">🎹 MIDI Effects Chain</span>
+        <div style="display:flex;gap:4px;">
+          <select id="addMidiFxSel" style="width:128px;"></select>
+          <button class="btn sm cyan" id="addMidiFxBtn">+ Add</button>
+        </div>
+      </div>
+      <div class="col-body" id="midiFxList"></div>
+    </section>
+
+    <!-- CENTER: ABLETON PARALLEL SPLIT & MERGE AUDIO EFFECT RACK -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-title" style="color:var(--amber);">⑂ Parallel Signal Split &amp; Merge Rack</span>
+        <button class="btn sm gold" id="addChainBtn">+ Split Parallel Chain</button>
+      </div>
+      <div class="tpl-bar">
+        <span style="font-size:10px;font-weight:800;color:var(--muted);">RACK TEMPLATES:</span>
+        <button class="btn sm" data-tpl="parallel_grit">⚡ Dry + Parallel Tube Grit</button>
+        <button class="btn sm" data-tpl="three_band">🎛 3-Band Split (Low/Mid/High)</button>
+        <button class="btn sm" data-tpl="shimmer_split">🌌 Dry + Wet Shimmer Delay</button>
+        <button class="btn sm" data-tpl="clean">🧹 Clean Single Chain</button>
+      </div>
+      <div class="col-body" id="chainsList"></div>
+    </section>
+
+    <!-- RIGHT: POST-MERGE CONCERT HALL, SCALE & .CELL SAVE -->
+    <section class="col">
+      <div class="col-head">
+        <span class="col-title" style="color:var(--violet);">🏛 Post-Merge Hall &amp; .cell</span>
+      </div>
+      <div class="col-body">
+        <div class="hall-box">
+          <div style="font-weight:800;font-size:11px;color:var(--violet);margin-bottom:6px;">CONCERT HALL &amp; MASTER BUS</div>
+          <select id="hallIrSel" style="width:100%;margin-bottom:7px;"></select>
+          <div class="knob-row"><span>Hall Wet</span><input type="range" id="sRevWet" min="0" max="1" step="0.02" /><span class="knob-val" id="vRevWet">54%</span></div>
+          <div class="knob-row"><span>Pre-Delay</span><input type="range" id="sPreDelay" min="0" max="100" step="2" /><span class="knob-val" id="vPreDelay">26ms</span></div>
+          <div class="knob-row"><span>Stage Depth</span><input type="range" id="sStageDepth" min="0" max="1" step="0.02" /><span class="knob-val" id="vStageDepth">38%</span></div>
+          <div class="knob-row"><span>Stereo Width</span><input type="range" id="sWidth" min="0.4" max="2.0" step="0.04" /><span class="knob-val" id="vWidth">132%</span></div>
+          <div class="knob-row"><span>Tape Warmth</span><input type="range" id="sTape" min="0" max="0.85" step="0.02" /><span class="knob-val" id="vTape">16%</span></div>
+          <div class="knob-row"><span>Master Vol</span><input type="range" id="sMaster" min="0.1" max="1.25" step="0.02" /><span class="knob-val" id="vMaster">94%</span></div>
+        </div>
+
+        <div class="hall-box">
+          <div style="font-weight:800;font-size:11px;color:var(--cyan);margin-bottom:6px;">SCALE &amp; PLAYBACK CONTEXT</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+            <select id="rootKeySel"></select>
+            <select id="scaleSel"></select>
+          </div>
+          <div class="knob-row"><span>BPM</span><input type="range" id="sBpm" min="50" max="170" step="1" /><span class="knob-val" id="vBpm">84</span></div>
+        </div>
+
+        <div class="hall-box" style="display:flex;flex-direction:column;gap:7px;">
+          <div style="font-weight:800;font-size:11px;color:var(--emerald);">DISTRIBUTED .CELL ACTIONS</div>
+          <button class="btn emerald" id="saveBackBtn" style="justify-content:center;">💾 Save FX &amp; Return to Composer</button>
+          <button class="btn violet" id="savePresetBtn" style="justify-content:center;">📦 Save FX Rack as .cell Preset</button>
+          <button class="btn" id="openMelodyBtn" style="justify-content:center;">🎵 Edit Track Melody →</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="aether-suite-core.js?v=83"></script>
+<script>
+(() => {
+  'use strict';
+  const S = window.AetherSuite;
+  const engine = new S.AetherConcertEngine();
+  engine.wasmBridge = new S.AetherWasmSynthBridge(engine);
+
+  const uiSaved = S.UiState.load('effects', { octave: 4, rootKey: 2, scale: 'minor', bpm: 84 });
+  const state = {
+    project: null,
+    instruments: [],
+    targetType: 'track', // 'track' or 'catalog'
+    targetTrackUid: null,
+    activeInst: S.INSTRUMENT_CATALOG[0],
+    notes: [],
+    bpm: uiSaved.bpm || 84,
+    bars: 4,
+    rootKey: uiSaved.rootKey ?? 2,
+    scale: uiSaved.scale || 'minor',
+    octave: uiSaved.octave ?? 4,
+    midiFx: [],
+    fxGroups: [],
+    playing: false,
+    playBeat: 0,
+    playTimer: null,
+    nextStepMs: 0,
+    heldVoices: new Map(),
+    cvbnm: S.loadCvbnmConfig(),
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const toastEl = $('toast');
+  let toastTid = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTid);
+    toastTid = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+  function saveUi() {
+    S.UiState.save('effects', { octave: state.octave, rootKey: state.rootKey, scale: state.scale, bpm: state.bpm });
+  }
+
+  function defaultGroupsFromLegacy(fxRack) {
+    const rack = Array.isArray(fxRack) && fxRack.length
+      ? fxRack.map((f, i) => ({ ...f, id: f.id || `fx_${Date.now()}_${i}` }))
+      : [{ id: 'fx_eq_1', kind: 'eq3', enabled: true, p1: 1.5, p2: 0.5, p3: 2.0, mix: 1.0 }];
+    return [
+      { id: 'grp_main', name: 'Chain A — Main Signal', enabled: true, mute: false, solo: false, gain: 0.95, pan: 0, band: 'full', fx: rack },
+    ];
+  }
+
+  function applyTemplate(tpl) {
+    const uid = () => 'g_' + Math.random().toString(36).slice(2, 8);
+    if (tpl === 'parallel_grit') {
+      state.fxGroups = [
+        { id: uid(), name: 'Chain A — Clean Core', enabled: true, mute: false, solo: false, gain: 0.85, pan: 0, band: 'full',
+          fx: [{ id: uid(), kind: 'eq3', enabled: true, p1: 1.5, p2: 0, p3: 2.0, mix: 1.0 }] },
+        { id: uid(), name: 'Chain B — Parallel Tube Grit', enabled: true, mute: false, solo: false, gain: 0.55, pan: 0, band: 'full',
+          fx: [
+            { id: uid(), kind: 'dist', enabled: true, p1: 0.65, p2: 4600, p3: 0, mix: 1.0 },
+            { id: uid(), kind: 'comp', enabled: true, p1: -22, p2: 8.0, p3: 1.35, mix: 1.0 },
+          ] },
+      ];
+    } else if (tpl === 'three_band') {
+      state.fxGroups = [
+        { id: uid(), name: 'Low Band (<260Hz)', enabled: true, mute: false, solo: false, gain: 0.95, pan: 0, band: 'low',
+          fx: [{ id: uid(), kind: 'comp', enabled: true, p1: -18, p2: 5.5, p3: 1.25, mix: 1.0 }] },
+        { id: uid(), name: 'Mid Band (260–3.2kHz)', enabled: true, mute: false, solo: false, gain: 0.90, pan: 0, band: 'mid',
+          fx: [{ id: uid(), kind: 'dist', enabled: true, p1: 0.34, p2: 5800, p3: 0, mix: 0.52 }] },
+        { id: uid(), name: 'High Air (>3.2kHz)', enabled: true, mute: false, solo: false, gain: 0.88, pan: 0, band: 'high',
+          fx: [
+            { id: uid(), kind: 'chorus', enabled: true, p1: 0.8, p2: 0.55, p3: 0, mix: 0.65 },
+            { id: uid(), kind: 'shimmer', enabled: true, p1: 5400, p2: 0.58, p3: 0, mix: 0.55 },
+          ] },
+      ];
+    } else if (tpl === 'shimmer_split') {
+      state.fxGroups = [
+        { id: uid(), name: 'Dry Direct Signal', enabled: true, mute: false, solo: false, gain: 0.92, pan: 0, band: 'full',
+          fx: [{ id: uid(), kind: 'eq3', enabled: true, p1: 1.0, p2: 0.5, p3: 1.5, mix: 1.0 }] },
+        { id: uid(), name: 'Wet Shimmer Left/Right', enabled: true, mute: false, solo: false, gain: 0.62, pan: 0.12, band: 'full',
+          fx: [
+            { id: uid(), kind: 'delay', enabled: true, p1: 360, p2: 0.52, p3: 0, mix: 0.88 },
+            { id: uid(), kind: 'shimmer', enabled: true, p1: 4800, p2: 0.68, p3: 0, mix: 0.80 },
+          ] },
+      ];
+    } else {
+      state.fxGroups = defaultGroupsFromLegacy([]);
+    }
+    syncEngineFx();
+    renderChains();
+    toast(`Loaded rack template (${state.fxGroups.length} parallel chain${state.fxGroups.length > 1 ? 's' : ''})`);
+  }
+
+  function syncEngineFx() {
+    engine.fxGroups = state.fxGroups;
+    engine.rebuildFxRack();
+  }
+
+  function syncSpatialUi() {
+    const sp = engine.spatial;
+    $('hallIrSel').value = sp.ir;
+    $('sRevWet').value = sp.revWet; $('vRevWet').textContent = Math.round(sp.revWet * 100) + '%';
+    $('sPreDelay').value = sp.preDelayMs; $('vPreDelay').textContent = Math.round(sp.preDelayMs) + 'ms';
+    $('sStageDepth').value = sp.stageDepth; $('vStageDepth').textContent = Math.round(sp.stageDepth * 100) + '%';
+    $('sWidth').value = sp.stereoWidth; $('vWidth').textContent = Math.round(sp.stereoWidth * 100) + '%';
+    $('sTape').value = sp.tapeDrive; $('vTape').textContent = Math.round(sp.tapeDrive * 100) + '%';
+    $('sMaster').value = sp.masterVol; $('vMaster').textContent = Math.round(sp.masterVol * 100) + '%';
+    $('sBpm').value = state.bpm; $('vBpm').textContent = state.bpm;
+    $('rootKeySel').value = String(state.rootKey);
+    $('scaleSel').value = state.scale;
+    $('octLbl').textContent = `C${state.octave}`;
+  }
+
+  function getActiveTrack() {
+    if (!state.project || !Array.isArray(state.project.tracks)) return null;
+    return state.project.tracks.find((t) => t.uid === state.targetTrackUid) || null;
+  }
+
+  function loadTarget(val) {
+    stopPlayback();
+    if (val.startsWith('track:')) {
+      const uid = val.slice(6);
+      const tr = (state.project?.tracks || []).find((t) => t.uid === uid);
+      if (!tr) return;
+      state.targetType = 'track';
+      state.targetTrackUid = tr.uid;
+      state.activeInst = tr;
+      state.notes = tr.notes || [];
+      state.bpm = state.project.bpm || state.bpm;
+      state.bars = state.project.bars || 4;
+      state.rootKey = state.project.rootKey ?? state.rootKey;
+      state.scale = state.project.scale || state.scale;
+      state.midiFx = Array.isArray(tr.midi_fx) ? JSON.parse(JSON.stringify(tr.midi_fx)) : [];
+      if (Array.isArray(tr.fx_groups) && tr.fx_groups.length) {
+        state.fxGroups = JSON.parse(JSON.stringify(tr.fx_groups));
+      } else if (Array.isArray(state.project.fx_groups) && state.project.fx_groups.length) {
+        state.fxGroups = JSON.parse(JSON.stringify(state.project.fx_groups));
+      } else {
+        state.fxGroups = defaultGroupsFromLegacy(tr.fx_rack || state.project.fx_rack || []);
+      }
+      const spSrc = tr.spatial || state.project.spatial;
+      if (spSrc) Object.assign(engine.spatial, spSrc);
+      engine.applySpatial();
+      if (engine.ac && spSrc?.ir) engine.loadIr(spSrc.ir);
+    } else if (val.startsWith('cat:')) {
+      const id = val.slice(4);
+      const cat = S.INSTRUMENT_CATALOG.find((x) => x.id === id) || S.INSTRUMENT_CATALOG[0];
+      state.targetType = 'catalog';
+      state.targetTrackUid = null;
+      state.activeInst = { ...cat };
+      state.notes = [
+        { b: 0, d: 1.5, n: 62, vel: 96 }, { b: 1.5, d: 0.5, n: 65, vel: 88 },
+        { b: 2, d: 1.5, n: 69, vel: 108 }, { b: 4, d: 2.0, n: 67, vel: 94 },
+        { b: 6, d: 1.8, n: 65, vel: 86 },
+      ];
+      state.bars = 2;
+      if (!state.fxGroups.length) state.fxGroups = defaultGroupsFromLegacy([]);
+    }
+    syncEngineFx();
+    syncSpatialUi();
+    renderMidiFx();
+    renderChains();
+  }
+
+  // ---- RENDER MIDI FX COLUMN ----
+  function renderMidiFx() {
+    const host = $('midiFxList');
+    host.innerHTML = '';
+    if (!state.midiFx.length) {
+      host.innerHTML = `<div class="empty-hint">No MIDI FX active.<br/>Add <b>Scale Lock</b>, <b>Chord Expander</b>, <b>Velocity Shape</b>, or <b>MIDI Delay Echo</b> above — notes pass through in order!</div>`;
+      return;
+    }
+    state.midiFx.forEach((fx, idx) => {
+      const def = S.MIDI_FX_CATALOG.find((c) => c.kind === fx.kind) || S.MIDI_FX_CATALOG[0];
+      const card = document.createElement('div');
+      card.className = 'mfx-card' + (fx.enabled ? '' : ' off');
+      const VOICINGS = ['Triad', '7th', '9th', 'Open7', 'Sus4', 'Add9'];
+      const fmt = (k, val) => {
+        if (fx.kind === 'scale_lock' && k === 1) return S.NOTE_NAMES[Math.round(val) % 12];
+        if (fx.kind === 'chord_gen' && k === 1) return VOICINGS[Math.round(val)] || '9th';
+        return String(Math.round(val * 100) / 100);
+      };
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="led cyan ${fx.enabled ? 'on' : ''}" data-act="toggle"></div>
+          <span class="card-name">${def.name}</span>
+          <button class="btn sm" data-act="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button class="btn sm" data-act="dn" ${idx === state.midiFx.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="btn sm" data-act="del">✕</button>
+        </div>
+        ${[1, 2, 3].map((k) => {
+          const lbl = def['l' + k];
+          if (!lbl || lbl === '—') return '';
+          const [mn, mx, st] = def['r' + k];
+          const val = fx['p' + k] ?? def['d' + k];
+          return `<div class="knob-row">
+            <span>${lbl}</span>
+            <input type="range" data-k="p${k}" min="${mn}" max="${mx}" step="${st}" value="${val}" />
+            <span class="knob-val" data-vk="p${k}">${fmt(k, val)}</span>
+          </div>`;
+        }).join('')}
+      `;
+      card.querySelector('[data-act="toggle"]').onclick = () => { fx.enabled = !fx.enabled; renderMidiFx(); };
+      card.querySelector('[data-act="up"]').onclick = () => { if (idx > 0) { [state.midiFx[idx - 1], state.midiFx[idx]] = [state.midiFx[idx], state.midiFx[idx - 1]]; renderMidiFx(); } };
+      card.querySelector('[data-act="dn"]').onclick = () => { if (idx < state.midiFx.length - 1) { [state.midiFx[idx + 1], state.midiFx[idx]] = [state.midiFx[idx], state.midiFx[idx + 1]]; renderMidiFx(); } };
+      card.querySelector('[data-act="del"]').onclick = () => { state.midiFx.splice(idx, 1); renderMidiFx(); };
+      card.querySelectorAll('input[type=range]').forEach((inp) => {
+        inp.oninput = () => {
+          const pk = inp.dataset.k;
+          const kNum = parseInt(pk[1], 10);
+          fx[pk] = parseFloat(inp.value);
+          card.querySelector(`[data-vk="${pk}"]`).textContent = fmt(kNum, fx[pk]);
+        };
+      });
+      host.appendChild(card);
+    });
+  }
+
+  // ---- RENDER PARALLEL SIGNAL SPLIT & MERGE CHAINS ----
+  function renderChains() {
+    const host = $('chainsList');
+    host.innerHTML = '';
+    if (!state.fxGroups.length) {
+      host.innerHTML = `<div class="empty-hint">No parallel chains yet. Click <b>+ Split Parallel Chain</b> or choose a template above!</div>`;
+      return;
+    }
+    state.fxGroups.forEach((grp, gi) => {
+      const card = document.createElement('div');
+      card.className = 'chain-card' + (grp.mute ? ' muted' : '') + (grp.solo ? ' solo' : '');
+      const bandClass = `band-${grp.band || 'full'}`;
+      card.innerHTML = `
+        <div class="chain-hdr">
+          <div class="led ${grp.enabled !== false ? 'on' : ''}" data-act="pwr" title="Enable/Bypass Parallel Chain"></div>
+          <input class="chain-name-in" type="text" value="${grp.name || ('Chain ' + (gi + 1))}" />
+          <select class="band-sel" title="Signal Band Crossover">
+            <option value="full" ${grp.band === 'full' ? 'selected' : ''}>🔀 Full Band</option>
+            <option value="low"  ${grp.band === 'low'  ? 'selected' : ''}>🔴 Low (&lt;260Hz)</option>
+            <option value="mid"  ${grp.band === 'mid'  ? 'selected' : ''}>🟡 Mid (260–3.2k)</option>
+            <option value="high" ${grp.band === 'high' ? 'selected' : ''}>🟣 High (&gt;3.2kHz)</option>
+          </select>
+          <span class="band-tag ${bandClass}">${(grp.band || 'full').toUpperCase()}</span>
+          <label style="font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+            Vol <input type="range" class="g-gain" min="0" max="1.6" step="0.02" value="${grp.gain ?? 0.9}" style="width:66px;accent-color:var(--emerald);" />
+            <span class="g-gain-v" style="width:30px;font-family:monospace;color:var(--ink);">${Math.round((grp.gain ?? 0.9) * 100)}%</span>
+          </label>
+          <label style="font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+            Pan <input type="range" class="g-pan" min="-1" max="1" step="0.05" value="${grp.pan ?? 0}" style="width:56px;accent-color:var(--cyan);" />
+          </label>
+          <button class="btn sm ${grp.mute ? 'stop' : ''}" data-act="mute">M</button>
+          <button class="btn sm ${grp.solo ? 'gold' : ''}" data-act="solo">S</button>
+          <div class="spacer"></div>
+          <select class="add-afx-sel" style="width:132px;">
+            ${S.FX_CATALOG.map((c) => `<option value="${c.kind}">${c.name}</option>`).join('')}
+          </select>
+          <button class="btn sm amber" data-act="addfx">+ FX</button>
+          <button class="btn sm" data-act="delgrp" ${state.fxGroups.length <= 1 ? 'disabled' : ''}>✕</button>
+        </div>
+        <div class="fx-strip"></div>
+      `;
+      card.querySelector('[data-act="pwr"]').onclick = () => { grp.enabled = grp.enabled === false ? true : false; syncEngineFx(); renderChains(); };
+      card.querySelector('.chain-name-in').oninput = (e) => { grp.name = e.target.value; };
+      card.querySelector('.band-sel').onchange = (e) => { grp.band = e.target.value; syncEngineFx(); renderChains(); };
+      card.querySelector('.g-gain').oninput = (e) => {
+        grp.gain = parseFloat(e.target.value);
+        card.querySelector('.g-gain-v').textContent = Math.round(grp.gain * 100) + '%';
+        syncEngineFx();
+      };
+      card.querySelector('.g-pan').oninput = (e) => { grp.pan = parseFloat(e.target.value); syncEngineFx(); };
+      card.querySelector('[data-act="mute"]').onclick = () => { grp.mute = !grp.mute; syncEngineFx(); renderChains(); };
+      card.querySelector('[data-act="solo"]').onclick = () => { grp.solo = !grp.solo; syncEngineFx(); renderChains(); };
+      card.querySelector('[data-act="delgrp"]').onclick = () => {
+        if (state.fxGroups.length <= 1) return;
+        state.fxGroups.splice(gi, 1); syncEngineFx(); renderChains();
+      };
+      card.querySelector('[data-act="addfx"]').onclick = () => {
+        const kind = card.querySelector('.add-afx-sel').value;
+        const def = S.FX_CATALOG.find((c) => c.kind === kind) || S.FX_CATALOG[0];
+        grp.fx = grp.fx || [];
+        grp.fx.push({ id: 'fx_' + Math.random().toString(36).slice(2, 8), kind: def.kind, enabled: true, p1: def.d1, p2: def.d2, p3: def.d3, mix: def.kind === 'eq3' || def.kind === 'comp' || def.kind === 'filter' ? 1.0 : def.d3 });
+        syncEngineFx(); renderChains();
+      };
+
+      const strip = card.querySelector('.fx-strip');
+      if (!grp.fx || !grp.fx.length) {
+        strip.innerHTML = `<div class="empty-hint" style="width:100%;">Clean passthrough wire — click <b>+ FX</b> to insert Distortion, EQ, Chorus, Delay, Filter, Glue Comp, LoFi, or Shimmer!</div>`;
+      } else {
+        grp.fx.forEach((fx, fi) => {
+          if (fi > 0) {
+            const sep = document.createElement('div'); sep.className = 'arrow-sep'; sep.textContent = '→';
+            strip.appendChild(sep);
+          }
+          const def = S.FX_CATALOG.find((c) => c.kind === fx.kind) || S.FX_CATALOG[0];
+          const box = document.createElement('div');
+          box.className = 'afx-box' + (fx.enabled ? '' : ' off');
+          const p3Key = (fx.kind === 'eq3' || fx.kind === 'comp' || fx.kind === 'filter') ? 'p3' : 'mix';
+          const p3Val = p3Key === 'mix' ? (fx.mix ?? def.d3) : (fx.p3 ?? def.d3);
+          const FILT_MODES = ['LP', 'BP', 'HP'];
+          const fmtVal = (k, v) => (fx.kind === 'filter' && k === 3) ? (FILT_MODES[Math.round(v)] || 'LP') : String(Math.round(v * 100) / 100);
+          box.innerHTML = `
+            <div class="card-top">
+              <div class="led ${fx.enabled ? 'on' : ''}" data-a="on"></div>
+              <span class="card-name" style="font-size:10px;">${def.name}</span>
+              <button class="btn sm" data-a="l" ${fi === 0 ? 'disabled' : ''}>←</button>
+              <button class="btn sm" data-a="r" ${fi === grp.fx.length - 1 ? 'disabled' : ''}>→</button>
+              <button class="btn sm" data-a="x">✕</button>
+            </div>
+            <div class="knob-row"><span>${def.l1}</span><input type="range" data-p="p1" min="${def.r1[0]}" max="${def.r1[1]}" step="${def.r1[2]}" value="${fx.p1 ?? def.d1}" /><span class="knob-val" data-vp="p1">${fmtVal(1, fx.p1 ?? def.d1)}</span></div>
+            <div class="knob-row"><span>${def.l2}</span><input type="range" data-p="p2" min="${def.r2[0]}" max="${def.r2[1]}" step="${def.r2[2]}" value="${fx.p2 ?? def.d2}" /><span class="knob-val" data-vp="p2">${fmtVal(2, fx.p2 ?? def.d2)}</span></div>
+            <div class="knob-row"><span>${def.l3}</span><input type="range" data-p="${p3Key}" min="${def.r3[0]}" max="${def.r3[1]}" step="${def.r3[2]}" value="${p3Val}" /><span class="knob-val" data-vp="${p3Key}">${fmtVal(3, p3Val)}</span></div>
+          `;
+          box.querySelector('[data-a="on"]').onclick = () => { fx.enabled = !fx.enabled; syncEngineFx(); renderChains(); };
+          box.querySelector('[data-a="l"]').onclick = () => { if (fi > 0) { [grp.fx[fi - 1], grp.fx[fi]] = [grp.fx[fi], grp.fx[fi - 1]]; syncEngineFx(); renderChains(); } };
+          box.querySelector('[data-a="r"]').onclick = () => { if (fi < grp.fx.length - 1) { [grp.fx[fi + 1], grp.fx[fi]] = [grp.fx[fi], grp.fx[fi + 1]]; syncEngineFx(); renderChains(); } };
+          box.querySelector('[data-a="x"]').onclick = () => { grp.fx.splice(fi, 1); syncEngineFx(); renderChains(); };
+          box.querySelectorAll('input[type=range]').forEach((inp) => {
+            inp.oninput = () => {
+              const pk = inp.dataset.p;
+              const v = parseFloat(inp.value);
+              fx[pk] = v;
+              if (pk === 'mix') fx.p3 = v;
+              box.querySelector(`[data-vp="${pk}"]`).textContent = fmtVal(pk === 'p1' ? 1 : pk === 'p2' ? 2 : 3, v);
+              syncEngineFx();
+            };
+          });
+          strip.appendChild(box);
+        });
+      }
+      host.appendChild(card);
+    });
+  }
+
+  // ---- LIVE NOTE TRIGGER WITH MIDI FX CHAIN ----
+  async function playNoteThroughFx(midi, vel = 100, durSec = null, when = null, holdKey = null) {
+    await engine.ensureReady();
+    syncEngineFx();
+    const outEvs = S.applyMidiFxChain(midi, vel, state.midiFx, state.rootKey, state.scale);
+    $('midiMon').textContent = `${S.midiToName(midi)} (v${S.velTo127(vel)}) → ${outEvs.slice(0, 6).map((e) => S.midiToName(e.n)).join(' ')}${outEvs.length > 6 ? '…' : ''}`;
+    const voices = [];
+    for (const ev of outEvs) {
+      const fireAt = when != null ? (when + ev.delayMs * 0.001) : (ev.delayMs > 0 ? engine.ac.currentTime + 0.006 + ev.delayMs * 0.001 : null);
+      const v = await engine.triggerInstrument(state.activeInst, ev.n, ev.vel, durSec, fireAt);
+      if (v) voices.push(v);
+    }
+    if (holdKey) state.heldVoices.set(holdKey, voices);
+  }
+
+  function releaseHold(holdKey) {
+    const vs = state.heldVoices.get(holdKey);
+    if (!vs) return;
+    vs.forEach((v) => {
+      if (v.isWasm && engine.wasmBridge) engine.wasmBridge.releaseNote(v.wasmMidi);
+      else engine.releaseVoice(v);
+    });
+    state.heldVoices.delete(holdKey);
+  }
+
+  // ---- TRACK LOOP PLAYBACK ----
+  function startPlayback() {
+    if (state.playing) return;
+    if (!state.notes.length) { toast('No notes on this track — play keys A–L to audition live!'); return; }
+    state.playing = true;
+    state.playBeat = 0;
+    $('playBtn').textContent = '⏸ STOP LOOP (Space)';
+    $('playBtn').classList.add('active');
+    const stepBeats = 0.125;
+    let lastBeat = -0.001;
+    const totalBeats = Math.max(4, (state.bars || 4) * 4);
+    const tick = () => {
+      if (!state.playing) return;
+      const beatDurSec = 60 / Math.max(40, state.bpm);
+      const cur = state.playBeat;
+      const nxt = cur + stepBeats;
+      for (const n of state.notes) {
+        if (n.b > lastBeat && n.b <= nxt) {
+          const offsetSec = Math.max(0, (n.b - cur) * beatDurSec);
+          const when = engine.ac ? engine.ac.currentTime + 0.015 + offsetSec : null;
+          playNoteThroughFx(n.n, n.vel ?? n.v ?? 96, Math.max(0.1, (n.d || 0.5) * beatDurSec), when);
+        }
+      }
+      lastBeat = nxt;
+      state.playBeat = nxt;
+      if (state.playBeat >= totalBeats) { state.playBeat = 0; lastBeat = -0.001; }
+      state.playTimer = setTimeout(tick, stepBeats * beatDurSec * 1000);
+    };
+    engine.ensureReady().then(() => { syncEngineFx(); tick(); });
+  }
+
+  function stopPlayback() {
+    state.playing = false;
+    clearTimeout(state.playTimer);
+    engine.stopAllNotes();
+    state.heldVoices.clear();
+    $('playBtn').textContent = '▶ PLAY LOOP (Space)';
+    $('playBtn').classList.remove('active');
+  }
+
+  // ---- SAVE BACK TO .CELL COMPOSITION ----
+  async function saveToComposition(goBack = false) {
+    if (!state.project) {
+      toast('No active composition — saving as .cell FX Rack preset instead!');
+      return saveRackPreset();
+    }
+    const tr = getActiveTrack();
+    if (tr) {
+      tr.midi_fx = JSON.parse(JSON.stringify(state.midiFx));
+      tr.fx_groups = JSON.parse(JSON.stringify(state.fxGroups));
+      tr.spatial = { ...engine.spatial };
+    }
+    state.project.fx_groups = JSON.parse(JSON.stringify(state.fxGroups));
+    state.project.spatial = { ...engine.spatial };
+    state.project.bpm = state.bpm;
+    state.project.rootKey = state.rootKey;
+    state.project.scale = state.scale;
+    const r = await S.DawClient.saveProject(state.project);
+    if (r && r.ok) {
+      toast(`Saved MIDI FX (${state.midiFx.length}) + ${state.fxGroups.length} Parallel Chains to .cell/!`);
+      if (goBack) window.location.href = 'composer.html';
+    } else {
+      toast('Error saving to .cell/');
+    }
+  }
+
+  async function saveRackPreset() {
+    const name = prompt('Name for this .cell/ FX Rack Preset:', `${state.activeInst.name || 'Track'} Split Rack`);
+    if (!name) return;
+    const r = await S.CellClient.save({
+      kind: 'instrument',
+      name,
+      tags: ['fx-rack', 'split-merge', 'midi-fx'],
+      instrument: state.activeInst,
+      midi_fx: state.midiFx,
+      fx_groups: state.fxGroups,
+      spatial: { ...engine.spatial },
+    });
+    if (r && r.ok) toast(`Saved .cell preset: ${r.id}`);
+  }
+
+  // ---- LIVE SIGNAL FLOW CANVAS ----
+  function drawFlow() {
+    const cv = $('flowCanvas');
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = r.width, H = r.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle oscilloscope behind diagram
+    if (engine.analyser && engine.timeBuf) {
+      engine.analyser.getFloatTimeDomainData(engine.timeBuf);
+      ctx.beginPath();
+      for (let i = 0; i < engine.timeBuf.length; i += 2) {
+        const x = (i / engine.timeBuf.length) * W;
+        const y = H * 0.5 + engine.timeBuf[i] * H * 0.42;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    const box = (x, y, w, h, col, title, sub) => {
+      ctx.fillStyle = 'rgba(16, 21, 36, 0.92)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.fillText(title, x + 8, y + 16);
+      ctx.fillStyle = '#cbd5e1'; ctx.font = '10px monospace';
+      ctx.fillText(sub, x + 8, y + 31);
+    };
+
+    const cy = H * 0.5;
+    const xMidi = 14, wMidi = 112;
+    const xInst = 148, wInst = 132;
+    const xSplit = 304;
+    const xMerge = Math.max(460, W - 180);
+    const xHall = xMerge + 26, wHall = Math.min(144, W - xHall - 12);
+
+    // Wires MIDI -> Inst -> Split
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(xMidi + wMidi, cy); ctx.lineTo(xInst, cy); ctx.stroke();
+    ctx.strokeStyle = '#eab308';
+    ctx.beginPath(); ctx.moveTo(xInst + wInst, cy); ctx.lineTo(xSplit, cy); ctx.stroke();
+
+    const activeMidi = state.midiFx.filter((m) => m.enabled).length;
+    box(xMidi, cy - 22, wMidi, 44, '#38bdf8', '🎹 MIDI FX', `${activeMidi} active`);
+    box(xInst, cy - 22, wInst, 44, '#eab308', '🎻 SOURCE', (state.activeInst.name || 'Instrument').slice(0, 16));
+
+    // Split & Merge Nodes
+    const groups = state.fxGroups.length ? state.fxGroups : [{ name: 'Main', band: 'full', fx: [], enabled: true }];
+    const anySolo = groups.some((g) => g.solo);
+    const spanY = Math.min(H - 26, Math.max(24, groups.length * 26));
+    groups.forEach((g, i) => {
+      const gy = groups.length === 1 ? cy : (cy - spanY * 0.5 + (i / (groups.length - 1)) * spanY);
+      const on = g.enabled !== false && !g.mute && (!anySolo || g.solo);
+      const col = !on ? '#475569' : g.band === 'low' ? '#fb7185' : g.band === 'mid' ? '#eab308' : g.band === 'high' ? '#a78bfa' : '#34d399';
+      ctx.strokeStyle = col; ctx.lineWidth = on ? 2.2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(xSplit, cy);
+      ctx.bezierCurveTo(xSplit + 28, cy, xSplit + 28, gy, xSplit + 56, gy);
+      ctx.lineTo(xMerge - 56, gy);
+      ctx.bezierCurveTo(xMerge - 28, gy, xMerge - 28, cy, xMerge, cy);
+      ctx.stroke();
+
+      const midX = (xSplit + xMerge) * 0.5;
+      const pillW = Math.min(200, Math.max(115, (xMerge - xSplit) - 110));
+      ctx.fillStyle = 'rgba(12, 16, 29, 0.94)';
+      ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(midX - pillW * 0.5, gy - 10, pillW, 20, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = on ? '#f8fafc' : '#64748b'; ctx.font = 'bold 10px Inter, sans-serif';
+      const fxCnt = (g.fx || []).filter((f) => f.enabled).length;
+      ctx.fillText(`${(g.band || 'full').toUpperCase()} · ${(g.name || 'Chain').slice(0, 12)} (${fxCnt} FX)`, midX - pillW * 0.5 + 7, gy + 4);
+    });
+
+    // Split / Merge Circles
+    [[xSplit, '⑂'], [xMerge, '⑃']].forEach(([cx, sym]) => {
+      ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#120e02'; ctx.font = 'bold 12px sans-serif'; ctx.fillText(sym, cx - 5, cy + 4);
+    });
+
+    // Merge -> Hall
+    ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(xMerge + 10, cy); ctx.lineTo(xHall, cy); ctx.stroke();
+    box(xHall, cy - 22, wHall, 44, '#a78bfa', '🏛 HALL & OUT', `Wet ${Math.round(engine.spatial.revWet * 100)}%`);
+
+    requestAnimationFrame(drawFlow);
+  }
+
+  // ---- WIRE CONTROLS & ABLETON KEYBOARD ----
+  function wireControls() {
+    S.MIDI_FX_CATALOG.forEach((m) => {
+      const o = document.createElement('option'); o.value = m.kind; o.textContent = m.name;
+      $('addMidiFxSel').appendChild(o);
+    });
+    S.HALL_IRS.forEach((h) => {
+      const o = document.createElement('option'); o.value = h.value; o.textContent = h.name;
+      $('hallIrSel').appendChild(o);
+    });
+    S.NOTE_NAMES.forEach((n, i) => {
+      const o = document.createElement('option'); o.value = String(i); o.textContent = `Key: ${n}`;
+      $('rootKeySel').appendChild(o);
+    });
+    Object.entries(S.SCALES).forEach(([k, v]) => {
+      const o = document.createElement('option'); o.value = k; o.textContent = v.name;
+      $('scaleSel').appendChild(o);
+    });
+
+    $('addMidiFxBtn').onclick = () => {
+      const kind = $('addMidiFxSel').value;
+      const def = S.MIDI_FX_CATALOG.find((c) => c.kind === kind) || S.MIDI_FX_CATALOG[0];
+      state.midiFx.push({ id: 'm_' + Math.random().toString(36).slice(2, 8), kind: def.kind, enabled: true, p1: def.d1, p2: def.d2, p3: def.d3 });
+      renderMidiFx();
+    };
+    $('addChainBtn').onclick = () => {
+      const letter = String.fromCharCode(65 + (state.fxGroups.length % 26));
+      state.fxGroups.push({
+        id: 'g_' + Math.random().toString(36).slice(2, 8),
+        name: `Chain ${letter} — Parallel Split`,
+        enabled: true, mute: false, solo: false, gain: 0.72, pan: 0, band: 'full', fx: [],
+      });
+      syncEngineFx(); renderChains();
+    };
+    document.querySelectorAll('[data-tpl]').forEach((b) => { b.onclick = () => applyTemplate(b.dataset.tpl); });
+
+    $('targetSelect').onchange = (e) => loadTarget(e.target.value);
+    $('playBtn').onclick = () => (state.playing ? stopPlayback() : startPlayback());
+    $('stopAllBtn').onclick = () => { stopPlayback(); toast('⏹ All voices stopped'); };
+    $('saveTrackBtn').onclick = () => saveToComposition(false);
+    $('saveBackBtn').onclick = () => saveToComposition(true);
+    $('savePresetBtn').onclick = saveRackPreset;
+    $('openMelodyBtn').onclick = () => {
+      if (state.targetTrackUid) window.location.href = `melody.html?composition=active&track=${encodeURIComponent(state.targetTrackUid)}`;
+      else window.location.href = 'melody.html';
+    };
+
+    $('hallIrSel').onchange = (e) => { engine.loadIr(e.target.value); };
+    const bindSp = (id, key, vid, fmt) => {
+      $(id).oninput = (e) => {
+        engine.spatial[key] = parseFloat(e.target.value);
+        $(vid).textContent = fmt(engine.spatial[key]);
+        engine.applySpatial();
+      };
+    };
+    bindSp('sRevWet', 'revWet', 'vRevWet', (v) => Math.round(v * 100) + '%');
+    bindSp('sPreDelay', 'preDelayMs', 'vPreDelay', (v) => Math.round(v) + 'ms');
+    bindSp('sStageDepth', 'stageDepth', 'vStageDepth', (v) => Math.round(v * 100) + '%');
+    bindSp('sWidth', 'stereoWidth', 'vWidth', (v) => Math.round(v * 100) + '%');
+    bindSp('sTape', 'tapeDrive', 'vTape', (v) => Math.round(v * 100) + '%');
+    bindSp('sMaster', 'masterVol', 'vMaster', (v) => Math.round(v * 100) + '%');
+
+    $('sBpm').oninput = (e) => { state.bpm = parseInt(e.target.value, 10); $('vBpm').textContent = state.bpm; saveUi(); };
+    $('rootKeySel').onchange = (e) => { state.rootKey = parseInt(e.target.value, 10); saveUi(); };
+    $('scaleSel').onchange = (e) => { state.scale = e.target.value; saveUi(); };
+
+    // Ableton Live Keyboard Audition right inside Effects Rack!
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (e.code === 'Space') { e.preventDefault(); state.playing ? stopPlayback() : startPlayback(); return; }
+      if (e.code === 'Escape') { e.preventDefault(); stopPlayback(); return; }
+      if (k === 'z') { state.octave = Math.max(1, state.octave - 1); $('octLbl').textContent = `C${state.octave}`; saveUi(); return; }
+      if (k === 'x') { state.octave = Math.min(7, state.octave + 1); $('octLbl').textContent = `C${state.octave}`; saveUi(); return; }
+      if (k in S.ABLETON_NOTE_KEYS) {
+        const midi = (state.octave + 1) * 12 + S.ABLETON_NOTE_KEYS[k];
+        playNoteThroughFx(midi, 102, null, null, 'k_' + k);
+        return;
+      }
+      if (k >= '1' && k <= '7') {
+        const deg = parseInt(k, 10) - 1;
+        const ch = S.buildScaleChord(state.rootKey, state.scale, (state.octave + 1) * 12, deg, '7th');
+        ch.notes.forEach((n, idx) => playNoteThroughFx(n, 92, 1.4, null, `d_${k}_${idx}`));
+        return;
+      }
+      const ci = S.CHORD_KEYS.indexOf(k);
+      if (ci >= 0) {
+        const cfg = state.cvbnm[ci];
+        const ch = S.buildScaleChord(state.rootKey, state.scale, (state.octave + 1) * 12, cfg.deg, cfg.voicing);
+        ch.notes.forEach((n, idx) => playNoteThroughFx(n, 92, 1.5, null, `c_${k}_${idx}`));
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      releaseHold('k_' + k);
+    });
+  }
+
+  // ---- BOOT ----
+  async function init() {
+    wireControls();
+    const params = new URLSearchParams(window.location.search);
+    const wantTrack = params.get('track');
+
+    try {
+      const r = await S.DawClient.getProject('active');
+      if (r && r.ok && r.project) state.project = r.project;
+    } catch (_) {}
+
+    const sel = $('targetSelect');
+    sel.innerHTML = '';
+    if (state.project && Array.isArray(state.project.tracks) && state.project.tracks.length) {
+      const og = document.createElement('optgroup'); og.label = '🎼 Active Composition Tracks';
+      state.project.tracks.forEach((tr) => {
+        const o = document.createElement('option');
+        o.value = 'track:' + tr.uid;
+        o.textContent = `${tr.icon || '🎵'} ${tr.name} (${(tr.notes || []).length} notes)`;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    }
+    const og2 = document.createElement('optgroup'); og2.label = '🎻 Studio Instruments & Synths';
+    S.INSTRUMENT_CATALOG.forEach((c) => {
+      const o = document.createElement('option');
+      o.value = 'cat:' + c.id;
+      o.textContent = `${c.icon} ${c.name}`;
+      og2.appendChild(o);
+    });
+    sel.appendChild(og2);
+
+    let initialVal = sel.options[0]?.value || 'cat:piano';
+    if (wantTrack && state.project?.tracks?.some((t) => t.uid === wantTrack)) {
+      initialVal = 'track:' + wantTrack;
+    }
+    sel.value = initialVal;
+    loadTarget(initialVal);
+    requestAnimationFrame(drawFlow);
+  }
+  init();
+})();
+</script>
+</body>
+</html>

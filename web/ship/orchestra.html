@@ -165,14 +165,17 @@
     <div class="hdr-r">
       <button id="btnPlay" class="primary">▶ PLAY ORCHESTRA</button>
       <button id="btnStopAll" class="stop-all" title="Immediately stop EVERY ringing note, synth, chord &amp; symphony (Esc)">⏹ STOP ALL NOTES</button>
-      <button id="btnCaptureMelody" class="mini" title="Always recording! 1 click opens your latest played riff in Melody Studio">✨ Capture → Melody (0n)</button>
+      <button id="btnCaptureMelody" class="mini" title="Always recording at high resolution! 1 click opens your latest riff + exact setup in Melody Studio">✨ Capture → Melody (0n)</button>
+      <button id="btnResetMelody" class="mini" title="Clear captured melody buffer to record a fresh riff">🗑 Reset Melody</button>
+      <button id="btnCaptureComposer" class="mini" style="border-color:rgba(251,191,36,0.65);color:#fde68a" title="Send your just-played riff + exact instrument &amp; FX setup straight to Composer!">➕ Capture → Composer</button>
       <button id="btnSaveCell" class="mini" style="border-color:rgba(52,211,153,0.6);color:#a7f3d0" title="Save exact Orchestra + Synths + FX Rack + MIDI as .cell on ce-net profile">💾 Save .cell</button>
       <select id="selLoadCell" style="width:136px" title="Load .cell Instrument or Orchestra from leif@ce-net profile">
         <option value="">📂 ce-net .cell…</option>
       </select>
+      <a class="nav-btn" href="studio.html">🎛 Synth</a>
       <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.6)">🎵 Melodies</a>
+      <a class="nav-btn" href="effects.html" style="color:#ddd6fe;border-color:rgba(167,139,250,0.6)">✨ Effects</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.6)">🎼 Composer</a>
-      <a class="nav-btn" href="studio.html">🎛 Synth Lab</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
       <a class="nav-btn" href="ship.html">🚀 Ship</a>
     </div>
@@ -304,7 +307,7 @@
   </div>
 </div>
 
-<script src="aether-suite-core.js?v=82"></script>
+<script src="aether-suite-core.js?v=83"></script>
 <script>
 (() => {
   const S = window.AetherSuite;
@@ -459,19 +462,56 @@
     cvbnm: S.loadCvbnmConfig(),
   };
 
-  // ALWAYS-ON RETROSPECTIVE MIDI CAPTURE -> 1-CLICK MELODY STUDIO!
+  function buildOrchestraSetupSnapshot(inst) {
+    return {
+      instrument: {
+        id: inst.catId, catId: inst.catId, name: inst.name, icon: inst.icon, col: inst.col,
+        type: inst.type, bank: inst.bank, key: inst.key, synthKind: inst.synthKind,
+        sustain: inst.sustain, release: inst.release, pan: inst.pan, vol: inst.vol,
+        cutoff: inst.cutoff, glideMs: engine.spatial.glideMs, divisi: engine.spatial.divisi, vibrato: engine.spatial.vibrato,
+      },
+      spatial: { ...engine.spatial },
+      fx_rack: JSON.parse(JSON.stringify(engine.fxRack || [])),
+      fx_groups: JSON.parse(JSON.stringify(engine.fxGroups || [])),
+    };
+  }
+
+  // ALWAYS-ON HIGH-RES MIDI CAPTURE -> 1-CLICK MELODY STUDIO OR DIRECT COMPOSER!
   const midiCapture = new S.AetherMidiCapture((cnt) => {
     const b = document.getElementById('btnCaptureMelody');
-    if (!b) return;
-    b.textContent = `✨ Capture → Melody (${cnt}n)`;
-    b.classList.toggle('capture-ready', cnt > 0);
+    const c = document.getElementById('btnCaptureComposer');
+    if (b) { b.textContent = `✨ Capture → Melody (${cnt}n)`; b.classList.toggle('capture-ready', cnt > 0); }
+    if (c) { c.classList.toggle('capture-ready', cnt > 0); }
   });
   document.getElementById('btnCaptureMelody').addEventListener('click', () => {
     const inst = getSelInst();
+    const setup = buildOrchestraSetupSnapshot(inst);
     midiCapture.captureAndOpenMelodyStudio({
       bpm: Math.round((SONGS[state.selSong]?.bpm || 84) * state.tempoScale),
       rootKey: state.rootKey, scale: state.scale, sourceApp: 'orchestra',
       instKey: `builtin:${inst.catId}`,
+      setup,
+    });
+  });
+  document.getElementById('btnResetMelody').addEventListener('click', () => {
+    midiCapture.clear();
+  });
+  document.getElementById('btnCaptureComposer').addEventListener('click', () => {
+    const inst = getSelInst();
+    const setup = buildOrchestraSetupSnapshot(inst);
+    midiCapture.captureAndSendToComposer({
+      bpm: Math.round((SONGS[state.selSong]?.bpm || 84) * state.tempoScale),
+      rootKey: state.rootKey, scale: state.scale, sourceApp: 'orchestra',
+      trackBase: {
+        ...setup.instrument,
+        name: `${inst.name} (Captured)`,
+        spatial: setup.spatial,
+        fx_rack: setup.fx_rack,
+        fx_groups: setup.fx_groups,
+      },
+      spatial: setup.spatial,
+      fx_rack: setup.fx_rack,
+      fx_groups: setup.fx_groups,
     });
   });
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AETHERPLANT // PHASE-PLANT PRO MODULAR WORKSTATION</title>
+<title>AETHERPLANT // SYNTH — MODULAR WORKSTATION (.CELL DAW)</title>
 <style>
   :root {
     --bg: #06080d;
@@ -227,7 +227,7 @@
   <header>
     <div class="brand">
       <span class="dot-live" id="liveDot"></span>
-      <h1>AETHERPLANT // PHASE-PLANT PRO WORKSTATION</h1>
+      <h1>AETHERPLANT // SYNTH</h1>
       <span class="badge" id="statusBadge">STANDBY · 8-VOICE MPE</span>
       <span class="badge midi" id="midiBadge">MIDI: READY</span>
       <span class="badge" id="cpuBadge">0 µs · 0/8 VOX</span>
@@ -245,10 +245,13 @@
       <a class="nav-btn" href="ship.html">🚀 Ship</a>
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
       <a class="nav-btn" href="melody.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.5)">🎵 Melodies</a>
+      <a class="nav-btn" href="effects.html" style="color:#ddd6fe;border-color:rgba(167,139,250,0.5)">✨ Effects</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
       <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
       <button id="btnMic" class="vi">🎙 Mic In: OFF</button>
-      <button id="btnCaptureMelody" title="Always recording! 1 click opens your played riff + exact synth in Melody Studio">✨ Capture → Melody (0n)</button>
+      <button id="btnCaptureMelody" title="Always recording at high resolution! 1 click opens your played riff + exact synth setup in Melody Studio">✨ Capture → Melody (0n)</button>
+      <button id="btnResetMelody" title="Clear captured melody buffer to start fresh">🗑 Reset Melody</button>
+      <button id="btnCaptureComposer" style="border-color:rgba(251,191,36,0.65);color:#fde68a" title="Send your just-played riff + exact synth setup directly to Composer!">➕ Capture → Composer</button>
       <button id="btnSaveCeCell" style="border-color:rgba(52,211,153,0.65);color:#a7f3d0" title="Save exact Synth + Version + Hall + Presets as .cell on leif@ce-net">💾 Save .cell</button>
       <select id="selLoadCeCell" style="width:128px" title="Load .cell Instrument from leif@ce-net"><option value="">📂 ce-net .cell…</option></select>
       <button id="btnRecWav" style="display:none">Rec WAV</button>
@@ -658,7 +661,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   </div>
 </div>
 
-<script src="aether-suite-core.js?v=82"></script>
+<script src="aether-suite-core.js?v=83"></script>
 <script src="aether-presets.js?v=82"></script>
 <script>
 (() => {
@@ -2316,28 +2319,61 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   });
   document.getElementById('selDynVoicing').addEventListener('change', (e) => { dynVoicing = e.target.value; });
 
-  document.getElementById('btnCaptureMelody').addEventListener('click', async () => {
-    if (!Suite || !midiCapture) return;
-    const patchName = (document.getElementById('activePresetBadge')?.textContent || 'Phase-Plant Synth').trim();
+  function buildSynthSetupSnapshot() {
+    const patchName = (document.getElementById('activePresetBadge')?.textContent || 'Synth Patch').trim();
     const gen1 = Math.round(state.sp[0] || 0);
     const bankKey = document.getElementById('selStudioBank')?.value || 'studio:piano';
     const [bFolder, bKey] = bankKey.split(':');
     const isReal = gen1 === 12;
+    const hallWet = parseFloat(document.getElementById('pHallWet')?.value || '0.42');
+    const synth_patch = isReal ? null : {
+      studioBank: '', sp: Array.from(state.sp), ep: state.ep, wt: Array.from(wtFrames),
+      mseg: [Array.from(msegCurves[0]), Array.from(msegCurves[1])], modSlots: state.modSlots, lanes: state.lanes,
+    };
     const instCell = {
       id: `capture-synth-${Date.now() % 100000}`,
-      schema: 'ce-net.music.cell/v1', kind: 'instrument', name: `🎛 ${patchName}`,
+      schema: 'ce-dot/daw-asset@1', kind: 'instrument', name: `🎛 ${patchName}`,
       author: 'leif@ce-net', engine_version: 'aetherplant-v82', source_app: 'studio',
-      instrument: { type: isReal ? 'sample' : 'synth', bank: bFolder, key: bKey, synthKind: gen1 === 14 ? 'rhodes' : 'cs80', sustain: true, release: state.sp[23] || 1.1 },
-      hall: { ir: curHallIrUrl, wet: parseFloat(document.getElementById('pHallWet')?.value || '0.42') },
-      synth_patch: isReal ? null : {
-        studioBank: '', sp: Array.from(state.sp), ep: state.ep, wt: Array.from(wtFrames),
-        mseg: [Array.from(msegCurves[0]), Array.from(msegCurves[1])], modSlots: state.modSlots, lanes: state.lanes,
-      },
+      instrument: { type: isReal ? 'sample' : 'wasm_synth', bank: bFolder, key: bKey, synthKind: gen1 === 14 ? 'rhodes' : 'cs80', sustain: true, release: state.sp[23] || 1.1, synth_patch },
+      hall: { ir: curHallIrUrl, wet: hallWet },
+      synth_patch,
     };
+    const setup = {
+      instrument: { ...instCell.instrument, name: `🎛 ${patchName}`, icon: '🎛', col: '#38bdf8' },
+      spatial: { ir: curHallIrUrl || 'samples/ir/berlin_tunnel_ir.wav', revWet: hallWet },
+      fx_rack: [],
+      fx_groups: [],
+    };
+    return { patchName, instCell, setup };
+  }
+
+  document.getElementById('btnCaptureMelody').addEventListener('click', async () => {
+    if (!Suite || !midiCapture) return;
+    const { instCell, setup } = buildSynthSetupSnapshot();
     const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
     await midiCapture.captureAndOpenMelodyStudio({
       bpm: parseFloat(document.getElementById('inpPerfBpm')?.value) || 96,
-      rootKey: Math.round(state.sp[76] || 0), scale: scId, sourceApp: 'studio', instCell,
+      rootKey: Math.round(state.sp[76] || 0), scale: scId, sourceApp: 'studio', instCell, setup,
+    });
+  });
+
+  document.getElementById('btnResetMelody').addEventListener('click', () => {
+    if (midiCapture) midiCapture.clear();
+  });
+
+  document.getElementById('btnCaptureComposer').addEventListener('click', async () => {
+    if (!Suite || !midiCapture) return;
+    const { patchName, setup } = buildSynthSetupSnapshot();
+    const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
+    await midiCapture.captureAndSendToComposer({
+      bpm: parseFloat(document.getElementById('inpPerfBpm')?.value) || 96,
+      rootKey: Math.round(state.sp[76] || 0), scale: scId, sourceApp: 'studio',
+      trackBase: {
+        ...setup.instrument,
+        name: `🎛 ${patchName} (Captured)`,
+        spatial: setup.spatial,
+      },
+      spatial: setup.spatial,
     });
   });
 
