@@ -1091,7 +1091,7 @@ impl AetherShipEngine {
                 let heavy = kind == 2;
                 if let Some(slot) = self.battles.iter_mut().find(|v| !v.active) {
                     *slot = BattleVoice {
-                        active: true, age: 0.0, dur: if heavy { 3.6 } else { 2.7 },
+                        active: true, age: 0.0, dur: if heavy { 5.8 } else { 4.6 },
                         vel: vel * if heavy { 1.28 } else { 1.08 }, heavy,
                         sub_ph: 0.0, flex_ph: 0.0,
                         sub_s: if heavy { 88.0 } else { 108.0 },
@@ -1304,44 +1304,24 @@ impl AetherShipEngine {
                 v.age += dt;
                 if v.age >= v.dur { v.active = false; continue; }
                 let t = v.age;
-                // 1. Sharp ballistic breech crack (0..22ms — cuts violently through the entire ship!)
-                let snap = if t < 0.024 {
-                    let se = (1.0 - t / 0.024).max(0.0).powf(1.6);
-                    (self.rng.signed() * 1.8 + (TAU * (240.0 + 780.0 * se) * t).sin() * 1.2) * se
-                } else { 0.0 };
-
-                // 2. Massive mono sub-bass pressure bomb (82Hz -> 20Hz chest-punch!)
-                let sub_f = 20.0 + (if v.heavy { 74.0 } else { 90.0 }) * (-t * 5.8).exp();
+                // OUTSIDE-SHIP ARTILLERY: DEEP BASS-ONLY (<180 Hz), MASSIVELY DRAGGED OUT, ZERO DRY/BRIGHT CRACK!
+                let atk = (t / 0.040).min(1.0); // Soft rolling hull-transmitted onset (NOT a dry close crack!)
+                let sub_f = 22.0 + (if v.heavy { 56.0 } else { 68.0 }) * (-t * 2.2).exp();
                 v.sub_ph += TAU * sub_f * dt;
-                let sub_atk = (t / 0.005).min(1.0);
-                let sub_env = sub_atk * (-t * if v.heavy { 0.85 } else { 1.20 }).exp();
-                let sub = (v.sub_ph.sin() * 1.25 + (v.sub_ph * 0.5).sin() * 0.65) * sub_env;
+                let sub_env = atk * (-t * if v.heavy { 0.42 } else { 0.56 }).exp();
+                let sub = (v.sub_ph.sin() * 1.15 + (v.sub_ph * 0.5).sin() * 0.65) * sub_env;
 
-                // 3. Heavy armored breech-slam & low-mid cannon roar
-                v.flex_ph += TAU * (52.0 + 280.0 * (-t * 22.0).exp()) * dt;
-                let breech = v.flex_ph.sin() * (-t * 11.0).exp() * 1.15;
-
+                // Dark, dragged-out bass-only hull blast wave (180Hz -> 75Hz steep 2-pole lowpass!)
                 let raw = self.rng.signed();
-                let cut = 140.0 + 1150.0 * (-t * 2.8).exp();
-                let blast = v.lp2.lp(v.lp1.lp(raw, cut, sr), cut * 1.15, sr) * sub_atk * (-t * 1.05).exp() * 2.4;
+                let cut = 75.0 + 135.0 * (-t * 0.75).exp();
+                let blast = v.lp2.lp(v.lp1.lp(raw, cut, sr), cut * 1.05, sr) * atk * (-t * 0.48).exp() * 2.6;
 
-                // 4. Whole-hull steel structural resonance roar (42Hz & 86Hz ringing violently!)
-                let exc = if t < 0.018 { (1.0 - t / 0.018) * 3.8 } else { 0.0 } + blast * 0.45;
-                let hull = (v.m1.tick(exc) * 2.2 + v.m2.tick(exc) * 1.35) * 1.35;
+                let exc = if t < 0.035 { (1.0 - t / 0.035) * 1.8 } else { 0.0 } + blast * 0.42;
+                let hull = (v.m1.tick(exc) * 1.6 + v.m2.tick(exc) * 0.95) * 1.15;
 
-                // 5. Realistic exponential physical pressure saturation (massive weight, ZERO buzzy squarewave!)
-                let body = snap * 0.75 + sub * 0.85 + breech * 0.75 + blast * 0.90 + hull * 0.65;
-                let grit = body.signum() * (1.0 - (-body.abs() * 1.65).exp()) * 0.65;
-
-                // 6. Hydraulic recoil return clunk & breech exhaust hiss
-                let recoil = if t > 0.48 && t < 1.65 {
-                    let ru = (t - 0.48) / 1.17;
-                    let renv = (ru * PI).sin().max(0.0).powf(1.3) * 0.22;
-                    let clunk = if t > 0.48 && t < 0.53 { (TAU * 115.0 * (t - 0.48)).sin() * (-(t - 0.48) * 75.0).exp() * 0.55 } else { 0.0 };
-                    self.rng.signed() * renv + clunk
-                } else { 0.0 };
-
-                s_battle += (body * 0.65 + grit + recoil) * v.vel;
+                let body = sub * 0.95 + blast * 1.05 + hull * 0.75;
+                let sat = body.signum() * (1.0 - (-body.abs() * 1.35).exp());
+                s_battle += sat * v.vel;
             }
             s_battle = s_battle.signum() * (1.0 - (-s_battle.abs() * 1.2).exp()) * self.params[P_CANNON_LEVEL] * 0.95;
 
@@ -1539,15 +1519,13 @@ impl AetherShipEngine {
                 let b_pr = b_m + (pr - b_m) * sc;
 
                 if is_heavy_hull_weapon {
-                    // 100% WET hull-conducted far delay + lush dark room reverb (ZERO dry paste!)
-                    let w_exp = raw.signum() * (1.0 - (-raw.abs() * 1.4).exp());
-                    far_l   += w_exp * o.far_g * 1.25 * b_pl;
-                    far_r   += w_exp * o.far_g * 1.25 * b_pr;
-                    space_l += filt * o.space_g * 0.95 * b_pl;
-                    space_r += filt * o.space_g * 0.95 * b_pr;
-                    booth_l += filt * o.booth_g * 0.45 * b_pl;
-                    booth_r += filt * o.booth_g * 0.45 * b_pr;
-                    metal_in += w_exp * o.metal_g * 0.55;
+                    // 100% WET ONLY! Zero dry, zero close booth — deep bass-filtered Far Hull Delay + Long Dark Space ONLY!
+                    let w_exp = filt.signum() * (1.0 - (-filt.abs() * 1.5).exp());
+                    far_l   += w_exp * o.far_g * 1.45 * b_pl;
+                    far_r   += w_exp * o.far_g * 1.45 * b_pr;
+                    space_l += filt * o.space_g * 1.15 * b_pl;
+                    space_r += filt * o.space_g * 1.15 * b_pr;
+                    metal_in += w_exp * o.metal_g * 0.65;
                 } else {
                     // Interior objects (panels, vents, reactor, music, rain, breach, dread): natural direct + lush reverb!
                     dry_l += sl;

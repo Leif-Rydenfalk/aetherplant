@@ -316,19 +316,18 @@ pub fn trace_source_to_listener(
 
     // Exterior / outside-of-hull loud sounds: ZERO DRY! 100% WET through Far Hull Delay + Room Space!
     if is_outside_hull {
-        let dist_atten = clamp_safe(1.0 / (0.85 + direct_m * 0.045), 0.30, 1.0);
-        let air_hz = clamp_safe(1800.0 * (-direct_m * 0.09).exp(), 320.0, 1600.0);
-        let eff_hz = air_hz.min(if doors_sealed { 320.0 } else { wall_lp_hz.max(550.0) });
-        let stereo_w = clamp_safe(0.45 / (1.0 + direct_m * 0.14), 0.10, 0.42);
+        // OUTSIDE THE SHIP: ZERO DRY! Deep BASS-ONLY through-hull penetration (<240 Hz) + HUGE dragged-out wet far-hull tail!
+        let dist_atten = clamp_safe(1.0 / (0.80 + direct_m * 0.035), 0.38, 1.05);
+        let bass_hz = if doors_sealed { 155.0 } else { clamp_safe(260.0 * (-direct_m * 0.04).exp(), 150.0, 250.0) };
         return SourceRayPath {
-            dry_g: 0.0, // ZERO DRY for sounds outside the ship!
-            wet_space_g: dist_atten * (0.65 + loud * 0.35),
-            far_hull_g: dist_atten * (0.95 + loud * 0.45),
-            stereo_width: stereo_w,
+            dry_g: 0.0, // STRICTLY ZERO DRY!
+            wet_space_g: dist_atten * (0.55 + loud * 0.35),
+            far_hull_g: dist_atten * (1.25 + loud * 0.55),
+            stereo_width: 0.16, // Distant outside-hull thunder collapses wide -> deep omnidirectional bass!
             eff_x: sx,
             eff_z: sz,
-            path_dist_m: direct_m + 3.0,
-            occ_hz: eff_hz,
+            path_dist_m: direct_m + 5.0,
+            occ_hz: bass_hz,
             walls_crossed: walls_hit.max(1),
             wall_trans,
         };

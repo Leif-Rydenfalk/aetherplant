@@ -421,7 +421,7 @@ impl HullShakeEngine {
 
         // 3. 8-Tap Prime-Spaced Far Hull Delay & Exponential Dark Metallic Reverb (zero sinewave blowup!)
         // True exponential feedback decay bounded strictly <= 0.76 for clean realistic metallic decay!
-        let fb = clamp(0.56 + (scale_decay - 0.5) * 0.16 - iso_damp * 0.18, 0.30, 0.76);
+        let fb = clamp(0.76 + (scale_decay - 0.5) * 0.10 - iso_damp * 0.14, 0.55, 0.88);
         let damp_c = clamp(0.16 + (1.0 - iso_damp) * 0.14, 0.10, 0.32); // Dark air & steel HF absorption!
 
         let mut sum_l = 0.0f32;
@@ -451,8 +451,8 @@ impl HullShakeEngine {
         }
 
         // 5. Dark distant hull lowpass (1350 Hz) + 28 Hz DC Blocker + Dedicated Far-Bus Exponential Limiter!
-        let fl = self.out_lp_l.tick(sum_l * 0.42 + res_l * (1.0 - iso_damp * 0.45), 1350.0, sr);
-        let fr = self.out_lp_r.tick(sum_r * 0.42 + res_r * (1.0 - iso_damp * 0.45), 1350.0, sr);
+        let fl = self.out_lp_l.tick(sum_l * 0.52 + res_l * (1.0 - iso_damp * 0.40), 340.0, sr);
+        let fr = self.out_lp_r.tick(sum_r * 0.52 + res_r * (1.0 - iso_damp * 0.40), 340.0, sr);
         let dl = fl - self.dc_l.tick(fl, 28.0, sr);
         let dr = fr - self.dc_r.tick(fr, 28.0, sr);
 
