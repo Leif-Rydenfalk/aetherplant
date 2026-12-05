@@ -622,20 +622,20 @@ impl CleanMasterDynamics {
         let r_hi = self.rms_hi.sqrt();
 
         // Generous low-end target (0.34) so artillery/reactor/armory bass feels HUGE yet never clips!
-        let tgt_lo = if r_lo > 0.34 { (0.34 / r_lo).powf(0.68) } else { 1.08 };
+        let tgt_lo = if r_lo > 0.52 { (0.52 / r_lo).powf(0.65) } else { 1.24 };
         let tgt_md = if r_md > 0.24 { (0.24 / r_md).powf(0.64) } else { 1.04 };
         let tgt_hi = if r_hi > 0.14 { (0.14 / r_hi).powf(0.70) } else { 1.00 };
 
         let sm_lo = 1.0 - (-1.0 / (0.025 * sr)).exp();
         let sm_md = 1.0 - (-1.0 / (0.018 * sr)).exp();
         let sm_hi = 1.0 - (-1.0 / (0.012 * sr)).exp();
-        self.gain_lo += sm_lo * (clamp(tgt_lo, 0.22, 1.25) - self.gain_lo);
+        self.gain_lo += sm_lo * (clamp(tgt_lo, 0.28, 1.38) - self.gain_lo);
         self.gain_md += sm_md * (clamp(tgt_md, 0.25, 1.22) - self.gain_md);
         self.gain_hi += sm_hi * (clamp(tgt_hi, 0.25, 1.15) - self.gain_hi);
 
         // Warm musical soft-knee per band BEFORE summing -> rich analog weight, ZERO harsh clipping!
-        let blo_l = Self::soft_band_sat(lo_l * self.gain_lo, 0.44);
-        let blo_r = Self::soft_band_sat(lo_r * self.gain_lo, 0.44);
+        let blo_l = Self::soft_band_sat(lo_l * self.gain_lo, 0.62);
+        let blo_r = Self::soft_band_sat(lo_r * self.gain_lo, 0.62);
         let bmd_l = Self::soft_band_sat(md_l * self.gain_md, 0.38);
         let bmd_r = Self::soft_band_sat(md_r * self.gain_md, 0.38);
         let bhi_l = Self::soft_band_sat(hi_l * self.gain_hi, 0.26);

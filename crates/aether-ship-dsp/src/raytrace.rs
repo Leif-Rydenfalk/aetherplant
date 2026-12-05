@@ -353,29 +353,34 @@ pub fn trace_source_to_listener(
     //    STRICTLY ZERO DRY. Massive outer-hull LPF -> only deep resonant bass & steel vibration penetrates,
     //    driving a huge, dragged-out wet bass reverb tail!
     if across_hull {
-        let spread_db = 12.0 * ((direct_m + sz_m * 0.45) / (1.5 + sz_m * 0.45)).max(1.0).log10();
-        let hull_loss_db = 16.0 - bw * 11.5; // High-bass sounds lose very little through steel hull!
+        // Simple stable high-vs-low physics:
+        //   - HIGHS die sharply at the outer armor wall (heavily muffled 135..235 Hz through 4-pole LPF!)
+        //   - LOWS carry massive energy through steel -> VERY loud & bassy in the adjacent Gun Deck (~2x!)
+        //     AND still loud & rolling far away across the whole ship!
+        let spread_db = 8.5 * ((direct_m + sz_m * 0.55) / (1.4 + sz_m * 0.55)).max(1.0).log10();
+        let hull_loss_db = 18.0 - bw * 15.0; // Low-bass sources lose ~3 dB; high-only sources lose ~18 dB!
         let eff_db = spl - spread_db - hull_loss_db;
-        // Quiet sounds outside/across hull become nearly inaudible; loud bassy cannons/thrusters boom powerfully!
-        let reach = clamp_safe((eff_db - 62.0) / 48.0, 0.0, 1.65);
+        // Close to exterior battery (e.g. inside Gun Deck, direct_m < 8m) -> HUGE proximity bass boost!
+        let near_wall_boost = 1.0 + 0.65 * (1.0 - direct_m / 9.5).clamp(0.0, 1.0);
+        let reach = clamp_safe((eff_db - 58.0) / 38.0, 0.0, 2.35) * near_wall_boost;
 
-        // Bass-heavy artillery/torpedo/thrusters -> pure deep bass (<175..245 Hz); metallic impacts keep subtle low-steel ring (260..440 Hz)
+        // Heavily muffled outside-wall cutoff: 140..225 Hz (NO dry high-end screech through steel armor!)
         let hull_hz = clamp_safe(
-            (460.0 - bw * 275.0) * (-direct_m * 0.025).exp(),
-            160.0,
-            480.0,
+            (255.0 - bw * 105.0) * (-direct_m * 0.030).exp(),
+            125.0,
+            245.0,
         );
         return SourceRayPath {
             dry_g: 0.0, // ZERO DRY across ship hull!
-            wet_space_g: reach * (0.68 + bw * 0.42),
-            far_hull_g: clamp_safe(reach * (1.05 + bw * 0.85), 0.0, 1.95),
-            stereo_width: clamp_safe(0.18 - direct_m * 0.004, 0.08, 0.22),
+            wet_space_g: clamp_safe(reach * (0.72 + bw * 0.52), 0.0, 2.15),
+            far_hull_g: clamp_safe(reach * (1.28 + bw * 1.10), 0.0, 3.10),
+            stereo_width: clamp_safe(0.14 - direct_m * 0.003, 0.06, 0.16),
             eff_x: sx,
             eff_z: sz,
             path_dist_m: direct_m + 6.5,
             occ_hz: hull_hz,
             walls_crossed: walls_hit.max(1),
-            wall_trans: wall_trans.min(0.10),
+            wall_trans: wall_trans.min(0.08),
             ear_overload: 0.0,
         };
     }
@@ -413,13 +418,13 @@ pub fn trace_source_to_listener(
         // In-room natural audibility (64 dB console at 2m -> ~0.78; 108 dB reactor at 3m -> ~1.35)
         let atten = clamp_safe((eff_db - 44.0) / 48.0, 0.08, 1.45);
         // Tiny dry presence only very close (<3.2m), NEVER bone-dry!
-        let dry_frac = clamp_safe((1.0 - direct_m / 3.4).max(0.0).powf(1.9) * 0.20 * (1.05 - bw * 0.45), 0.0, 0.18);
+        let dry_frac = clamp_safe((1.0 - direct_m / 2.8).max(0.0).powf(2.0) * 0.14 * (1.0 - bw * 0.55), 0.0, 0.12);
         // Lush, unmistakable room reverb ALWAYS dominates!
         let wet_frac = clamp_safe(0.86 + (1.0 - dry_frac) * 0.48 + (loud_energy - 0.5).max(0.0) * 0.26, 0.85, 1.55);
         // Bass/loud sources inside the room (Reactor, Armory Factory, Dread Wave) also excite the deep bass reverb tail!
         let far_g = clamp_safe(atten * (0.14 + bw * 0.72 + (loud_energy - 0.65).max(0.0) * 0.42), 0.06, 1.45);
         let stereo_w = clamp_safe(1.0 / (0.72 + direct_m * 0.16), 0.22, 1.0);
-        let air_hz = clamp_safe(14500.0 * (-direct_m * 0.15).exp(), 1200.0, 14500.0);
+        let air_hz = clamp_safe(11500.0 * (-direct_m * 0.22).exp(), 850.0, 11500.0);
         return SourceRayPath {
             dry_g: atten * dry_frac,
             wet_space_g: atten * wet_frac,
@@ -497,12 +502,13 @@ pub fn trace_source_to_listener(
 
     // Discrete room lowpass: sharper darkening for quiet/other-room sounds, deeper bass bleed for sealed bulkheads
     let room_hz = if found_portal {
-        let p_hz = clamp_safe(2200.0 * (-best_door_dist * 0.13).exp(), 380.0, 2100.0);
-        // Quiet sounds outside their room get extra discrete LPF darkening
-        let quiet_damp = clamp_safe((spl - 60.0) / 35.0, 0.42, 1.0);
-        clamp_safe(p_hz.max(wall_lp_hz * 0.85) * quiet_damp, 240.0, 2200.0)
+        // Simple high-vs-low rule: highs fall off steeply through corridors/doorways!
+        let p_hz = clamp_safe(1550.0 * (-best_door_dist * 0.17).exp(), 240.0, 1450.0);
+        let quiet_damp = clamp_safe((spl - 60.0) / 35.0, 0.40, 1.0);
+        clamp_safe(p_hz.max(wall_lp_hz * 0.65) * quiet_damp, 210.0, 1450.0)
     } else {
-        clamp_safe(wall_lp_hz * (-direct_m * 0.05).exp(), 160.0, 950.0)
+        // Behind a solid wall -> heavily muffled highs, lows carry through!
+        clamp_safe(wall_lp_hz * 0.58 * (-direct_m * 0.06).exp(), 135.0, 480.0)
     };
 
     let (ex, ez) = if found_portal {

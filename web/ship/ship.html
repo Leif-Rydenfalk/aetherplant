@@ -468,7 +468,7 @@
           <div class="row"><label>🏭 Armory Bullet Factory</label><input type="range" data-p="54" min="0" max="1.5" step="0.01" value="1.08" /><span class="val" data-v="54">1.08</span></div>
           <div class="row"><label>⚛️ Reactor &amp; Engine Hum</label><input type="range" data-p="5" min="0" max="1.6" step="0.01" value="1.25" /><span class="val" data-v="5">1.25</span></div>
           <div class="row"><label>🔥 Ship Thruster Throttle</label><input type="range" data-p="55" min="0" max="1.0" step="0.01" value="0.24" /><span class="val" data-v="55">0.24</span></div>
-          <div class="row"><label>💨 Distinct Ship Vents</label><input type="range" data-p="3" min="0" max="1.4" step="0.01" value="0.62" /><span class="val" data-v="3">0.62</span></div>
+          <div class="row"><label>💨 Mono AC / Fans / Ducts</label><input type="range" data-p="3" min="0" max="1.6" step="0.01" value="0.86" /><span class="val" data-v="3">0.86</span></div>
           <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
           <div class="row"><label>Sub-Floor Hull Bed</label><input type="range" data-p="11" min="0" max="1.2" step="0.01" value="0.38" /><span class="val" data-v="11">0.38</span></div>
           <div class="row"><label>Coolant Pump Hz</label><input type="range" data-p="6" min="0.2" max="1.8" step="0.02" value="0.58" /><span class="val" data-v="6">0.58</span></div>
@@ -477,7 +477,7 @@
         <div class="card">
           <h3>Outside-Hull Weapons &amp; Cooling <span>long far reverb</span></h3>
           <div class="row"><label>Auto Distant Combat</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.14" /><span class="val" data-v="7">0.14</span></div>
-          <div class="row"><label>Heavy Artillery Cannon</label><input type="range" data-p="8" min="0" max="1.8" step="0.01" value="1.25" /><span class="val" data-v="8">1.25</span></div>
+          <div class="row"><label>Heavy Artillery Cannon</label><input type="range" data-p="8" min="0" max="2.2" step="0.01" value="1.55" /><span class="val" data-v="8">1.55</span></div>
           <div class="row"><label>Optical Interlock Chime</label><input type="range" data-p="9" min="0" max="1.0" step="0.01" value="0.35" /><span class="val" data-v="9">0.35</span></div>
           <div class="row"><label>Auto Caution Bell</label><input type="range" data-p="10" min="0" max="0.8" step="0.01" value="0.00" /><span class="val" data-v="10">0.00</span></div>
         </div>
@@ -607,9 +607,15 @@
     { idx: 17, icon: '⚙️', label: 'RCS BURST',    x: 0.72, y: 0.36, z: 0.96, r: 0.18, col: '#eab308', trig: 18, role: 'Varied thruster burst', hiddenDot: true },
     { idx: 18, icon: '🌀', label: 'DREAD WAVE',   x: 0.50, y: 0.50, z: 0.50, r: 0.24, col: '#818cf8', trig: 19, role: 'Dark bowed-brass pulse' },
     { idx: 19, icon: '🌧', label: 'RAIN CANOPY',  x: 0.50, y: 0.88, z: 0.07, r: 0.18, col: '#67e8f9' },
-    // NEW INDUSTRIAL & VENTILATION SOURCES
+    // NEW INDUSTRIAL & 8 MONO AC / FAN / VENTILATION DUCT POINTS ACROSS ALL 6 ROOMS!
     { idx: 20, icon: '🏭', label: 'ARMORY LINE',  x: 0.76, y: 0.46, z: 0.59, r: 0.24, col: '#f97316' },
-    { idx: 23, icon: '💨', label: 'EXHAUST VENT', x: 0.26, y: 0.80, z: 0.80, r: 0.16, col: '#38b288' },
+    { idx: 22, icon: '❄️', label: 'BRIDGE AC',    x: 0.30, y: 0.88, z: 0.12, r: 0.11, col: '#67e8f9' },
+    { idx: 23, icon: '🌀', label: 'PORT LOUVER',  x: 0.24, y: 0.84, z: 0.82, r: 0.16, col: '#38b288' },
+    { idx: 30, icon: '💨', label: 'O2 SCRUBBER',  x: 0.70, y: 0.86, z: 0.14, r: 0.10, col: '#67e8f9' },
+    { idx: 31, icon: '❄️', label: 'QUARTERS AC',  x: 0.14, y: 0.82, z: 0.36, r: 0.12, col: '#7dd3fc' },
+    { idx: 32, icon: '💨', label: 'GUN FAN',      x: 0.82, y: 0.86, z: 0.36, r: 0.14, col: '#94a3b8' },
+    { idx: 33, icon: '💨', label: 'FUME HOOD',    x: 0.84, y: 0.86, z: 0.62, r: 0.15, col: '#fb923c' },
+    { idx: 34, icon: '🌀', label: 'STBD BLOWER',  x: 0.76, y: 0.84, z: 0.82, r: 0.16, col: '#38b288' },
     // 6 CONTROLLABLE OUTSIDE-HULL SHIP THRUSTERS ALONG THE ENTIRE SHIP! (Click ANY to control ALL!)
     { idx: 24, icon: '🔥', label: 'AFT PORT',     x: 0.28, y: 0.42, z: 0.96, r: 0.20, col: '#f59e0b', thruster: 0, dx: 0,  dz: 1  },
     { idx: 25, icon: '🔥', label: 'AFT STBD',     x: 0.72, y: 0.42, z: 0.96, r: 0.20, col: '#f59e0b', thruster: 1, dx: 0,  dz: 1  },
@@ -828,8 +834,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=64_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=64_' + ts),
+        fetch('aether_ship.wasm?v=65_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=65_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();

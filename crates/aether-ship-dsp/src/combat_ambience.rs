@@ -150,14 +150,14 @@ impl CombatBank {
                 slot.m2 = ResModal::new(slot.f1 * 3.17, 0.48, sr);
                 slot.m3 = ResModal::new(slot.sub_f * 1.4, 1.35, sr);
             }
-            1 => { // Armor Ricochet / Penetration: colliding tungsten clash + heavy armor-plate bass tail!
-                slot.dur = self.rng.range(2.3, 3.1);
-                slot.f1 = self.rng.range(1250.0, 2350.0);
-                slot.f2 = self.rng.range(340.0, 620.0);
-                slot.sub_f = self.rng.range(46.0, 76.0);
-                slot.m1 = ResModal::new(self.rng.range(380.0, 580.0), 0.65, sr);
-                slot.m2 = ResModal::new(self.rng.range(1080.0, 1620.0), 0.42, sr);
-                slot.m3 = ResModal::new(slot.sub_f * 1.35, 1.25, sr);
+            1 => { // Armor Ricochet: heavy muffled tungsten armor strike + thick low-mid steel groan + deep bass tail!
+                slot.dur = self.rng.range(2.6, 3.4);
+                slot.f1 = self.rng.range(460.0, 760.0);
+                slot.f2 = self.rng.range(190.0, 320.0);
+                slot.sub_f = self.rng.range(42.0, 68.0);
+                slot.m1 = ResModal::new(self.rng.range(220.0, 340.0), 0.72, sr);
+                slot.m2 = ResModal::new(self.rng.range(480.0, 680.0), 0.36, sr);
+                slot.m3 = ResModal::new(slot.sub_f * 1.25, 1.45, sr);
             }
             2 => { // Point-Defense Flak Autocannon Burst: rapid heavy thumps + rolling deck recoil bass tail!
                 slot.dur = self.rng.range(2.1, 2.7);
@@ -262,29 +262,26 @@ impl CombatBank {
                     let field_crunch = material_clash(ring + tear * 0.85 * (-t * 2.6).exp(), 3.8) * (-t * 1.4).exp();
                     (sub * 0.75 + field_crunch * 0.85) * 0.72
                 }
-                1 => { // REAL TUNGSTEN-ON-TITANIUM ARMOR RICOCHET: violent metallic shear crunch + scraping friction + distorted steel plate!
-                    // 1. Initial supersonic steel-on-steel collision crunch (0..18ms chaotic fracture impulse!)
+                1 => { // MUFFLED HEAVY-ARMOR RICOCHET: dull tungsten deflection through thick steel armor + heavy bass shock!
                     let n = self.rng.s();
-                    let imp = if t < 0.018 {
-                        let ie = (1.0 - t / 0.018).max(0.0).powf(1.4);
-                        material_clash(n * 2.8 + (TAU * 310.0 * t).sin() * 1.4, 5.5) * ie
+                    let imp = if t < 0.022 {
+                        let ie = (1.0 - t / 0.022).max(0.0).powf(1.5);
+                        material_clash(n * 1.6 + (TAU * 185.0 * t).sin() * 1.3, 2.8) * ie
                     } else { 0.0 };
-                    // 2. Chaotic metal-scraping gouge noise driving inharmonic armor plate modes (NO naked sinewave!)
-                    let scrape_env = (t / 0.003).min(1.0) * (-t * 5.2).exp();
-                    let gouge_hz = 1100.0 + 3800.0 * (-t * 6.5).exp();
-                    let scrape = v.lp1.tick(n, gouge_hz, sr) - v.lp2.tick(n, gouge_hz * 0.35, sr);
-                    // Nonlinear FM-distorted metallic spin-off whine (heavily distorted chaotic spinning slug, NOT pure sine!)
-                    let spin_f = v.f1 * (0.24 + 0.76 * (-t * 3.6).exp());
+                    let scrape_env = (t / 0.010).min(1.0) * (-t * 4.2).exp();
+                    let spin_f = v.f1 * (0.28 + 0.72 * (-t * 3.2).exp());
                     v.ph1 += TAU * spin_f * dt;
-                    v.ph2 += TAU * (spin_f * 2.73 + 95.0 * n) * dt;
-                    let raw_spin = (v.ph1 + 1.8 * v.ph2.sin()).sin() * 0.55 + scrape * 1.35;
-                    let distorted_spin = material_clash(raw_spin, 4.6) * scrape_env * 0.72;
-                    // 3. Heavy armored hull plate clang & structural buckle thud
-                    let plate = v.m1.tick(imp * 1.8 + scrape * 0.9) * 1.15 + v.m2.tick(imp * 1.5 + scrape * 0.8) * 0.95 + v.m3.tick(imp * 1.3) * 0.85;
-                    let plate_crushed = material_clash(plate, 3.2);
-                    v.ph3 += TAU * (44.0 + 130.0 * (-t * 20.0).exp()) * dt;
-                    let hull_thud = v.ph3.sin() * (-t * 6.2).exp() * 0.75;
-                    (imp * 0.85 + distorted_spin + plate_crushed * 0.80 + hull_thud) * 0.72
+                    v.ph2 += TAU * (spin_f * 1.62 + 35.0 * n) * dt;
+                    let raw_clang = (v.ph1 + 0.85 * v.ph2.sin()).sin() * 0.42 + n * 0.45;
+                    let plate = v.m1.tick(imp * 1.6 + raw_clang * 0.45 * scrape_env) * 1.05
+                        + v.m2.tick(imp * 1.1 + raw_clang * 0.25 * scrape_env) * 0.55
+                        + v.m3.tick(imp * 1.8) * 1.35;
+                    // Steep built-in high-end muffling filter (640Hz -> 200Hz): highs NEVER screech or pierce!
+                    let muf_hz = 200.0 + 440.0 * (-t * 5.5).exp();
+                    let muffled_metal = v.lp2.tick(v.lp1.tick(material_clash(plate + imp * 0.55, 2.2), muf_hz, sr), muf_hz * 1.08, sr);
+                    v.ph3 += TAU * (36.0 + 84.0 * (-t * 14.0).exp()) * dt;
+                    let hull_thud = v.ph3.sin() * (t / 0.012).min(1.0) * (-t * 2.8).exp() * 1.15;
+                    (muffled_metal * 0.75 + hull_thud * 1.15) * 0.68
                 }
                 2 => { // POINT-DEFENSE FLAK BURST: 6 rapid heavy muffled autocannon thumps!
                     let rate = 7.2f32;
@@ -402,7 +399,7 @@ impl CombatBank {
             v.sub_ph += TAU * sub_glide * dt;
             // Subtle variant-dependent second harmonic & warm saturation so bass translates cleanly on ALL speakers!
             let var_h = 0.24 + (v.variant as f32) * 0.06;
-            let bass_tail = (v.sub_ph.sin() * 0.78 + (v.sub_ph * 1.995).sin() * var_h) * sub_env * 0.62;
+            let bass_tail = (v.sub_ph.sin() * 0.85 + (v.sub_ph * 1.995).sin() * var_h) * sub_env * 1.08;
             // Secondary delayed hull-flex echo on Torpedoes & Railguns
             let sec_echo = if (k == 4 || k == 3) && t > 0.34 {
                 let te = t - 0.34;
@@ -515,7 +512,7 @@ impl HullShakeEngine {
 
         // Smooth far-bus compression + exponential ceiling at 0.52 (ALWAYS rich, NEVER clipped!)
         let comp = 1.0 / (1.0 + self.bus_env * 0.85);
-        (Self::exp_limit(dl * comp * 1.38, 0.74), Self::exp_limit(dr * comp * 1.38, 0.74))
+        (Self::exp_limit(dl * comp * 1.68, 0.90), Self::exp_limit(dr * comp * 1.68, 0.90))
     }
 }
 
@@ -980,6 +977,110 @@ impl ShipThrusterArray {
             let sig = (core * 0.52 + sub_roar * 1.35 + body * 0.65) * flutter;
             // Warm physical exhaust saturation -> huge visceral bass rumble without digital crackle!
             out[k] = material_clash(sig * (0.85 + 0.85 * lv), 1.45) * lv * 0.88;
+        }
+    }
+}
+
+pub const NUM_HVAC: usize = 8;
+
+/// 8-Unit Pure MONO Shipboard AC, Exhaust Fan, Scrubber & Ventilation Duct Network!
+/// Every single unit is strictly MONO and naturally duct-muffled so it sounds distant & recessed in the walls/ceiling
+/// (NEVER stereo-pasted in your face!), letting ventilation & room ambience sit richly louder across EVERY room!
+///   0: Bridge Overhead AC Unit & Avionics Blower (warm compressor hum + smooth air wash)
+///   1: Bridge Starboard O2 Scrubber Duct (recessed fan + gentle cyclic relay sigh)
+///   2: Spine Main Trunk Duct Blower (LOUDER hollow steel duct shaft + 22 Hz fan blade thrum)
+///   3: Crew Quarters Wall AC & Dehumidifier (classic 60/120 Hz AC hum + soft louver rush)
+///   4: Gun Deck Cordite Fume Extractor Fan (heavy 29 Hz steel extractor + low rumble)
+///   5: Armory Industrial Fume Hood & Air Compressor (loud 84 Hz factory exhaust + cyclic tank relief)
+///   6: Reactor Port Main Cooling Louver (massive low-pitched 18 Hz shaft blower)
+///   7: Reactor Starboard Turbine Cooling Fan (detuned 21 Hz twin cooling blower)
+pub struct ShipHvacNetwork {
+    fan_ph: [f32; NUM_HVAC],
+    hum_ph: [f32; NUM_HVAC],
+    cyc_t: [f32; NUM_HVAC],
+    lp1: [Lp1; NUM_HVAC],
+    lp2: [Lp1; NUM_HVAC],
+    hp: [Lp1; NUM_HVAC],
+    duct_m: [ResModal; NUM_HVAC],
+    rng: RngC,
+    sr: f32,
+}
+
+impl ShipHvacNetwork {
+    pub fn new(sr: f32) -> Self {
+        let s = sr.max(8000.0);
+        Self {
+            fan_ph: [0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8, 5.6],
+            hum_ph: [0.2, 1.1, 2.0, 2.9, 3.8, 4.7, 5.5, 0.6],
+            cyc_t:  [0.0, 1.9, 0.7, 3.1, 1.3, 2.6, 0.4, 2.2],
+            lp1: [Lp1::default(); NUM_HVAC],
+            lp2: [Lp1::default(); NUM_HVAC],
+            hp:  [Lp1::default(); NUM_HVAC],
+            duct_m: [
+                ResModal::new(165.0, 0.24, s), // 0: Bridge AC duct
+                ResModal::new(210.0, 0.20, s), // 1: Bridge O2 scrubber
+                ResModal::new(118.0, 0.36, s), // 2: Spine main steel trunk
+                ResModal::new(142.0, 0.22, s), // 3: Quarters wall AC
+                ResModal::new(132.0, 0.30, s), // 4: Gun Deck cordite extractor
+                ResModal::new(104.0, 0.34, s), // 5: Armory fume hood
+                ResModal::new(82.0,  0.42, s), // 6: Reactor port louver
+                ResModal::new(92.0,  0.40, s), // 7: Reactor stbd blower
+            ],
+            rng: RngC::new(0x47AC_9901),
+            sr: s,
+        }
+    }
+
+    #[inline(always)]
+    pub fn tick_all(&mut self, level: f32, base_rpm: f32, out: &mut [f32; NUM_HVAC]) {
+        if level < 0.005 {
+            out.fill(0.0);
+            return;
+        }
+        let sr = self.sr;
+        let dt = 1.0 / sr;
+        let rpm_scale = clamp(base_rpm / 21.0, 0.45, 2.2);
+
+        // Per-unit physical character: (fan_hz, hum_hz, air_lp_hz, air_hp_hz, hum_amt, air_amt, gain)
+        const SPEC: [(f32, f32, f32, f32, f32, f32, f32); NUM_HVAC] = [
+            (26.0, 112.0, 540.0, 95.0,  0.34, 0.58, 0.85), // 0: Bridge Overhead AC
+            (31.0, 148.0, 620.0, 115.0, 0.26, 0.52, 0.78), // 1: Bridge O2 Scrubber
+            (21.5, 76.0,  460.0, 70.0,  0.44, 0.76, 1.25), // 2: Spine Main Trunk Blower (louder!)
+            (19.0, 60.0,  420.0, 75.0,  0.52, 0.48, 0.92), // 3: Quarters Wall AC (warm 60Hz compressor hum!)
+            (29.0, 96.0,  500.0, 82.0,  0.40, 0.68, 1.05), // 4: Gun Deck Extractor Fan
+            (34.0, 84.0,  580.0, 88.0,  0.48, 0.72, 1.18), // 5: Armory Fume Hood & Air Compressor
+            (17.5, 58.0,  360.0, 52.0,  0.56, 0.82, 1.32), // 6: Reactor Port Exhaust Louver (heavy!)
+            (20.5, 64.0,  390.0, 58.0,  0.52, 0.78, 1.24), // 7: Reactor Stbd Cooling Blower
+        ];
+
+        for k in 0..NUM_HVAC {
+            let (f_hz, h_hz, lp_hz, hp_hz, h_amt, a_amt, g) = SPEC[k];
+            self.fan_ph[k] += TAU * (f_hz * rpm_scale) * dt;
+            self.hum_ph[k] += TAU * h_hz * dt;
+            if self.fan_ph[k] > TAU * 64.0 { self.fan_ph[k] -= TAU * 64.0; }
+            if self.hum_ph[k] > TAU * 64.0 { self.hum_ph[k] -= TAU * 64.0; }
+
+            let n = self.rng.s();
+            // Steep 2-pole duct-muffled airflow (feels recessed inside the steel ceiling/wall duct, NOT harsh hiss!)
+            let air_lp = self.lp2[k].tick(self.lp1[k].tick(n, lp_hz, sr), lp_hz * 1.15, sr);
+            let air = air_lp - self.hp[k].tick(air_lp, hp_hz, sr);
+            let blade = 0.82 + 0.18 * self.fan_ph[k].sin();
+
+            // Warm AC compressor / motor hum (fundamental + subtle 2nd harmonic)
+            let hum = (self.hum_ph[k].sin() * 0.72 + (self.hum_ph[k] * 2.0).sin() * 0.24) * h_amt;
+
+            // Occasional subtle cyclic air-valve / compressor sigh on Scrubber (#1) and Armory Air Tank (#5)
+            self.cyc_t[k] += dt;
+            let period = if k == 5 { 4.4 } else { 7.5 };
+            if self.cyc_t[k] >= period { self.cyc_t[k] = 0.0; }
+            let sigh = if (k == 1 || k == 5) && self.cyc_t[k] < 0.75 {
+                let u = self.cyc_t[k] / 0.75;
+                air * (u * PI).sin().max(0.0) * if k == 5 { 0.85 } else { 0.42 }
+            } else { 0.0 };
+
+            let duct = self.duct_m[k].tick(air * 0.45 + hum * 0.20) * 0.65;
+            let sig = (air * a_amt * blade + hum + duct + sigh) * g;
+            out[k] = sig * level * 0.95;
         }
     }
 }

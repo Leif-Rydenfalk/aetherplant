@@ -15,12 +15,12 @@ pub mod combat_ambience;
 use conv::{CONV_BLOCK, BODY_PARTS, BOOTH_PARTS, ROOM_PARTS, NUM_SPACE_BANKS, StereoIrBank, StereoUpols, synth_physical_ir};
 use fx::{Binaural3D, CinemaEqWidth, CleanMasterDynamics, HullLife, ShimmerHalo, SpaceChorus, StereoStudioStack, warm_tape_sat};
 use raytrace::{ListenerRayField, trace_listener_space, trace_source_to_listener};
-use combat_ambience::{ArmoryFactoryEngine, BridgeAmbienceEngine, CombatBank, ContrastPost, DarkDreadEngine, HullShakeEngine, NUM_COMBAT_SLOTS, NUM_THRUSTERS, RainPlayer, ShipThrusterArray};
+use combat_ambience::{ArmoryFactoryEngine, BridgeAmbienceEngine, CombatBank, ContrastPost, DarkDreadEngine, HullShakeEngine, NUM_COMBAT_SLOTS, NUM_HVAC, NUM_THRUSTERS, RainPlayer, ShipHvacNetwork, ShipThrusterArray};
 
 const TAU: f32 = 2.0 * PI;
 const MAX_BLOCK: usize = 512;
 pub const NUM_TERMINALS: usize = 20;
-pub const NUM_OBJECTS: usize = 30; // 0:Terminals, 1:MainVent, 2:Reactor, 3:Artillery, 4:Interlock, 5:Chime, 6..8:Music, 9..18:Combat, 19:Rain, 20:ArmoryFactory, 21:BridgeAmb, 22:BridgeVent, 23:ReactorVent, 24..29:6 Outside Thrusters
+pub const NUM_OBJECTS: usize = 35; // 0..29 + 30..34 extra mono AC/Fan/Duct units across all 6 rooms!
 
 #[inline(always)]
 fn clamp(x: f32, lo: f32, hi: f32) -> f32 {
@@ -484,8 +484,11 @@ struct ObjSpatial {
     metal_couple: f32,
     direct_g: f32, booth_g: f32, space_g: f32, far_g: f32, metal_g: f32, pan: f32, occ_hz: f32, stereo_close: f32, ear_overload: f32,
     t_direct_g: f32, t_booth_g: f32, t_space_g: f32, t_far_g: f32, t_metal_g: f32, t_pan: f32, t_occ_hz: f32, t_stereo_close: f32, t_ear_overload: f32,
+    mono_recessed: bool,
     occ_flt: OnePole,
     occ_flt2: OnePole,
+    occ_flt3: OnePole,
+    occ_flt4: OnePole,
     hs_flt: OnePole,
     front_dot: f32,
 }
@@ -496,11 +499,20 @@ impl ObjSpatial {
             x, y, z, size_m, spl_db, bass_weight, metal_couple,
             direct_g: 0.08, booth_g: 0.6, space_g: 0.5, far_g: 0.3, metal_g: 0.4, pan: 0.0, occ_hz: 4000.0, stereo_close: 0.65, ear_overload: 0.0,
             t_direct_g: 0.08, t_booth_g: 0.6, t_space_g: 0.5, t_far_g: 0.3, t_metal_g: 0.4, t_pan: 0.0, t_occ_hz: 4000.0, t_stereo_close: 0.65, t_ear_overload: 0.0,
+            mono_recessed: false,
             occ_flt: OnePole::default(),
             occ_flt2: OnePole::default(),
+            occ_flt3: OnePole::default(),
+            occ_flt4: OnePole::default(),
             hs_flt: OnePole::default(),
             front_dot: 1.0,
         }
+    }
+
+    fn mono_duct(x: f32, y: f32, z: f32, size_m: f32, spl_db: f32, bass_weight: f32, metal_couple: f32) -> Self {
+        let mut o = Self::new(x, y, z, size_m, spl_db, bass_weight, metal_couple);
+        o.mono_recessed = true;
+        o
     }
 
     #[inline(always)]
@@ -686,8 +698,10 @@ pub struct AetherShipEngine {
     space_lp_r: OnePole,
     // Everywhere Dark Sci-Fi Multi-Room Ventilation, Fans, Blowers & Cabin Air
     cn_vent_sp_l: ColoredNoise,
+    #[allow(dead_code)]
     cn_vent_sp_r: ColoredNoise,
     svf_vent_sp_l: Svf,
+    #[allow(dead_code)]
     svf_vent_sp_r: Svf,
     amb_fan_ph: f32,
     amb_sub_ph: f32,
@@ -736,10 +750,7 @@ pub struct AetherShipEngine {
     armory_factory: ArmoryFactoryEngine,
     bridge_amb: BridgeAmbienceEngine,
     thrusters: ShipThrusterArray,
-    cn_vent_br: ColoredNoise,
-    svf_vent_br: Svf,
-    cn_vent_re: ColoredNoise,
-    svf_vent_re: Svf,
+    hvac: ShipHvacNetwork,
 
     // Scratch buffers (flat WASM memory -> zero alloc!)
     pub out_l: [f32; MAX_BLOCK],
@@ -773,12 +784,12 @@ impl AetherShipEngine {
         p[P_TERM_LEVEL] = 0.96;
         p[P_TERM_DENSITY] = 0.34;
         p[P_TERM_COUNT] = 20.0;
-        p[P_VENT_LEVEL] = 0.62;
+        p[P_VENT_LEVEL] = 0.86;
         p[P_VENT_RPM] = 21.0;
         p[P_REACTOR_LEVEL] = 1.25;
         p[P_PUMP_RATE] = 0.58;
         p[P_BATTLE_RATE] = 0.14;
-        p[P_CANNON_LEVEL] = 1.25;
+        p[P_CANNON_LEVEL] = 1.55;
         p[P_LASER_LEVEL] = 0.35;
         p[P_CHIME_LEVEL] = 0.0;
         p[P_HULL_BED] = 0.38;
@@ -838,8 +849,8 @@ impl AetherShipEngine {
         let objs = [
             // 0: Bridge 20-Panel Console Array (quiet 65 dB local electronics -> naturally fades out outside Bridge!)
             ObjSpatial::new(0.50, 0.45, 0.17, 4.0,  65.0, 0.06, 0.18),
-            // 1: Spine Main Ventilation Blower (distinct LOUDER central duct!)
-            ObjSpatial::new(0.50, 0.84, 0.48, 4.5,  82.0, 0.46, 0.42),
+            // 1: Spine Main Trunk Duct Blower (LOUDER recessed mono ceiling shaft!)
+            ObjSpatial::mono_duct(0.50, 0.88, 0.48, 5.5,  86.0, 0.56, 0.42),
             // 2: Reactor Core & Engine Room Constant Hum (LOUD 108 dB cavernous powerplant!)
             ObjSpatial::new(0.50, 0.42, 0.80, 10.0, 108.0, 0.96, 1.25),
             // 3: External Broadside Artillery Cannon (OUTSIDE starboard hull — 144 dB!)
@@ -854,7 +865,7 @@ impl AetherShipEngine {
             ObjSpatial::new(0.18, 0.48, 0.56, 4.0,  93.0, 0.50, 0.45),
             // 9..18: 10 Movable 3D Combat & Dark Sci-Fi Sources (ALL exterior combat OUTSIDE hull where it belongs!)
             ObjSpatial::new(0.82, 0.58, 0.03, 10.0, 138.0, 0.78, 1.35), // 9:  Energy Shield Impact (Outside Bow Stbd)
-            ObjSpatial::new(0.96, 0.44, 0.28, 8.0,  136.0, 0.70, 1.35), // 10: Armor Hull Ricochet (Outside Stbd Armor!)
+            ObjSpatial::new(0.96, 0.44, 0.28, 8.0,  134.0, 0.84, 1.35), // 10: Armor Hull Ricochet (Outside Stbd Armor — muffled highs, heavy bass thud!)
             ObjSpatial::new(0.96, 0.66, 0.62, 10.0, 138.0, 0.88, 1.30), // 11: Point-Defense Flak (Outside Stbd Dorsal)
             ObjSpatial::new(0.03, 0.50, 0.26, 12.0, 142.0, 0.92, 1.45), // 12: Railgun Battery (Outside Port Forward)
             ObjSpatial::new(0.04, 0.40, 0.84, 16.0, 146.0, 1.00, 1.65), // 13: Torpedo Shockwave (Outside Port Aft)
@@ -869,10 +880,10 @@ impl AetherShipEngine {
             ObjSpatial::new(0.76, 0.46, 0.59, 9.0,  107.0, 0.90, 1.25),
             // 21: NEW Continuous Organic Command Bridge Ambience (Room 0 — quiet 67 dB local avionics/gyro!)
             ObjSpatial::new(0.50, 0.52, 0.16, 5.0,  67.0, 0.16, 0.20),
-            // 22: Distinct Quiet Ventilation Intake (Bridge Ceiling)
-            ObjSpatial::new(0.33, 0.86, 0.15, 3.0,  73.0, 0.36, 0.25),
-            // 23: Distinct Heavy Exhaust Vent (Reactor Bay — LOUDER!)
-            ObjSpatial::new(0.26, 0.80, 0.80, 5.0,  85.0, 0.62, 0.55),
+            // 22: Bridge Overhead AC Unit (recessed mono!)
+            ObjSpatial::mono_duct(0.30, 0.88, 0.12, 4.0,  79.0, 0.42, 0.28),
+            // 23: Reactor Port Main Cooling Louver (heavy recessed mono!)
+            ObjSpatial::mono_duct(0.24, 0.84, 0.82, 6.0,  90.0, 0.68, 0.55),
             // 24..29: 6 CONTROLLABLE OUTSIDE-HULL SHIP THRUSTERS ALONG THE ENTIRE SHIP!
             ObjSpatial::new(0.28, 0.42, 0.96, 12.0, 134.0, 0.98, 1.45), // 24: Aft Main Port Engine (Outside Stern)
             ObjSpatial::new(0.72, 0.42, 0.96, 12.0, 134.0, 0.98, 1.45), // 25: Aft Main Stbd Engine (Outside Stern)
@@ -880,6 +891,12 @@ impl AetherShipEngine {
             ObjSpatial::new(0.97, 0.50, 0.48, 7.0,  126.0, 0.88, 1.20), // 27: Stbd Mid Lateral RCS (Outside Stbd)
             ObjSpatial::new(0.20, 0.48, 0.03, 8.0,  128.0, 0.92, 1.25), // 28: Port Bow Retro-Thruster (Outside Bow)
             ObjSpatial::new(0.80, 0.48, 0.03, 8.0,  128.0, 0.92, 1.25), // 29: Stbd Bow Retro-Thruster (Outside Bow)
+            // 30..34: 5 MORE RECESSED MONO AC UNITS, EXHAUST FANS & SCRUBBER DUCTS ACROSS EVERY ROOM!
+            ObjSpatial::mono_duct(0.70, 0.86, 0.14, 4.0,  78.0, 0.40, 0.26), // 30: Bridge Stbd O2 Scrubber Duct
+            ObjSpatial::mono_duct(0.14, 0.82, 0.36, 4.0,  80.0, 0.48, 0.30), // 31: Quarters Wall AC & Dehumidifier
+            ObjSpatial::mono_duct(0.82, 0.86, 0.36, 5.0,  85.0, 0.56, 0.42), // 32: Gun Deck Cordite Fume Extractor Fan
+            ObjSpatial::mono_duct(0.84, 0.86, 0.62, 5.5,  88.0, 0.62, 0.48), // 33: Armory Industrial Fume Hood & Air Tank
+            ObjSpatial::mono_duct(0.76, 0.84, 0.82, 6.0,  89.0, 0.66, 0.52), // 34: Reactor Stbd Turbine Cooling Blower
         ];
 
         let mut eng = Self {
@@ -955,10 +972,7 @@ impl AetherShipEngine {
             armory_factory: ArmoryFactoryEngine::new(s),
             bridge_amb: BridgeAmbienceEngine::new(s),
             thrusters: ShipThrusterArray::new(s),
-            cn_vent_br: ColoredNoise::default(),
-            svf_vent_br: Svf::default(),
-            cn_vent_re: ColoredNoise::default(),
-            svf_vent_re: Svf::default(),
+            hvac: ShipHvacNetwork::new(s),
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
             dry_buf_l: [0.0; CONV_BLOCK], dry_buf_r: [0.0; CONV_BLOCK],
@@ -1093,11 +1107,20 @@ impl AetherShipEngine {
             let _dy = if mode_3d { (o.y - self.py) * 3.8 * room_scale } else { 0.0 };
             let eff_dist = rp.path_dist_m.max(0.45);
 
-            o.t_stereo_close = rp.stereo_width;
-            o.t_direct_g     = rp.dry_g;
-            o.t_booth_g      = rp.wet_space_g * (0.55 + 0.50 * rp.stereo_width);
-            o.t_space_g      = rp.wet_space_g * (0.85 + 0.45 * (1.0 - rp.stereo_width));
-            o.t_far_g        = rp.far_hull_g;
+            if o.mono_recessed {
+                // Ceiling/wall AC units, fans & ventilation ducts: STRICTLY MONO, ZERO DRY, recessed into room space!
+                o.t_stereo_close = (rp.stereo_width * 0.22).min(0.18);
+                o.t_direct_g     = 0.0;
+                o.t_booth_g      = rp.wet_space_g * 0.42;
+                o.t_space_g      = rp.wet_space_g * 1.15;
+                o.t_far_g        = rp.far_hull_g * 0.65;
+            } else {
+                o.t_stereo_close = rp.stereo_width;
+                o.t_direct_g     = rp.dry_g;
+                o.t_booth_g      = rp.wet_space_g * (0.55 + 0.50 * rp.stereo_width);
+                o.t_space_g      = rp.wet_space_g * (0.85 + 0.45 * (1.0 - rp.stereo_width));
+                o.t_far_g        = rp.far_hull_g;
+            }
             o.t_metal_g      = o.metal_couple * rp.far_hull_g * 0.85;
             o.t_ear_overload = rp.ear_overload;
 
@@ -1357,7 +1380,7 @@ impl AetherShipEngine {
                 let sub_f = v.sub_e + (v.sub_s - v.sub_e) * (-t * 2.0).exp();
                 v.sub_ph += TAU * sub_f * dt;
                 let sub_env = atk * (-t * if v.heavy { 0.42 } else { 0.56 }).exp();
-                let sub = (v.sub_ph.sin() * 1.15 + (v.sub_ph * 0.5).sin() * 0.65) * sub_env;
+                let sub = (v.sub_ph.sin() * 1.75 + (v.sub_ph * 0.5).sin() * 0.95) * sub_env;
 
                 // Dark, dragged-out bass-only hull blast wave (180Hz -> 75Hz steep 2-pole lowpass!)
                 let raw = self.rng.signed();
@@ -1372,7 +1395,7 @@ impl AetherShipEngine {
                 let tail_fade = ((v.dur - t) / 0.18).clamp(0.0, 1.0);
                 s_battle += sat * v.vel * tail_fade;
             }
-            s_battle = s_battle.signum() * (1.0 - (-s_battle.abs() * 1.2).exp()) * self.params[P_CANNON_LEVEL] * 0.95;
+            s_battle = s_battle.signum() * (1.0 - (-s_battle.abs() * 1.45).exp()) * self.params[P_CANNON_LEVEL] * 1.48;
 
             // Obj 4: SILENT REAL-LIFE LASER — Beam itself is 0 dB!
             // Only the realistic quiet shipboard safety-interlock chime & subtle valve relay click!
@@ -1529,41 +1552,45 @@ impl AetherShipEngine {
             let s_bridge_amb = self.bridge_amb.tick(0.85);
             let mut thr_sigs = [0.0f32; NUM_THRUSTERS];
             self.thrusters.tick_all(self.params[P_THRUST_THROTTLE], self.params[P_THRUST_MODE].round() as u32, &mut thr_sigs);
-
-            let s_vent_br = self.svf_vent_br.tick(self.cn_vent_br.pink(self.rng.signed()) * 0.68, 920.0, 0.85, sr, 1) * self.params[P_VENT_LEVEL] * 0.72;
-            let s_vent_re = self.svf_vent_re.tick(self.cn_vent_re.brown_tick(self.rng.signed()) * 0.95 + self.cn_vent_re.pink(self.rng.signed()) * 0.38, 340.0 + 70.0 * (self.t * 0.6).sin(), 1.1, sr, 0) * self.params[P_VENT_LEVEL] * 1.15;
+            let mut hvac_sigs = [0.0f32; NUM_HVAC];
+            self.hvac.tick_all(self.params[P_VENT_LEVEL], self.params[P_VENT_RPM], &mut hvac_sigs);
 
             let mono_sigs: [f32; NUM_OBJECTS] = [
                 0.0,
-                s_vent * 0.58,          // 1: Spine Main Blower (distinct louder vent!)
-                s_react * 1.18,         // 2: Reactor & Engine Room Constant Hum (LOUD!)
-                s_battle * 1.85,        // 3: External Broadside Artillery
+                (hvac_sigs[2] * 0.85 + s_vent * 0.35), // 1: Spine Main Trunk Duct Blower (mono recessed!)
+                s_react * 1.25,         // 2: Reactor & Engine Room Constant Hum (LOUD!)
+                s_battle * 3.15,        // 3: External Broadside Artillery (~2x louder & massively bassy!)
                 s_laser,                // 4: Silent Laser Optical Interlock
                 s_chime,                // 5: PA Caution Chime
                 s_rhodes * 1.15,        // 6: Rhodes
                 s_bass * 1.20,          // 7: Upright Bass
                 s_ens * 1.15,           // 8: Ensemble
-                c_sigs[0] * clvl * 2.1, // 9:  Shield Hit
-                c_sigs[1] * clvl * 2.1, // 10: Armor Ricochet
-                c_sigs[2] * clvl * 2.2, // 11: PD Flak
-                c_sigs[3] * clvl * 2.3, // 12: Railgun
-                c_sigs[4] * clvl * 2.4, // 13: Torpedo
-                c_sigs[5] * clvl * 2.1, // 14: EMP
+                c_sigs[0] * clvl * 2.4, // 9:  Shield Hit
+                c_sigs[1] * clvl * 1.45,// 10: Armor Ricochet (muffled highs, deep armor bass!)
+                c_sigs[2] * clvl * 2.8, // 11: PD Flak (heavier & bassier in Gun Deck!)
+                c_sigs[3] * clvl * 2.9, // 12: Railgun (heavier & bassier!)
+                c_sigs[4] * clvl * 3.1, // 13: Torpedo (massive sub shockwave!)
+                c_sigs[5] * clvl * 2.2, // 14: EMP
                 c_sigs[6] * clvl * 2.1, // 15: Debris Hail
                 c_sigs[7] * clvl * 2.1, // 16: Breach Vent
-                c_sigs[8] * clvl * 2.1, // 17: Thruster Burst Event
+                c_sigs[8] * clvl * 2.3, // 17: Thruster Burst Event
                 c_sigs[9] * clvl * 2.2, // 18: Dread Wave
                 rain_mono,              // 19: Rain Canopy
-                s_armory * 1.35,        // 20: Armory Munitions Factory (continuous loud bullet manufacturing!)
-                s_bridge_amb * 0.85,    // 21: Continuous Command Bridge Ambience
-                s_vent_br,              // 22: Bridge Ceiling Intake Vent (quieter local vent)
-                s_vent_re,              // 23: Reactor Exhaust Louver Vent (heavier louder vent!)
-                thr_sigs[0] * 1.55,     // 24: Aft Main Port Thruster (outside)
-                thr_sigs[1] * 1.55,     // 25: Aft Main Starboard Thruster (outside)
-                thr_sigs[2] * 1.35,     // 26: Port Mid RCS Thruster (outside)
-                thr_sigs[3] * 1.35,     // 27: Starboard Mid RCS Thruster (outside)
-                thr_sigs[4] * 1.40,     // 28: Port Bow Retro Thruster (outside)
-                thr_sigs[5] * 1.40,     // 29: Starboard Bow Retro Thruster (outside)
+                s_armory * 1.40,        // 20: Armory Munitions Factory (continuous loud bullet manufacturing!)
+                s_bridge_amb * 0.90,    // 21: Continuous Command Bridge Ambience
+                hvac_sigs[0] * 1.05,    // 22: Bridge Overhead AC Unit (mono recessed)
+                hvac_sigs[6] * 1.22,    // 23: Reactor Port Main Cooling Louver (heavy mono recessed)
+                thr_sigs[0] * 1.65,     // 24: Aft Main Port Thruster (outside)
+                thr_sigs[1] * 1.65,     // 25: Aft Main Starboard Thruster (outside)
+                thr_sigs[2] * 1.45,     // 26: Port Mid RCS Thruster (outside)
+                thr_sigs[3] * 1.45,     // 27: Starboard Mid RCS Thruster (outside)
+                thr_sigs[4] * 1.50,     // 28: Port Bow Retro Thruster (outside)
+                thr_sigs[5] * 1.50,     // 29: Starboard Bow Retro Thruster (outside)
+                hvac_sigs[1] * 1.00,    // 30: Bridge Stbd O2 Scrubber Duct (mono recessed)
+                hvac_sigs[3] * 1.08,    // 31: Quarters Wall AC & Dehumidifier (mono recessed)
+                hvac_sigs[4] * 1.15,    // 32: Gun Deck Cordite Fume Extractor Fan (mono recessed)
+                hvac_sigs[5] * 1.20,    // 33: Armory Industrial Fume Hood & Air Tank (mono recessed)
+                hvac_sigs[7] * 1.18,    // 34: Reactor Stbd Turbine Cooling Blower (mono recessed)
             ];
 
             // 100% UNIVERSAL, NON-HARDCODED PROCEDURAL ROUTING FOR EVERY SINGLE SOURCE ON OR OUTSIDE THE SHIP!
@@ -1573,8 +1600,12 @@ impl AetherShipEngine {
                 let raw = mono_sigs[idx];
                 if raw == 0.0 { continue; }
 
+                // 4-POLE (-24 dB/oct) STEEP PHYSICAL HIGH-VS-LOW LAW:
+                // Highs die sharply across walls & distance while deep lows carry full energy far!
                 let f1 = o.occ_flt.lp(raw, o.occ_hz, sr);
-                let filt = o.occ_flt2.lp(f1, (o.occ_hz * 1.10).min(16500.0), sr);
+                let f2 = o.occ_flt2.lp(f1, (o.occ_hz * 1.04).min(16500.0), sr);
+                let f3 = o.occ_flt3.lp(f2, (o.occ_hz * 1.10).min(16500.0), sr);
+                let filt = o.occ_flt4.lp(f3, (o.occ_hz * 1.18).min(16500.0), sr);
 
                 let shaped = if o.ear_overload > 0.02 {
                     let drv = 1.0 + o.ear_overload * 3.2;
@@ -1637,22 +1668,18 @@ impl AetherShipEngine {
             if self.amb_fan_ph > TAU * 64.0 { self.amb_fan_ph -= TAU * 64.0; }
             if self.amb_sub_ph > TAU * 64.0 { self.amb_sub_ph -= TAU * 64.0; }
 
-            let wa_l = self.rng.signed();
-            let wa_r = self.rng.signed();
+            // PURE MONO RECESSED SUB-FLOOR HULL HUM (NO wide stereo in-your-face pink hiss!
+            // All 8 AC units, exhaust fans & ventilation ducts now come from real mono recessed 3D points!)
+            let wa_m = self.rng.signed();
             let vent_lvl = self.params[P_VENT_LEVEL];
-            let fan_fl = 0.85 + 0.15 * self.amb_fan_ph.sin();
-            let fan_fr = 0.85 + 0.15 * (self.amb_fan_ph + 1.15).sin();
-            // OVERHEAD CEILING VENTILATION SOCKETS & SUB-FLOOR GRATES — NEVER DIRECTLY IN YOUR EAR!
-            // Ceiling air (high-passed laminar airflow) + under-floor deck hum (low-passed <240Hz) routed ONLY through room space & ceiling/floor bounce!
-            let ceil_l = self.svf_vent_sp_l.tick(self.cn_vent_sp_l.pink(wa_l) * 0.55, room_air_hz, 0.9, sr, 1) * fan_fl * vent_lvl * 0.16;
-            let ceil_r = self.svf_vent_sp_r.tick(self.cn_vent_sp_r.pink(wa_r) * 0.55, room_air_hz * 1.06, 0.9, sr, 1) * fan_fr * vent_lvl * 0.16;
-            let floor_hum = (hull_l + hull_r) * 0.14 + (self.amb_sub_ph.sin() * 0.50 + (self.amb_sub_ph * 1.498).sin() * 0.20) * self.params[P_HULL_BED] * 0.048;
+            let fan_m = 0.86 + 0.14 * self.amb_fan_ph.sin();
+            let mono_air = self.svf_vent_sp_l.tick(self.cn_vent_sp_l.pink(wa_m) * 0.32, (room_air_hz * 0.58).min(460.0), 0.85, sr, 0) * fan_m * vent_lvl * 0.09;
+            let floor_hum = (hull_l + hull_r) * 0.16 + (self.amb_sub_ph.sin() * 0.50 + (self.amb_sub_ph * 1.498).sin() * 0.20) * self.params[P_HULL_BED] * 0.055;
             let (dread_l, dread_r) = self.dread_engine.process(self.params[P_DREAD_LEVEL]);
             let (creak_l, creak_r) = self.hull_life.process(self.params[P_HULL_CREAK]);
 
-            // ZERO ear-pasted ventilation dry noise! Ceiling vents & under-floor grates enter strictly via Room/Booth space!
-            let vent_sp_l = ceil_l + floor_hum * 0.75;
-            let vent_sp_r = ceil_r + floor_hum * 0.75;
+            let vent_sp_l = mono_air + floor_hum * 0.78;
+            let vent_sp_r = vent_sp_l;
             booth_l += vent_sp_l * 0.75 + dread_l * 0.72 + creak_l * 0.22;
             booth_r += vent_sp_r * 0.75 + dread_r * 0.72 + creak_r * 0.22;
             space_l += vent_sp_l * 0.85 + dread_l * 0.85 + creak_l * 0.48;
@@ -2034,7 +2061,23 @@ mod tests {
         assert_eq!(e.objs[3].direct_g, 0.0, "Outside artillery leaked dry!");
         assert_eq!(e.objs[10].direct_g, 0.0, "Outside ricochet leaked dry!");
         assert!(e.objs[3].far_g > 0.65, "Outside artillery needs strong wet bass tail: {}", e.objs[3].far_g);
-        assert!(e.objs[10].far_g > 0.55, "Outside ricochet needs strong wet tail: {}", e.objs[10].far_g);
+        assert!(e.objs[10].far_g > 0.70, "Outside ricochet needs strong wet tail: {}", e.objs[10].far_g);
+        assert!(e.objs[10].occ_hz <= 235.0, "Outside ricochet highs must be heavily muffled: {}Hz", e.objs[10].occ_hz);
+        // Verify all mono AC/Fan/Duct units are recessed mono & zero dry!
+        for &hi in &[1usize, 22, 23, 30, 31, 32, 33, 34] {
+            assert_eq!(e.objs[hi].direct_g, 0.0, "HVAC unit {hi} must be zero dry!");
+            assert!(e.objs[hi].stereo_close <= 0.19, "HVAC unit {hi} must be mono recessed: {}", e.objs[hi].stereo_close);
+        }
+        // Inside Gun Deck (Room 3, next to Artillery): Artillery must be VERY loud & bassy!
+        e.set_player(0.76, 0.48, 0.40, 0.0);
+        for o in &mut e.objs { o.smooth_step(1.0); }
+        let art_gundeck = e.objs[3].far_g;
+        assert!(art_gundeck > 2.0, "Gun Deck artillery must be massively loud & bassy: {art_gundeck}");
+        // Far away in Crew Quarters (Room 2): Artillery still powerfully audible!
+        e.set_player(0.20, 0.48, 0.48, 0.0);
+        for o in &mut e.objs { o.smooth_step(1.0); }
+        let art_far = e.objs[3].far_g;
+        assert!(art_far > 1.35, "Far-away artillery must still be loud: {art_far}");
 
         // Walk to Reactor Bay (Room 5): quiet Bridge consoles must drop sharply & lowpass, while Reactor & Armory roar!
         e.set_player(0.50, 0.48, 0.80, 0.0);
