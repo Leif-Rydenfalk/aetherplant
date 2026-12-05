@@ -15,6 +15,8 @@ pub mod combat_ambience;
 pub mod weapons_entities;
 pub mod instruments;
 pub mod forest_scene;
+pub mod modular_synth;
+use modular_synth::AetherModularSynth;
 use instruments::{BowedMetalRack, Instrument};
 use forest_scene::ForestSoundscape;
 use weapons_entities::{HeavyWeaponExtras, MetalCollisionEngine, RoamingDroidEngine, SingularityChoirEngine, StalkingAlienEngine};
@@ -659,7 +661,9 @@ pub const P_INST_GRIT: usize = 80;        // Typed Instrument Rack Shear Grit
 pub const P_INST_DISS: usize = 81;        // Typed Instrument Rack Dissonance
 pub const P_INST_BOW: usize = 82;         // Typed Instrument Rack Bow Pressure
 pub const P_INST_SUB: usize = 83;         // Typed Instrument Rack Sub-Keel Wobble
-pub const NUM_PARAMS: usize = 84;
+pub const P_FOREST_STORM: usize = 84;     // Forest Storm / Rolling Thunder Toggle (0/1)
+pub const P_SAMPLE_LEVEL: usize = 85;     // Real Loaded Audio Sample Layer Level (in Ship/Forest/Studio!)
+pub const NUM_PARAMS: usize = 86;
 
 pub struct AetherShipEngine {
     sr: f32,
@@ -796,6 +800,7 @@ pub struct AetherShipEngine {
     gravity_fold: SingularityChoirEngine,
     bowed_rack: BowedMetalRack,
     forest: ForestSoundscape,
+    pub modular: AetherModularSynth,
     entity_sync_t: f32,
 
     // Scratch buffers (flat WASM memory -> zero alloc!)
@@ -827,8 +832,8 @@ impl AetherShipEngine {
         let s = sr.max(8000.0);
         let ms = |m: f32| ((m * 0.001 * s) as usize).max(8);
         let mut p = [0.0f32; NUM_PARAMS];
-        p[P_TERM_LEVEL] = 0.96;
-        p[P_TERM_DENSITY] = 0.34;
+        p[P_TERM_LEVEL] = 1.38;
+        p[P_TERM_DENSITY] = 0.52;
         p[P_TERM_COUNT] = 20.0;
         p[P_VENT_LEVEL] = 0.86;
         p[P_VENT_RPM] = 21.0;
@@ -912,6 +917,8 @@ impl AetherShipEngine {
         p[P_INST_DISS] = 0.58;
         p[P_INST_BOW] = 0.72;
         p[P_INST_SUB] = 0.76;
+        p[P_FOREST_STORM] = 1.0;
+        p[P_SAMPLE_LEVEL] = 0.85;
 
         let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
         let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
@@ -921,7 +928,7 @@ impl AetherShipEngine {
 
         let objs = [
             // 0: Bridge 20-Panel Console Array (quiet 65 dB local electronics -> naturally fades out outside Bridge!)
-            ObjSpatial::new(0.50, 0.45, 0.17, 4.0,  65.0, 0.06, 0.18),
+            ObjSpatial::new(0.50, 0.45, 0.17, 6.5,  77.0, 0.07, 0.22),
             // 1: Spine Main Trunk Duct Blower (LOUDER recessed mono ceiling shaft!)
             ObjSpatial::mono_duct(0.50, 0.88, 0.48, 5.5,  86.0, 0.56, 0.42),
             // 2: Reactor Core & Engine Room Constant Hum (LOUD 108 dB cavernous powerplant!)
@@ -1063,6 +1070,7 @@ impl AetherShipEngine {
             gravity_fold: SingularityChoirEngine::new(s),
             bowed_rack: BowedMetalRack::new(s),
             forest: ForestSoundscape::new(s),
+            modular: AetherModularSynth::new(s),
             entity_sync_t: 0.0,
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
@@ -1327,7 +1335,7 @@ impl AetherShipEngine {
                 self.bowed_rack.set_param(0, base_spd * self.params[P_INST_SPEED]);
                 self.bowed_rack.trigger(vel, self.params[P_COL_DAMAGE].max(0.45));
             }
-            40..=47 => { // 40..47: Alien Magical & Dark Forest Events!
+            40..=51 => { // 40..51: Forest Birds, Animals, Weather & 4 Huge Alien Leviathans!
                 self.forest.trigger((kind - 40) as u8, vel);
             }
             _ => {}
@@ -1413,7 +1421,9 @@ impl AetherShipEngine {
         let dt = 1.0 / sr;
         let block_dt = n as f32 * dt;
 
-        let is_forest = self.params[P_SCENE_MODE] >= 0.5;
+        let scene_mode = self.params[P_SCENE_MODE].round() as u32;
+        let is_forest = scene_mode == 1;
+        let is_studio = scene_mode == 2;
         let booth_mix = self.params[P_BOOTH_MIX];
         let space_mix = self.params[P_SPACE_MIX];
         let metal_mix = if is_forest { self.params[P_METAL_MIX] * 0.28 } else { self.params[P_METAL_MIX] };
@@ -1423,12 +1433,33 @@ impl AetherShipEngine {
         let agc_str = clamp(self.params[P_AGC_STRENGTH], 0.0, 1.0);
         let master_vol = clamp(self.params[P_MASTER_VOL], 0.0, 1.4);
 
-        let fdn_fb = if is_forest {
+        let fdn_fb = if is_studio {
+            // PHASE-PLANT MODULAR SYNTH LAB (studio.html): 4-Layer Cross-FM + Real Sample/Granular + Auto-Tune + Bode FreqShifter + Modular Delay + Shared Shimmer Reverb & 3-Band Auto-Mixer!
+            for i in 0..n {
+                let (dl, dr, wl, wr) = self.modular.tick();
+                self.dry_buf_l[i] = dl;
+                self.dry_buf_r[i] = dr;
+                self.booth_in_l[i] = wl * 0.55;
+                self.booth_in_r[i] = wr * 0.55;
+                self.room_in_l[i]  = wl * 1.05;
+                self.room_in_r[i]  = wr * 1.05;
+                self.far_in_l[i]   = wl * 0.45;
+                self.far_in_r[i]   = wr * 0.45;
+                self.body_in_l[i]  = dl * 0.25;
+                self.body_in_r[i]  = dr * 0.25;
+                self.metal_in_buf[i] = (wl + wr) * 0.18;
+                self.bed_buf_l[i]  = dl * 0.5;
+                self.bed_buf_r[i]  = dr * 0.5;
+            }
+            self.cur_rt60 = 1.95;
+            self.sm_rt60 = 1.95;
+            0.78
+        } else if is_forest {
             let blk_slew = 1.0 - (-block_dt / 0.14).exp();
             self.forest.process_block(
                 n, self.px, self.pz, self.pyaw,
                 self.params[P_FOREST_WIND], self.params[P_FOREST_RIVER],
-                self.params[P_FOREST_MAGIC], self.params[P_FOREST_DARK], self.params[P_FOREST_ANIMALS],
+                self.params[P_FOREST_MAGIC], self.params[P_FOREST_DARK], self.params[P_FOREST_ANIMALS], self.params[P_RAIN_LEVEL], self.params[P_FOREST_STORM] >= 0.5,
                 self.params[P_MUSIC_ON] >= 0.5, self.params[P_MUSIC_LEVEL],
                 self.params[P_PROG].round() as usize, self.params[P_BPM],
                 &mut self.dry_buf_l[..n], &mut self.dry_buf_r[..n],
@@ -1439,7 +1470,8 @@ impl AetherShipEngine {
             );
             // Also allow triggering the 10 Bowed-Metal / World-Tree instruments & Gravity Fold inside Forest!
             for i in 0..n {
-                let extra = self.bowed_rack.tick(sr) * 1.1 + self.gravity_fold.tick() * 1.25;
+                let samp_env = if self.modular.sampler.len > 64 { self.modular.sampler.tick(1.0, 0.0, 0.12, 0.0) * self.params[P_SAMPLE_LEVEL] * 0.85 } else { 0.0 };
+                let extra = self.bowed_rack.tick(sr) * 1.1 + self.gravity_fold.tick() * 1.25 + samp_env;
                 if extra != 0.0 {
                     self.booth_in_l[i] += extra * 0.45;
                     self.booth_in_r[i] += extra * 0.45;
@@ -1754,8 +1786,8 @@ impl AetherShipEngine {
             {
                 let o = &mut self.objs[0];
                 o.smooth_step(slew);
-                let tl = self.term_l[i];
-                let tr = self.term_r[i];
+                let tl = self.term_l[i] * 2.45;
+                let tr = self.term_r[i] * 2.45;
                 dry_l   += tl * o.direct_g;
                 dry_r   += tr * o.direct_g;
                 booth_l += tl * o.booth_g;
@@ -2198,6 +2230,14 @@ fn eng() -> &'static mut AetherShipEngine {
 #[no_mangle] pub extern "C" fn aether_active_terminals() -> u32 { eng().terminals.active_count }
 #[no_mangle] pub extern "C" fn aether_cur_rt60() -> f32 { eng().cur_rt60 }
 #[no_mangle] pub extern "C" fn aether_entities_ptr() -> *const f32 { eng().entity_xy.as_ptr() }
+#[no_mangle] pub extern "C" fn aether_sample_buf_ptr() -> *mut f32 { eng().modular.sampler.buf.as_mut_ptr() }
+#[no_mangle] pub extern "C" fn aether_sample_set_len(n: u32) { eng().modular.sampler.set_len(n as usize); }
+#[no_mangle] pub extern "C" fn aether_synth_param(idx: u32, val: f32) {
+    let i = idx as usize;
+    if i < modular_synth::NUM_SYNTH_PARAMS && val.is_finite() { eng().modular.p[i] = val; }
+}
+#[no_mangle] pub extern "C" fn aether_synth_note_on(midi: f32) { eng().modular.note_on(midi); }
+#[no_mangle] pub extern "C" fn aether_synth_note_off() { eng().modular.note_off(); }
 
 #[cfg(test)]
 mod tests {
@@ -2546,5 +2586,50 @@ mod tests {
         assert!(rms > 0.08, "Forest too quiet: rms={rms}");
         assert!(max_peak <= 0.92, "Forest clipped: max_peak={max_peak}");
         assert!(us_per_block < 1600.0, "Forest too slow: {us_per_block:.1} us/block");
+    }
+
+    #[test]
+    fn phase_plant_modular_synth_autotune_freqshift_sampler_and_huge_aliens() {
+        let mut e = AetherShipEngine::new(48000.0);
+        // Load a real synthetic 0.5s audio buffer into the WASM Sample/Granular Loader!
+        for i in 0..24000 {
+            e.modular.sampler.buf[i] = (TAU * 220.0 * (i as f32 / 48000.0)).sin() * 0.5;
+        }
+        e.modular.sampler.set_len(24000);
+        // Switch to Modular Synth Lab (mode 2) with Cross-FM + Granular + Auto-Tune + Bode FreqShifter (-85 Hz) + Delay!
+        e.params[P_SCENE_MODE] = 2.0;
+        e.modular.p[37] = 0.75; // Auto-Tune ON!
+        e.modular.p[40] = -85.0; // Bode Frequency Shifter -85 Hz!
+        e.modular.p[41] = 0.70;
+        e.modular.note_on(45.0);
+        let t0 = Instant::now();
+        let mut pk = 0.0f32;
+        for _ in 0..200 {
+            e.process(128);
+            for i in 0..128 {
+                let l = e.out_l[i]; let r = e.out_r[i];
+                assert!(l.is_finite() && r.is_finite());
+                pk = pk.max(l.abs().max(r.abs()));
+            }
+        }
+        let us = (t0.elapsed().as_secs_f64() * 1e6) / 200.0;
+        println!("MODULAR SYNTH LAB PERF (Cross-FM + Granular Sampler + Auto-Tune + Bode FreqShifter + Delay + 3x FFT): {us:.1} us/block | peak={pk:.3}");
+        assert!(pk > 0.12 && pk <= 0.92, "Modular synth bad peak: {pk}");
+        assert!(us < 1200.0, "Modular synth too slow: {us:.1} us");
+
+        // Also test all 4 Huge Non-Tonal Alien Leviathans (triggers 48..51) + Rain toggle in Forest!
+        e.params[P_SCENE_MODE] = 1.0;
+        e.params[P_RAIN_LEVEL] = 0.90;
+        for k in 48..=51 { e.trigger(k, 1.1); }
+        let mut apk = 0.0f32;
+        for _ in 0..120 {
+            e.process(128);
+            for i in 0..128 {
+                assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                apk = apk.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+            }
+        }
+        println!("HUGE ALIEN LEVIATHANS + RAIN TEST OK | peak={apk:.3}");
+        assert!(apk > 0.15 && apk <= 0.92);
     }
 }

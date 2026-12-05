@@ -129,6 +129,31 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         case 'panel':
           if (w.aether_trigger_panel) w.aether_trigger_panel(m.idx | 0);
           break;
+        case 'synth_param':
+          if (w.aether_synth_param && Number.isFinite(+m.val)) w.aether_synth_param(m.idx | 0, +m.val);
+          break;
+        case 'synth_params':
+          if (w.aether_synth_param) {
+            for (let i = 0; i < m.list.length; i++) w.aether_synth_param(m.list[i][0] | 0, +m.list[i][1]);
+          }
+          break;
+        case 'note_on':
+          if (w.aether_synth_note_on) w.aether_synth_note_on(+m.midi);
+          break;
+        case 'note_off':
+          if (w.aether_synth_note_off) w.aether_synth_note_off();
+          break;
+        case 'load_sample':
+          if (w.aether_sample_buf_ptr && w.aether_sample_set_len && m.pcm) {
+            const ptr = w.aether_sample_buf_ptr();
+            const maxN = 480000;
+            const n = Math.min(maxN, m.pcm.length);
+            const dst = new Float32Array(this.mem.buffer, ptr, n);
+            dst.set(m.pcm.subarray(0, n));
+            w.aether_sample_set_len(n);
+            this.port.postMessage({ type: 'sample_loaded', frames: n });
+          }
+          break;
       }
     } catch (err) {
       this.reportError('applyMsg:' + m.type, err);

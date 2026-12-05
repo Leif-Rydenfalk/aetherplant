@@ -112,7 +112,8 @@
       <span class="sub-id" id="statusBadge">STANDBY · RUST/WASM</span>
     </div>
     <div class="hdr-right">
-      <a class="nav-btn" href="ship.html?v=2">🚀 Spacegame Demo</a>
+      <a class="nav-btn" href="ship.html">🚀 Spacegame</a>
+      <a class="nav-btn" href="studio.html" style="color:#bae6fd;border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.12)">🎛 Synth Lab</a>
       <button id="btnView3D" class="active">3D</button>
       <button id="btnView2D">2D</button>
       <button id="btnStart" class="primary">▶ ENTER FOREST</button>
@@ -131,7 +132,12 @@
           <button class="biome-btn" data-b="5">06 Monolith</button>
         </div>
         <div class="btn-row">
-          <button id="btnMusicQuick" class="active">🎻 Forest Music: ON</button>
+          <button id="btnWindTog" class="active">💨 Wind: ON</button>
+          <button id="btnRainTog">🌧 Rain: OFF</button>
+          <button id="btnStormTog" class="active">⛈ Storm: ON</button>
+          <button id="btnLoadForestSample" style="border-color:rgba(52,211,153,0.55);color:#a7f3d0">📁 Load Real Sample</button>
+          <input type="file" id="forestSampleIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" style="display:none" />
+          <button id="btnMusicQuick">🎻 Global Soundtrack: OFF</button>
         </div>
       </div>
 
@@ -147,21 +153,25 @@
           </div>
         </div>
         <div class="hud-bottom">
-          <div class="hud-hint">WASD / DRAG 🧙 TO EXPLORE 180×180m ALIEN WOODLAND · KEYS 1–8 MAGICAL &amp; CREATURE SOUNDS</div>
+          <div class="hud-hint">WASD / DRAG 🧙 TO EXPLORE 180×180m ALIEN WOODLAND · KEYS 1–8 NATURE · 9/0/-/= HUGE ALIEN LEVIATHANS</div>
           <div class="toast" id="toast">ENCHANTED &amp; DARK FOREST STANDBY</div>
         </div>
       </div>
 
       <div class="events-bar">
         <div class="btn-row">
-          <button class="trig magic" data-trig="40">[1] ✨ Fairy Chimes</button>
-          <button class="trig magic" data-trig="41">[2] 🔮 Ley-Line Portal</button>
-          <button class="trig nature" data-trig="42">[3] 🌿 World-Tree Groan</button>
-          <button class="trig magic" data-trig="43">[4] ⚡ Biotic Thunder</button>
-          <button class="trig dark" data-trig="44">[5] 🌑 Shadow Terror</button>
-          <button class="trig nature" data-trig="45">[6] 🦋 Sky-Moth</button>
-          <button class="trig nature" data-trig="46">[7] 🦌 Astral Stag</button>
+          <button class="trig nature" data-trig="40">[1] 🐦 Songbird</button>
+          <button class="trig magic" data-trig="41">[2] 🦉 Night Owl</button>
+          <button class="trig nature" data-trig="42">[3] 🌿 Tree Creak</button>
+          <button class="trig magic" data-trig="43">[4] ⚡ Thunder</button>
+          <button class="trig dark" data-trig="44">[5] 🐦‍⬛ Raven</button>
+          <button class="trig nature" data-trig="45">[6] 🪶 Wings</button>
+          <button class="trig nature" data-trig="46">[7] 🦌 Stag</button>
           <button class="trig dark" data-trig="47">[8] 👾 Night-Beast</button>
+          <button class="trig dark" data-trig="48">[9] 🦑 40m Leviathan</button>
+          <button class="trig dark" data-trig="49">[0] 🦂 Insectoid Swarm</button>
+          <button class="trig dark" data-trig="50">[-] 🦕 Sky-Leviathan</button>
+          <button class="trig dark" data-trig="51">[=] 👁 Stalker Breath</button>
         </div>
       </div>
 
@@ -214,28 +224,36 @@
 
       <div class="tab-body" id="tab-amb">
         <div class="card">
-          <h3>3D Alien Forest Layers <span>180×180m continuous mix</span></h3>
-          <div class="row"><label>🍃 Canopy Wind &amp; Leaves</label><input type="range" data-p="73" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="73">0.92</span></div>
-          <div class="row"><label>🌊 Singing River &amp; Falls</label><input type="range" data-p="74" min="0" max="1.5" step="0.01" value="0.95" /><span class="val" data-v="74">0.95</span></div>
-          <div class="row"><label>✨ Magic Chimes &amp; Ley-Lines</label><input type="range" data-p="75" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="75">0.96</span></div>
-          <div class="row"><label>🌑 Dark Creepy Shadow-Bog</label><input type="range" data-p="76" min="0" max="1.5" step="0.01" value="0.62" /><span class="val" data-v="76">0.62</span></div>
-          <div class="row"><label>🦋 Alien Animals &amp; Frogs</label><input type="range" data-p="77" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="77">0.96</span></div>
+          <h3>3D Alien Forest &amp; Weather Layers <span>180×180m · zero clean tones</span></h3>
+          <div class="row"><label>💨 Canopy Wind &amp; Leaves</label><input type="range" data-p="73" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="73">0.92</span></div>
+          <div class="row"><label>🌊 Clean Water &amp; River</label><input type="range" data-p="74" min="0" max="1.5" step="0.01" value="0.95" /><span class="val" data-v="74">0.95</span></div>
+          <div class="row"><label>🌧 Rain on Canopy Leaves</label><input type="range" data-p="49" min="0" max="1.5" step="0.01" value="0.00" /><span class="val" data-v="49">0.00</span></div>
+          <div class="row"><label>⛈ Storm &amp; Thunder</label><input type="range" data-p="84" min="0" max="1.0" step="1" value="1" /><span class="val" data-v="84">1.00</span></div>
+          <div class="row"><label>✨ Forest Shimmer &amp; Spores</label><input type="range" data-p="75" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="75">0.96</span></div>
+          <div class="row"><label>🌑 Dark Creepy Shadow-Bog</label><input type="range" data-p="76" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="76">0.96</span></div>
+          <div class="row"><label>🦋 Birds, Frogs &amp; Huge Aliens</label><input type="range" data-p="77" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="77">0.96</span></div>
+        </div>
+        <div class="card vi">
+          <h3>Real Audio Sample Layer (WAV/MP3) <span>blends with 3D reverb</span></h3>
+          <div class="row"><label>🎙 Loaded Sample Vol</label><input type="range" data-p="85" min="0" max="1.5" step="0.01" value="0.85" /><span class="val" data-v="85">0.85</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px">
+            <span id="forestSampleLabel" style="font-family:var(--mono);font-size:10px;color:var(--muted)">No sample loaded (drop real rain/river/weather audio)</span>
+            <button id="btnLoadForestSample2">📁 Load Audio</button>
+          </div>
         </div>
       </div>
 
       <div class="tab-body" id="tab-music">
         <div class="card vi">
-          <h3>Enchanted Forest Music Player <span>procedural Rust synth</span></h3>
+          <h3>Optional Global Forest Soundtrack <span>OFF by default · ambient first</span></h3>
           <div class="inline-2">
-            <button id="btnMusicOn" class="active">Music: ON</button>
-            <select id="selStyle">
-              <option value="0">Ethereal Fairy-Harp &amp; Glass-Flute</option>
-              <option value="1">Dark Creepy Forest Nocturne</option>
-              <option value="2">Bioluminescent 360° Symphony</option>
+            <button id="btnMusicOn">Soundtrack: OFF</button>
+            <select id="selStyle" disabled>
+              <option value="0">Global Dark Magical Forest Score (Single Track)</option>
             </select>
           </div>
-          <div class="row"><label>Forest Music Master</label><input type="range" data-p="13" min="0" max="1.4" step="0.01" value="0.82" /><span class="val" data-v="13">0.82</span></div>
-          <div class="row"><label>Tempo (BPM)</label><input type="range" data-p="15" min="50" max="126" step="1" value="76" /><span class="val" data-v="15">76</span></div>
+          <div class="row"><label>Global Soundtrack Vol</label><input type="range" data-p="13" min="0" max="1.4" step="0.01" value="0.58" /><span class="val" data-v="13">0.58</span></div>
+          <div class="row"><label>Score Drift (BPM)</label><input type="range" data-p="15" min="48" max="96" step="1" value="62" /><span class="val" data-v="15">62</span></div>
         </div>
       </div>
 
@@ -267,7 +285,8 @@
   const BIOME_NAMES = ['GLADE', 'CANOPY', 'RIVER', 'CAVERN', 'SHADOW-BOG', 'MONOLITH'];
 
   const state = {
-    running: false, mode3D: true, musicOn: true,
+    running: false, mode3D: true, musicOn: false,
+    windOn: true, rainOn: false, stormOn: true,
     player: { x: 0.34, y: 0.48, z: 0.36, yaw: 0 },
     moth: { x: 0.24, z: 0.24 }, beast: { x: 0.82, z: 0.62 },
     telem: { curRoom: 0, curRt60: 1.72, rms: 0, peak: 0, irEnv: new Float32Array(64), roomWeights: new Float32Array([1,0,0,0,0,0]) },
@@ -301,7 +320,7 @@
     for (const id of ['btnMusicOn', 'btnMusicQuick']) {
       const el = document.getElementById(id);
       el.classList.toggle('active', state.musicOn);
-      el.textContent = (id === 'btnMusicQuick' ? '🎻 Forest ' : '') + (state.musicOn ? 'Music: ON' : 'Music: OFF');
+      el.textContent = (id === 'btnMusicQuick' ? '🎻 Global ' : '') + (state.musicOn ? 'Soundtrack: ON' : 'Soundtrack: OFF');
     }
   }
 
@@ -330,8 +349,8 @@
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=69_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=69_' + ts),
+      fetch('aether_ship.wasm?v=73_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=73_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
@@ -343,6 +362,10 @@
       if (m.type === 'ready') {
         badge.textContent = `ONLINE · ${m.sampleRate} HZ`; badge.className = 'sub-id live'; dot.classList.add('on');
         pushAllParams();
+      } else if (m.type === 'sample_loaded') {
+        const secs = (m.frames / (audioCtx ? audioCtx.sampleRate : 48000)).toFixed(2);
+        document.getElementById('forestSampleLabel').textContent = `✅ LIVE SAMPLE (${secs}s) blended into 3D Forest!`;
+        document.getElementById('toast').textContent = `REAL AUDIO SAMPLE LOADED (${secs}s) — BLENDED INTO 3D FOREST`;
       } else if (m.type === 'telem') {
         state.telem = m;
         if (m.entities && m.entities.length >= 4) {
@@ -392,6 +415,43 @@
   const togM = () => { state.musicOn = !state.musicOn; syncMusicBtns(); setParam(12, state.musicOn ? 1 : 0, false); };
   document.getElementById('btnMusicOn').addEventListener('click', togM);
   document.getElementById('btnMusicQuick').addEventListener('click', togM);
+
+  function syncWeatherBtns() {
+    const bw = document.getElementById('btnWindTog'), br = document.getElementById('btnRainTog'), bs = document.getElementById('btnStormTog');
+    bw.classList.toggle('active', state.windOn); bw.textContent = state.windOn ? '💨 Wind: ON' : '💨 Wind: OFF';
+    br.classList.toggle('active', state.rainOn); br.textContent = state.rainOn ? '🌧 Rain: ON' : '🌧 Rain: OFF';
+    bs.classList.toggle('active', state.stormOn); bs.textContent = state.stormOn ? '⛈ Storm: ON' : '⛈ Storm: OFF';
+  }
+  document.getElementById('btnWindTog').addEventListener('click', () => {
+    state.windOn = !state.windOn; syncWeatherBtns(); setParam(73, state.windOn ? 0.96 : 0.0, true);
+  });
+  document.getElementById('btnRainTog').addEventListener('click', () => {
+    state.rainOn = !state.rainOn; syncWeatherBtns(); setParam(49, state.rainOn ? 0.98 : 0.0, true);
+  });
+  document.getElementById('btnStormTog').addEventListener('click', () => {
+    state.stormOn = !state.stormOn; syncWeatherBtns(); setParam(84, state.stormOn ? 1.0 : 0.0, true);
+  });
+
+  async function loadForestAudio(file) {
+    if (!file) return;
+    if (!audioCtx) await startEngine();
+    document.getElementById('forestSampleLabel').textContent = `Decoding ${file.name}…`;
+    const arr = await file.arrayBuffer();
+    const decoded = await audioCtx.decodeAudioData(arr);
+    const maxN = Math.min(480000, decoded.length);
+    const mono = new Float32Array(maxN);
+    const chs = decoded.numberOfChannels;
+    for (let c = 0; c < chs; c++) {
+      const data = decoded.getChannelData(c);
+      const gain = 1.0 / chs;
+      for (let i = 0; i < maxN; i++) mono[i] += data[i] * gain;
+    }
+    if (workletNode) workletNode.port.postMessage({ type: 'load_sample', pcm: mono }, [mono.buffer]);
+  }
+  const fSampleIn = document.getElementById('forestSampleIn');
+  document.getElementById('btnLoadForestSample').addEventListener('click', () => fSampleIn.click());
+  document.getElementById('btnLoadForestSample2').addEventListener('click', () => fSampleIn.click());
+  fSampleIn.addEventListener('change', (e) => { if (e.target.files[0]) loadForestAudio(e.target.files[0]); });
   document.getElementById('btnView3D').addEventListener('click', () => { state.mode3D = true; btnView3D.classList.add('active'); btnView2D.classList.remove('active'); setParam(30, 1, false); });
   document.getElementById('btnView2D').addEventListener('click', () => { state.mode3D = false; btnView2D.classList.add('active'); btnView3D.classList.remove('active'); setParam(30, 0, false); });
   document.querySelectorAll('[data-trig]').forEach((b) => b.addEventListener('click', () => fireTrigger(parseInt(b.dataset.trig, 10))));
@@ -401,12 +461,12 @@
   }));
 
   const PRESETS = {
-    dawn:      { b: 0, style: 0, music: 1, p: { 73: 0.90, 74: 0.72, 75: 1.15, 76: 0.18, 77: 1.05, 13: 0.85, 15: 74, 37: 0.48 } },
-    shadowBog: { b: 4, style: 1, music: 1, p: { 73: 0.85, 74: 0.55, 75: 0.35, 76: 1.38, 77: 0.95, 13: 0.78, 15: 62, 37: 0.24 } },
-    monolith:  { b: 5, style: 0, music: 1, p: { 73: 0.70, 74: 0.50, 75: 1.35, 76: 0.55, 77: 0.65, 13: 0.75, 15: 66, 37: 0.65 } },
-    river:     { b: 2, style: 0, music: 0, p: { 73: 0.75, 74: 1.38, 75: 0.85, 76: 0.25, 77: 1.25, 13: 0.00, 15: 76, 37: 0.32 } },
-    symphony:  { b: 0, style: 2, music: 1, p: { 73: 0.70, 74: 0.80, 75: 1.00, 76: 0.30, 77: 0.85, 13: 1.08, 15: 86, 37: 0.52 } },
-    cavern:    { b: 3, style: 1, music: 1, p: { 73: 0.42, 74: 0.68, 75: 0.95, 76: 0.92, 77: 0.75, 13: 0.72, 15: 60, 37: 0.44 } },
+    dawn:      { b: 0, style: 0, music: 0, p: { 73: 0.96, 74: 0.78, 75: 1.15, 76: 0.58, 77: 1.08, 13: 0.58, 15: 62, 37: 0.44 } },
+    shadowBog: { b: 4, style: 0, music: 0, p: { 73: 0.92, 74: 0.58, 75: 0.52, 76: 1.42, 77: 1.05, 13: 0.58, 15: 60, 37: 0.28 } },
+    monolith:  { b: 5, style: 0, music: 0, p: { 73: 0.78, 74: 0.55, 75: 1.38, 76: 0.88, 77: 0.75, 13: 0.58, 15: 60, 37: 0.62 } },
+    river:     { b: 2, style: 0, music: 0, p: { 73: 0.80, 74: 1.38, 75: 0.85, 76: 0.45, 77: 1.25, 13: 0.58, 15: 62, 37: 0.34 } },
+    symphony:  { b: 0, style: 0, music: 1, p: { 73: 0.85, 74: 0.82, 75: 1.05, 76: 0.72, 77: 0.95, 13: 0.72, 15: 62, 37: 0.50 } },
+    cavern:    { b: 3, style: 0, music: 0, p: { 73: 0.50, 74: 0.72, 75: 0.95, 76: 1.15, 77: 0.85, 13: 0.58, 15: 60, 37: 0.42 } },
   };
   document.querySelectorAll('[data-preset]').forEach((btn) => btn.addEventListener('click', () => {
     if (!state.running) startEngine();
@@ -423,7 +483,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     state.keys[e.key.toLowerCase()] = true;
-    const km = { '1': 40, '2': 41, '3': 42, '4': 43, '5': 44, '6': 45, '7': 46, '8': 47 };
+    const km = { '1': 40, '2': 41, '3': 42, '4': 43, '5': 44, '6': 45, '7': 46, '8': 47, '9': 48, '0': 49, '-': 50, '=': 51 };
     if (km[e.key]) fireTrigger(km[e.key]);
     if (e.key === ' ') { e.preventDefault(); startEngine(); }
   });

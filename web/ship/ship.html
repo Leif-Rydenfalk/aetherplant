@@ -270,6 +270,7 @@
     </div>
     <div class="hdr-right">
       <a href="forest.html" style="text-decoration:none;font-family:var(--mono);font-size:11px;font-weight:600;color:#a7f3d0;background:rgba(52,211,153,0.14);border:1px solid rgba(52,211,153,0.5);padding:5px 10px;border-radius:5px">🌲 Forest Demo</a>
+      <a href="studio.html" style="text-decoration:none;font-family:var(--mono);font-size:11px;font-weight:600;color:#bae6fd;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.5);padding:5px 10px;border-radius:5px">🎛 Synth Lab</a>
       <div class="seg">
         <button id="btnView3D" class="active">3D DECK</button>
         <button id="btnView2D">2D PLAN</button>
@@ -547,8 +548,8 @@
       <div class="tab-body" id="tab-panels">
         <div class="card">
           <h3>Bridge Console Ambience <span>tight studio reverb nearby</span></h3>
-          <div class="row"><label>Panel Volume</label><input type="range" data-p="0" min="0" max="1.5" step="0.01" value="0.96" /><span class="val" data-v="0">0.96</span></div>
-          <div class="row"><label>Calmness / Cadence</label><input type="range" data-p="1" min="0.05" max="1.4" step="0.01" value="0.34" /><span class="val" data-v="1">0.34</span></div>
+          <div class="row"><label>Panel Volume</label><input type="range" data-p="0" min="0" max="2.0" step="0.01" value="1.38" /><span class="val" data-v="0">1.38</span></div>
+          <div class="row"><label>Calmness / Cadence</label><input type="range" data-p="1" min="0.05" max="1.4" step="0.01" value="0.52" /><span class="val" data-v="1">0.52</span></div>
           <div class="row"><label>Active Panels</label><input type="range" data-p="2" min="1" max="20" step="1" value="20" /><span class="val" data-v="2">20</span></div>
         </div>
         <div class="card">
@@ -892,8 +893,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=69_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=69_' + ts),
+        fetch('aether_ship.wasm?v=73_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=73_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
