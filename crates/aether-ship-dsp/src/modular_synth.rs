@@ -22,6 +22,7 @@
 //!     Psychoacoustic Harmonic Exciter & Mono-Sub Phase Guard!
 
 use core::f32::consts::PI;
+use crate::plugins::{AutoTuneHarmonizer, KeyHarmonicResonator, SpectralBlurDiffuser, SpectralResonator16, SympatheticHarp12};
 
 const TAU: f32 = 2.0 * PI;
 pub const MAX_SAMPLE_FRAMES: usize = 480_000;
@@ -629,6 +630,11 @@ pub struct SnapinSlot {
     mat_body: MaterialBodySnapin,
     doppler: DopplerOrbitSnapin,
     freeze: SpectralFreezeSnapin,
+    key_res: KeyHarmonicResonator,
+    spec_res: SpectralResonator16,
+    harm_choir: AutoTuneHarmonizer,
+    spec_blur: SpectralBlurDiffuser,
+    symp_harp: SympatheticHarp12,
     ring_ph: f32,
     sh_cnt: f32, sh_l: f32, sh_r: f32,
     haas_buf: [f32; 2048], haas_w: usize,
@@ -653,6 +659,11 @@ impl SnapinSlot {
             mat_body: MaterialBodySnapin::default(),
             doppler: DopplerOrbitSnapin::new(),
             freeze: SpectralFreezeSnapin::new(),
+            key_res: KeyHarmonicResonator::new(sr),
+            spec_res: SpectralResonator16::new(sr),
+            harm_choir: AutoTuneHarmonizer::new(sr),
+            spec_blur: SpectralBlurDiffuser::new(sr),
+            symp_harp: SympatheticHarp12::new(sr),
             ring_ph: 0.0, sh_cnt: 0.0, sh_l: 0.0, sh_r: 0.0,
             haas_buf: [0.0; 2048], haas_w: 0,
             tilt_l: 0.0, tilt_r: 0.0,
@@ -660,7 +671,7 @@ impl SnapinSlot {
     }
 
     #[inline(always)]
-    fn process(&mut self, in_l: f32, in_r: f32, lorenz_x: f32, lorenz_y: f32, sr: f32) -> (f32, f32) {
+    fn process(&mut self, in_l: f32, in_r: f32, lorenz_x: f32, lorenz_y: f32, live_midi: f32, g_key: i32, g_scale: usize, sr: f32) -> (f32, f32) {
         if !self.enabled || self.kind == 0 || self.mix < 0.005 { return (in_l, in_r); }
         let m = clamp(self.mix, 0.0, 1.0);
         match self.kind {
@@ -738,6 +749,23 @@ impl SnapinSlot {
             17 => self.mat_body.process(in_l, in_r, self.p1, self.p2, self.p3.round() as u32, m, sr), // Physical Material Body!
             18 => self.doppler.process(in_l, in_r, self.p1, self.p2, self.p3.max(0.5), m, sr),       // 3D Doppler Orbit!
             19 => self.freeze.process(in_l, in_r, self.p1, self.p2, self.p3, m, sr),                  // Spectral Freeze!
+            21 => { // Key-Tracked 12-Band Harmonic Resonator (p1=Key -1=MIDI/0..11, p2=Decay, p3=Chord 0..7)
+                self.key_res.tick_inline(in_l, in_r, self.p1, self.p2, self.p3.round() as u32, live_midi, m)
+            }
+            22 => { // 16-Band Real-Time Spectral Resonator (p1=FundHz 0=MIDI, p2=Decay, p3=Stretch -0.45..0.45)
+                self.spec_res.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, live_midi, m)
+            }
+            23 => { // Auto-Tune 4-Voice Intelligent Key Harmonizer Choir (p1=ChoirAmt, p2=Key -1=Global, p3=Scale -1=Global)
+                let rk = if self.p2 < -0.5 { g_key } else { self.p2.round() as i32 };
+                let sc = if self.p3 < -0.5 { g_scale } else { self.p3.round() as usize };
+                self.harm_choir.tick_inline(in_l, in_r, self.p1, rk, sc, m)
+            }
+            24 => { // Spectral Pitch-Blur & Harmonic Diffuser (p1=Size, p2=Fb, p3=Mod)
+                self.spec_blur.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m)
+            }
+            25 => { // Sympathetic 12-String Harp Soundboard Resonator (p1=Key -1=MIDI, p2=Sustain, p3=Chord)
+                self.symp_harp.tick_inline(in_l, in_r, self.p1, self.p2, self.p3.round() as u32, live_midi, m)
+            }
             20 => { // BEYOND PHASE PLANT #4: Lorenz Strange-Attractor Audio Chaos Fold!
                 let drv = 1.0 + clamp(self.p1, 0.0, 1.0) * 4.5;
                 let warp = clamp(self.p2, 0.0, 1.0);
@@ -761,9 +789,9 @@ impl SnapinLane {
         Self { slots, gain: 1.0, pan: 0.0, mute: false, solo: false, peak: 0.0 }
     }
     #[inline(always)]
-    fn process(&mut self, mut l: f32, mut r: f32, lx: f32, ly: f32, sr: f32) -> (f32, f32) {
+    fn process(&mut self, mut l: f32, mut r: f32, lx: f32, ly: f32, lm: f32, gk: i32, gs: usize, sr: f32) -> (f32, f32) {
         for s in &mut self.slots {
-            let (nl, nr) = s.process(l, r, lx, ly, sr);
+            let (nl, nr) = s.process(l, r, lx, ly, lm, gk, gs, sr);
             l = nl; r = nr;
         }
         let ang = (clamp(self.pan, -1.0, 1.0) + 1.0) * 0.25 * PI;
@@ -859,6 +887,8 @@ impl AetherModularSynth {
         p[73] = 1.0; // Live Mic Gain
         p[74] = 0.28; // Psychoacoustic Exciter
         p[75] = 0.55; // Stereo Phase Guard (Mono-Sub)
+        p[76] = 0.0;  // Global Musical Root Key (C=0..B=11)
+        p[77] = 1.0;  // Global Musical Scale (0=Chrom,1=Minor,2=Major,3=Dor,4=Phr,5=Lyd,6=Pent)
 
         let mut wt_frames = vec![0.0f32; WT_TOTAL];
         for fr in 0..WT_FRAMES {
@@ -1242,7 +1272,9 @@ impl AetherModularSynth {
         for li in 0..NUM_LANES {
             if self.lanes[li].mute || (any_solo && !self.lanes[li].solo) { continue; }
             let mg = clamp(1.0 + md[17 + li] * 0.8, 0.0, 2.0);
-            let (ol, or) = self.lanes[li].process(inputs[li].0, inputs[li].1, lorenz_x, lorenz_y, sr);
+            let g_key = self.p[76].round() as i32;
+            let g_scale = self.p[77].round() as usize;
+            let (ol, or) = self.lanes[li].process(inputs[li].0, inputs[li].1, lorenz_x, lorenz_y, self.last_midi, g_key, g_scale, sr);
             xl += ol * mg; xr += or * mg;
         }
 

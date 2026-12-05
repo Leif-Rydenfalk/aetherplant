@@ -17,6 +17,7 @@ pub mod instruments;
 pub mod forest_scene;
 pub mod modular_synth;
 pub mod composer;
+pub mod plugins;
 use modular_synth::AetherModularSynth;
 use composer::ComposerEngine;
 use instruments::{BowedMetalRack, Instrument};
@@ -2840,5 +2841,58 @@ mod tests {
             us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), e.modular.mod_out[12], e.modular.mod_out[13], peak
         );
         assert!(peak > 0.08 && peak <= 0.99, "Unexpected peak: {}", peak);
+    }
+
+    #[test]
+    fn spectral_resonators_key_harmonic_autotune_harmonizer_and_plugin_host() {
+        // 1. Test General Modular PluginHost SDK with all 5 built-in Spectral/Harmonic plugins!
+        let mut host = plugins::PluginHost::new();
+        for id in [
+            "aether.key_harmonic_resonator",
+            "aether.spectral_resonator",
+            "aether.autotune_harmonizer",
+            "aether.spectral_blur",
+            "aether.sympathetic_harp",
+        ] {
+            let p = plugins::create_builtin_plugin(id, 48000.0).expect("missing builtin plugin");
+            host.add(p, 0.55);
+        }
+        host.set_key_context(2, 1, 50.0); // D Minor, MIDI D3
+        let mut h_peak = 0.0f32;
+        for i in 0..4800 {
+            let x = ((i as f32 * 0.031).sin() * 0.45) + if i % 400 < 8 { 0.35 } else { 0.0 };
+            let (l, r) = host.process(x, x * 0.9);
+            assert!(l.is_finite() && r.is_finite());
+            h_peak = h_peak.max(l.abs().max(r.abs()));
+        }
+        assert!(h_peak > 0.05, "PluginHost silent: {}", h_peak);
+
+        // 2. Test all 5 Spectral/Key Resonator Snapins (21..25) inside AetherModularSynth live!
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 2.0;
+        e.modular.p[48] = 1.0; // Multipass 3-Band Split
+        e.modular.p[76] = 2.0; // D root key
+        e.modular.p[77] = 4.0; // Phrygian Dark scale
+        e.modular.set_snapin(0, 0, 21, true, -1.0, 0.90, 2.0, 0.72); // Key-Tracked 12-Band Harmonic Resonator (Follow MIDI!)
+        e.modular.set_snapin(1, 0, 22, true, 0.0, 0.88, 0.15, 0.65); // 16-Band Spectral Resonator (Follow MIDI!)
+        e.modular.set_snapin(1, 1, 23, true, 0.80, -1.0, -1.0, 0.70);// Auto-Tune 4-Voice Key Harmonizer Choir!
+        e.modular.set_snapin(2, 0, 24, true, 0.60, 0.72, 0.45, 0.65);// Spectral Pitch-Blur Diffuser
+        e.modular.set_snapin(2, 1, 25, true, -1.0, 0.86, 4.0, 0.60); // Sympathetic 12-String Harp!
+        e.modular.note_on_mpe(50.0, 0.95, 0.5, 0.4);
+        let t0 = Instant::now();
+        let mut peak = 0.0f32;
+        for _ in 0..375 {
+            e.process(128);
+            for i in 0..128 {
+                assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                peak = peak.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+            }
+        }
+        let us = t0.elapsed().as_secs_f64() * 1e6 / 375.0;
+        println!(
+            "SPECTRAL RESONATORS + 4-VOICE AUTO-TUNE HARMONIZER + PLUGIN HOST PERF: {:.1} us/block ({:.1}% CPU, {:.2}x RT) | host_pk={:.3} | synth_pk={:.3}",
+            us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), h_peak, peak
+        );
+        assert!(peak > 0.08 && peak <= 0.99);
     }
 }

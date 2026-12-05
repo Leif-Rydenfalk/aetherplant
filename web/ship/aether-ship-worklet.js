@@ -17,6 +17,10 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     this.trackPosPtr = 0;
     this.modOutPtr = 0;
     this.extInPtr = 0;
+    this.customPluginFn = null;
+    this.customPluginEnabled = false;
+    this.customPluginState = {};
+    this.customPluginParams = [0.5, 0.5, 0.5, 0.5]; // p1, p2, p3, mix
     this.pendingMsgs = [];
     this.pendingPlayer = null; // Coalesce rapid pointermove events -> max 1 raytrace per block!
     this.lastPlayer = { x: 0.5, y: 0.48, z: 0.18, yaw: 0 };
@@ -177,6 +181,26 @@ class AetherShipWorklet extends AudioWorkletProcessor {
         case 'lane_set':
           if (w.aether_lane_set) w.aether_lane_set(m.lane | 0, +m.gain, +m.pan, m.mute ? 1 : 0, m.solo ? 1 : 0);
           break;
+        case 'load_custom_plugin':
+          try {
+            // Compile user/agent JS DSP plugin: function(l, r, st, p, sr) { return [outL, outR]; }
+            const fn = new Function('l', 'r', 'st', 'p', 'sr', m.code || 'return [l, r];');
+            this.customPluginState = {};
+            const test = fn(0, 0, this.customPluginState, this.customPluginParams, sampleRate);
+            if (!Array.isArray(test) || test.length < 2) throw new Error('Plugin must return [outL, outR]');
+            this.customPluginFn = fn;
+            this.customPluginEnabled = true;
+            this.port.postMessage({ type: 'plugin_status', ok: true, name: m.name || 'Custom Plugin' });
+          } catch (err) {
+            this.customPluginFn = null;
+            this.customPluginEnabled = false;
+            this.port.postMessage({ type: 'plugin_status', ok: false, error: err && err.message ? err.message : String(err) });
+          }
+          break;
+        case 'custom_plugin_params':
+          if (Array.isArray(m.params)) this.customPluginParams = m.params.map((x) => Number.isFinite(+x) ? +x : 0.5);
+          if (m.enabled != null) this.customPluginEnabled = !!m.enabled;
+          break;
         case 'load_sample':
           if (w.aether_sample_buf_ptr && w.aether_sample_set_len && m.pcm) {
             const ptr = w.aether_sample_buf_ptr();
@@ -312,11 +336,25 @@ class AetherShipWorklet extends AudioWorkletProcessor {
       let peak = 0;
       let sumSq = 0;
       let blockNans = 0;
+      const cpActive = this.customPluginEnabled && typeof this.customPluginFn === 'function';
+      const cpMix = cpActive ? Math.max(0, Math.min(1, this.customPluginParams[3] ?? 0.5)) : 0;
       for (let i = 0; i < n; i++) {
         let l = rustL[i];
         let r = rustR[i];
         if (!Number.isFinite(l)) { l = 0; blockNans++; }
         if (!Number.isFinite(r)) { r = 0; blockNans++; }
+        if (cpActive && cpMix > 0.005) {
+          try {
+            const res = this.customPluginFn(l, r, this.customPluginState, this.customPluginParams, sampleRate);
+            if (res && Number.isFinite(res[0]) && Number.isFinite(res[1])) {
+              l = Math.max(-1.0, Math.min(1.0, l * (1 - cpMix) + res[0] * cpMix));
+              r = Math.max(-1.0, Math.min(1.0, r * (1 - cpMix) + res[1] * cpMix));
+            }
+          } catch (err) {
+            this.customPluginEnabled = false;
+            this.port.postMessage({ type: 'plugin_status', ok: false, error: String(err) });
+          }
+        }
         outL[i] = l;
         outR[i] = r;
         const a = Math.max(Math.abs(l), Math.abs(r));

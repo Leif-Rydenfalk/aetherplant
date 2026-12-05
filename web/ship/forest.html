@@ -350,8 +350,8 @@
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=75_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=75_' + ts),
+      fetch('aether_ship.wasm?v=77_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=77_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });

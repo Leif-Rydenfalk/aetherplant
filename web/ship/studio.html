@@ -194,6 +194,15 @@
       <span class="badge" id="statusBadge">STANDBY · 8-VOICE MPE</span>
       <span class="badge midi" id="midiBadge">MIDI: READY</span>
       <span class="badge" id="cpuBadge">0 µs · 0/8 VOX</span>
+      <select data-sp="76" title="Global Musical Root Key" style="width:52px;padding:2px 4px;font-size:10px">
+        <option value="0" selected>KEY C</option><option value="1">C#</option><option value="2">D</option><option value="3">D#</option>
+        <option value="4">E</option><option value="5">F</option><option value="6">F#</option><option value="7">G</option>
+        <option value="8">G#</option><option value="9">A</option><option value="10">A#</option><option value="11">B</option>
+      </select>
+      <select data-sp="77" title="Global Musical Scale" style="width:88px;padding:2px 4px;font-size:10px">
+        <option value="0">Chromatic</option><option value="1" selected>Minor</option><option value="2">Major</option>
+        <option value="3">Dorian</option><option value="4">Phrygian</option><option value="5">Lydian</option><option value="6">Pentatonic</option>
+      </select>
     </div>
     <div class="hdr-right">
       <a class="nav-btn" href="ship.html">🚀 Ship</a>
@@ -366,11 +375,11 @@
       <div class="mod amber">
         <h2>PRO PHASE-PLANT + MULTIPASS PATCHES <span>instant labs</span></h2>
         <div class="preset-grid">
+          <button data-patch="spectralChoir">🎼 Key Spectral Resonator</button>
+          <button data-patch="vocalHarmonizer">🎤 4-Voice Auto-Tune Choir</button>
           <button data-patch="multipassBass">🔥 Multipass Disperser Bass</button>
           <button data-patch="leviathan">🦑 40m Huge Alien Leviathan</button>
           <button data-patch="msegGate">🌊 MSEG Trance Gate Choir</button>
-          <button data-patch="bowedHull">⚙️ Bowed Titanium Hull</button>
-          <button data-patch="autoChoir">🎤 Auto-Tuned Phrygian Choir</button>
           <button data-patch="combLaser">⚡ Comb + Disperser Laser</button>
           <button data-patch="rainCloud">🌧 Granular Weather Cloud</button>
           <button id="btnRandomize" class="vi">🎲 Randomize Pro Patch</button>
@@ -415,6 +424,29 @@
         <div class="row"><label>🎙 Live Mic Gain</label><input type="range" data-sp="73" min="0" max="2.5" step="0.05" value="1.00" /><span class="val" data-sv="73">1.00</span></div>
         <div class="row"><label>🔬 Harmonic Exciter</label><input type="range" data-sp="74" min="0" max="1" step="0.01" value="0.28" /><span class="val" data-sv="74">0.28</span></div>
         <div class="row"><label>🛡 Mono-Sub Guard</label><input type="range" data-sp="75" min="0" max="1" step="0.01" value="0.55" /><span class="val" data-sv="75">0.55</span></div>
+      </div>
+
+      <div class="mod cyan">
+        <h2>🧩 GENERAL PLUGIN BAY (LIVE CUSTOM DSP SDK) <span id="pluginStatus">IDLE · 48 kHz JS/WASM</span></h2>
+        <div class="tool-strip" style="margin-top:0">
+          <button class="mini vi" data-ptpl="tube">Warm Tube</button>
+          <button class="mini vi" data-ptpl="autopan">Stereo Auto-Pan</button>
+          <button class="mini vi" data-ptpl="suboct">Sub-Octaver</button>
+          <button class="mini vi" data-ptpl="ringglitch">Spectral Glitch</button>
+          <button id="btnPluginToggle" class="mini">Bypass: OFF</button>
+        </div>
+        <textarea id="pluginCode" spellcheck="false" style="width:100%;height:74px;background:#05080f;color:#bae6fd;border:1px solid var(--line);border-radius:4px;padding:5px;font-family:var(--mono);font-size:9.5px;line-height:1.35">// Custom Stereo DSP Plugin: inputs (l, r, st, p[p1,p2,p3,mix], sr) -> [outL, outR]
+const drv = 1 + p[0] * 8;
+const asym = p[1] * 0.25;
+return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) + Math.tanh(asym)];</textarea>
+        <div style="display:flex;gap:5px;margin:5px 0">
+          <button id="btnCompilePlugin" class="primary" style="flex:1;padding:4px 8px">⚡ Compile &amp; Load Plugin Live</button>
+          <button id="btnSavePlugin" class="mini">💾 .aetherplugin.json</button>
+        </div>
+        <div class="row"><label>Plugin Knob P1</label><input type="range" id="cp1" min="0" max="1" step="0.01" value="0.45" /><span class="val" id="vcp1">0.45</span></div>
+        <div class="row"><label>Plugin Knob P2</label><input type="range" id="cp2" min="0" max="1" step="0.01" value="0.50" /><span class="val" id="vcp2">0.50</span></div>
+        <div class="row"><label>Plugin Knob P3</label><input type="range" id="cp3" min="0" max="1" step="0.01" value="0.50" /><span class="val" id="vcp3">0.50</span></div>
+        <div class="row"><label>Plugin Wet Mix</label><input type="range" id="cpMix" min="0" max="1" step="0.01" value="0.65" /><span class="val" id="vcpMix">0.65</span></div>
       </div>
 
       <div class="mod violet">
@@ -489,6 +521,11 @@
     { id:18, name:'🪐 3D Doppler Orbit Space',   l1:'Rate', r1:[0.05,4,0.05],  d1:0.55, l2:'RadM',  r2:[1,16,0.2],     d2:6.0,  l3:'Dopp', r3:[0,1.5,0.05],  d3:1.0 },
     { id:19, name:'❄️ Spectral Freeze Shimmer',  l1:'Frz',  r1:[0,1,1],        d1:1,    l2:'Shim',  r2:[0,1,0.02],     d2:0.65, l3:'Drft', r3:[0,1,0.02],    d3:0.5 },
     { id:20, name:'🌪 Lorenz Chaos Warp',        l1:'Drv',  r1:[0,1,0.02],     d1:0.45, l2:'Warp',  r2:[0,1,0.02],     d2:0.65, l3:'—',    r3:[0,1,1],       d3:0 },
+    { id:21, name:'🎼 Key 12-Band Harmonic Res', l1:'Key',  r1:[-1,11,1],      d1:-1,   l2:'Dec',   r2:[0.1,0.99,0.01],d2:0.88, l3:'Chrd', r3:[0,7,1],       d3:2 },
+    { id:22, name:'🌈 16-Band Spectral Res',     l1:'Hz',   r1:[0,900,5],      d1:0,    l2:'Dec',   r2:[0.1,0.99,0.01],d2:0.86, l3:'Str',  r3:[-0.45,0.45,0.02],d3:0.08 },
+    { id:23, name:'🎤 Auto-Tune 4-Vox Choir',    l1:'Choir',r1:[0,1,0.02],     d1:0.82, l2:'Key',   r2:[-1,11,1],      d2:-1,   l3:'Scl',  r3:[-1,6,1],      d3:-1 },
+    { id:24, name:'🔮 Spectral Pitch-Blur',      l1:'Size', r1:[0.05,1,0.02],  d1:0.60, l2:'Fb',    r2:[0,0.9,0.02],   d2:0.72, l3:'Mod',  r3:[0,1,0.02],    d3:0.45 },
+    { id:25, name:'🧬 Sympathetic 12-String Harp',l1:'Key', r1:[-1,11,1],      d1:-1,   l2:'Sust',  r2:[0,1,0.02],     d2:0.86, l3:'Chrd', r3:[0,7,1],       d3:4 },
   ];
 
   // Init 8x256 Wavetable + 2x64 MSEG curves
@@ -532,6 +569,7 @@
   state.sp[60] = 0; state.sp[61] = 0; state.sp[62] = 1; state.sp[63] = 3.2;
   state.sp[64] = 0; state.sp[65] = 0; state.sp[66] = 0; state.sp[67] = 128; state.sp[68] = 5; state.sp[69] = 8; state.sp[70] = 0; state.sp[71] = 2;
   state.sp[72] = 1.2; state.sp[73] = 1.0; state.sp[74] = 0.28; state.sp[75] = 0.55;
+  state.sp[76] = 0; state.sp[77] = 1;
   state.sp[19] = 0.14; state.sp[25] = 0.28; state.sp[26] = 0.22; state.sp[27] = 2.4; state.sp[28] = 0.05; state.sp[29] = 0.1;
   state.sp[33] = 1.8; state.sp[36] = 1; state.sp[38] = 0.85; state.sp[42] = 340; state.sp[43] = 0.42; state.sp[44] = 0.65;
 
@@ -622,8 +660,8 @@
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=76_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=76_' + ts),
+      fetch('aether_ship.wasm?v=77_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=77_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
@@ -638,6 +676,10 @@
       } else if (m.type === 'sample_loaded') {
         const secs = (m.frames / (audioCtx ? audioCtx.sampleRate : 48000)).toFixed(2);
         document.getElementById('sampleInfo').innerHTML = `✅ LOADED SAMPLE (${secs}s)<small>${m.frames.toLocaleString()} frames routed to Lane ${Math.round(state.sp[62]) + 1}</small>`;
+      } else if (m.type === 'plugin_status') {
+        const ps = document.getElementById('pluginStatus');
+        ps.textContent = m.ok ? `✅ LIVE: ${m.name}` : `❌ ${m.error}`;
+        ps.style.color = m.ok ? '#34d399' : '#fb7185';
       } else if (m.type === 'telem') {
         if (m.modOut) state.modOut.set(m.modOut);
         document.getElementById('cpuBadge').textContent = `${Math.round(m.blockUs || 0)} µs · ${Math.round(state.modOut[8] || 0)}/8 VOX`;
@@ -981,8 +1023,61 @@
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
   dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('over'); if (e.dataTransfer.files[0]) loadAudioFile(e.dataTransfer.files[0]); });
 
+  // ---------------- GENERAL PLUGIN BAY (Live Custom JS/DSP SDK!) ----------------
+  const PLUGIN_TPLS = {
+    tube: `// Warm Asymmetric Tube Saturator (p[0]=Drive, p[1]=Bias)\nconst drv = 1 + p[0] * 8, asym = p[1] * 0.25;\nreturn [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) + Math.tanh(asym)];`,
+    autopan: `// Stereo Auto-Pan & Tremolo (p[0]=RateHz, p[1]=Depth)\nst.ph = ((st.ph || 0) + 6.28318 * (0.2 + p[0] * 10) / sr) % 6.28318;\nconst g = 0.5 + 0.5 * Math.sin(st.ph) * p[1];\nreturn [l * (1 - g * 0.8), r * (0.2 + g * 0.8)];`,
+    suboct: `// Analog Sub-Octave Flip-Flop Divider (p[0]=SubAmt, p[1]=Warmth)\nconst m = 0.5 * (l + r);\nif (m > 0 && (st.prev || 0) <= 0) st.flip = -(st.flip || 1);\nst.prev = m; st.lp = (st.lp || 0) + (0.04 + p[1] * 0.12) * ((st.flip || 1) * Math.abs(m) - (st.lp || 0));\nreturn [l + st.lp * p[0] * 1.4, r + st.lp * p[0] * 1.4];`,
+    ringglitch: `// Spectral Ring-Fold Glitch (p[0]=Freq, p[1]=Fold)\nst.ph = ((st.ph || 0) + 6.28318 * (40 + p[0] * 1600) / sr) % 6.28318;\nconst c = Math.sin(st.ph);\nreturn [Math.sin((l * c) * (1 + p[1] * 5)), Math.sin((r * Math.cos(st.ph)) * (1 + p[1] * 5))];`,
+  };
+  let cpEnabled = true;
+  const pushCp = () => {
+    const vals = ['cp1', 'cp2', 'cp3', 'cpMix'].map((id) => parseFloat(document.getElementById(id).value));
+    ['vcp1', 'vcp2', 'vcp3', 'vcpMix'].forEach((id, i) => { document.getElementById(id).textContent = vals[i].toFixed(2); });
+    sendWorklet({ type: 'custom_plugin_params', params: vals, enabled: cpEnabled });
+  };
+  ['cp1', 'cp2', 'cp3', 'cpMix'].forEach((id) => document.getElementById(id).addEventListener('input', pushCp));
+  document.querySelectorAll('[data-ptpl]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('pluginCode').value = PLUGIN_TPLS[b.dataset.ptpl];
+  }));
+  document.getElementById('btnCompilePlugin').addEventListener('click', async () => {
+    if (!state.running) await startEngine();
+    cpEnabled = true; document.getElementById('btnPluginToggle').textContent = 'Bypass: OFF';
+    pushCp();
+    sendWorklet({ type: 'load_custom_plugin', name: 'Custom DSP Plugin', code: document.getElementById('pluginCode').value });
+  });
+  document.getElementById('btnPluginToggle').addEventListener('click', () => {
+    cpEnabled = !cpEnabled;
+    document.getElementById('btnPluginToggle').textContent = cpEnabled ? 'Bypass: OFF' : 'Bypass: ON';
+    pushCp();
+  });
+  document.getElementById('btnSavePlugin').addEventListener('click', () => {
+    const obj = { format: 'aetherplant-plugin-v1', code: document.getElementById('pluginCode').value, params: ['cp1', 'cp2', 'cp3', 'cpMix'].map((id) => parseFloat(document.getElementById(id).value)) };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })); a.download = 'my-fx.aetherplugin.json'; a.click();
+  });
+
   // ---------------- Pro Phase-Plant + Multipass Factory Patches ----------------
   const PATCHES = {
+    spectralChoir: {
+      notes: [48], mp: 1,
+      sp: { 0:6, 1:0.85, 3:0.25, 4:3, 5:0.65, 6:0.25, 7:0, 8:2, 9:0.55, 10:0, 14:0.35, 15:0.38, 22:0.06, 23:2.2, 32:4800, 35:0.18, 37:0, 40:0, 41:0, 45:0.42, 46:1.05, 49:200, 50:2400, 76:0, 77:1 },
+      lanes: [
+        [{ kind:21, enabled:true, p1:-1, p2:0.92, p3:2, mix:0.80 }],
+        [{ kind:22, enabled:true, p1:0, p2:0.88, p3:0.12, mix:0.72 }, { kind:25, enabled:true, p1:-1, p2:0.88, p3:4, mix:0.55 }],
+        [{ kind:24, enabled:true, p1:0.65, p2:0.75, p3:0.5, mix:0.70 }, { kind:12, enabled:true, p1:1.65, p2:0.25, p3:0, mix:0.75 }],
+      ],
+      mods: [{ active:true, src:14, dst:10, amt:0.42 }, { active:true, src:2, dst:1, amt:0.55 }],
+    },
+    vocalHarmonizer: {
+      notes: [50], mp: 0,
+      sp: { 0:2, 1:0.78, 3:0.22, 4:2, 5:0.45, 6:0.12, 7:0, 8:1, 9:0.45, 10:0, 14:0.12, 15:0.08, 22:0.12, 23:1.4, 32:4200, 35:0.14, 37:0.75, 39:1, 40:0, 41:0, 45:0.38, 46:0.95, 73:1.4, 76:2, 77:1 },
+      lanes: [
+        [{ kind:23, enabled:true, p1:0.88, p2:-1, p3:-1, mix:0.88 }, { kind:21, enabled:true, p1:-1, p2:0.86, p3:2, mix:0.42 }],
+        [{ kind:25, enabled:true, p1:-1, p2:0.85, p3:4, mix:0.48 }],
+        [{ kind:24, enabled:true, p1:0.55, p2:0.68, p3:0.4, mix:0.55 }],
+      ],
+      mods: [{ active:true, src:0, dst:1, amt:0.25 }],
+    },
     multipassBass: {
       notes: [33], mp: 1,
       sp: { 0:4, 1:0.95, 3:0.32, 4:4, 5:0.45, 6:0.75, 7:0.15, 8:0, 9:0.72, 10:-12, 12:0.65, 13:0.45, 14:0.35, 15:0.12, 22:0.01, 23:0.8, 32:4800, 35:0.48, 37:0, 40:0, 41:0, 45:0.18, 46:0.45, 49:180, 50:2200, 51:1.5 },
