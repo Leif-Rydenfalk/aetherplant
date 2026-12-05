@@ -247,11 +247,13 @@
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
       <a class="nav-btn" href="orchestra.html" style="color:#fef08a;border-color:rgba(234,179,8,0.65);background:rgba(234,179,8,0.16)">🎻 Orchestra</a>
       <button id="btnMic" class="vi">🎙 Mic In: OFF</button>
-      <button id="btnRecWav" title="Record live stereo output directly to WAV">⏺ Rec WAV</button>
+      <button id="btnSaveCeCell" style="border-color:rgba(52,211,153,0.65);color:#a7f3d0" title="Save exact Synth + Version + Hall + Presets as .cell on leif@ce-net">💾 Save .cell</button>
+      <select id="selLoadCeCell" style="width:128px" title="Load .cell Instrument from leif@ce-net"><option value="">📂 ce-net .cell…</option></select>
+      <button id="btnRecWav" style="display:none">Rec WAV</button>
       <button id="btnAb" title="Compare Slot A vs Slot B">A/B: A</button>
-      <button id="btnExport">💾 Patch</button>
-      <button id="btnImport">📂 Load</button>
-      <input type="file" id="patchFileInput" accept=".json" style="display:none" />
+      <button id="btnExport">⬇ .cell</button>
+      <button id="btnImport">📂 File</button>
+      <input type="file" id="patchFileInput" accept=".json,.cell" style="display:none" />
       <button id="btnStart" class="primary">▶ POWER ON</button>
     </div>
   </header>
@@ -608,7 +610,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
             <option value="hold">🔒 Preset: Hold</option>
           </select>
         </div>
-        <div class="kbd-hint">Drag horizontally across keys to GLIDE · Esc cancels all notes · Hardware MIDI live!</div>
+        <div class="kbd-hint"><b>Ableton Keys:</b> A-L / W-P notes · Z/X Octave · C V B N M Scale Chords · Drag keys to GLIDE · Esc Stop All</div>
       </div>
       <div class="piano" id="piano"></div>
     </div>
@@ -649,7 +651,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   </div>
 </div>
 
-<script src="aether-presets.js?v=81"></script>
+<script src="aether-suite-core.js?v=82"></script>
+<script src="aether-presets.js?v=82"></script>
 <script>
 (() => {
   const MOD_SOURCES = ['LFO 1','LFO 2','MSEG 1','MSEG 2','Amp Env','Mod Env 2','Chaos S&H','Env Follower','Macro 1','Macro 2','Macro 3','Macro 4','Velocity','Keytrack','★ Lorenz X','★ Lorenz Y'];
@@ -2206,21 +2209,124 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     }
   });
 
-  const KEY_MAP = { z:0, s:1, x:2, d:3, c:4, v:5, g:6, b:7, h:8, n:9, j:10, m:11, q:12, '2':13, w:14, '3':15, e:16, r:17, '5':18, t:19, '6':20, y:21, '7':22, u:23 };
+  // ---------------- CE-NET .CELL PROFILE SAVE & LOAD + EXACT ABLETON KEYBOARD (Z/X, A-L/W-P, C-V-B-N-M) ----------------
+  const Suite = window.AetherSuite;
+  const SCALE_ID_MAP = ['minor', 'minor', 'major', 'dorian', 'phrygian', 'lydian', 'pentatonic'];
+  const activeCvbnmNotes = new Map();
+
+  async function refreshSynthCells() {
+    if (!Suite) return;
+    try {
+      const res = await Suite.CellClient.list();
+      const sel = document.getElementById('selLoadCeCell');
+      sel.innerHTML = `<option value="">📂 ce-net .cell (${res.count})…</option>` +
+        (res.cells || []).map((c) => `<option value="${c.id}">[${c.kind}] ${c.name}</option>`).join('');
+    } catch (_) {}
+  }
+  refreshSynthCells();
+
+  document.getElementById('btnSaveCeCell').addEventListener('click', async () => {
+    if (!Suite) return;
+    const defName = (document.getElementById('activePresetBadge')?.textContent || 'custom-synth').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    const name = prompt('Save exact Synth Patch + Engine Version + Hall IR as .cell on leif@ce-net:', defName);
+    if (!name) return;
+    const gen1 = Math.round(state.sp[0] || 0);
+    const bankKey = document.getElementById('selStudioBank')?.value || 'studio:piano';
+    const [bFolder, bKey] = bankKey.split(':');
+    const isReal = gen1 === 12;
+    const synthKind = gen1 === 14 ? 'rhodes' : gen1 === 13 ? 'cs80' : gen1 === 0 ? 'moog_sub' : 'cs80';
+    const cellObj = {
+      id: name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
+      schema: 'ce-net.music.cell/v1', kind: 'instrument', name, author: 'leif@ce-net',
+      engine_version: 'aetherplant-v82', source_app: 'studio',
+      instrument: {
+        type: isReal ? 'sample' : 'synth', bank: bFolder, key: bKey, synthKind,
+        sustain: isReal ? SUSTAIN_BANKS.has(bankKey) : true, release: state.sp[23] || 1.1,
+        pan: 0, vol: 0.9, glide_ms: state.sp[57] || 0, divisi: state.sp[80] || 0.45, vibrato: state.sp[79] || 0.25,
+        cutoff: state.sp[32] || 4200,
+      },
+      hall: { ir: curHallIrUrl, wet: parseFloat(document.getElementById('pHallWet')?.value || '0.42') },
+      orch_layer: curOrchLayer,
+      synth_patch: {
+        studioBank: isReal ? bankKey : '',
+        sp: Array.from(state.sp), ep: state.ep, wt: Array.from(wtFrames),
+        mseg: [Array.from(msegCurves[0]), Array.from(msegCurves[1])],
+        modSlots: state.modSlots, lanes: state.lanes,
+      },
+    };
+    await Suite.CellClient.save(cellObj);
+    document.getElementById('activePresetBadge').textContent = `✅ ${cellObj.id}.cell`;
+    refreshSynthCells();
+  });
+
+  document.getElementById('selLoadCeCell').addEventListener('change', async (e) => {
+    const id = e.target.value; if (!id || !Suite) return;
+    const res = await Suite.CellClient.load(id);
+    if (res.ok && res.cell) {
+      const c = res.cell;
+      if (c.synth_patch) {
+        const o = c.synth_patch;
+        if (Array.isArray(o.sp)) o.sp.forEach((v, i) => setSynthParam(i, v, true));
+        if (o.ep) for (const [k, v] of Object.entries(o.ep)) setEngineParam(parseInt(k, 10), v, true);
+        if (Array.isArray(o.wt)) { wtFrames.set(o.wt.slice(0, 2048)); sendWorklet({ type: 'wt_update', frames: wtFrames }); }
+        if (Array.isArray(o.mseg)) { msegCurves[0].set(o.mseg[0].slice(0, 64)); msegCurves[1].set(o.mseg[1].slice(0, 64)); sendWorklet({ type: 'mseg_update', idx: 0, points: msegCurves[0] }); sendWorklet({ type: 'mseg_update', idx: 1, points: msegCurves[1] }); }
+        if (Array.isArray(o.modSlots)) { state.modSlots = o.modSlots; renderModMatrix(); pushAllModSlots(); }
+        if (Array.isArray(o.lanes)) { state.lanes = o.lanes; renderLanes(); pushAllLanes(); }
+        if (o.studioBank) await loadStudioBankIntoWasm(o.studioBank, false);
+        syncMpBtn();
+      } else if (c.instrument) {
+        if (c.instrument.type === 'sample' && c.instrument.bank && c.instrument.key) {
+          await loadStudioBankIntoWasm(`${c.instrument.bank}:${c.instrument.key}`, true);
+        } else {
+          setSynthParam(0, c.instrument.synthKind === 'rhodes' ? 14 : 13, true);
+        }
+      }
+      if (c.hall && c.hall.ir !== undefined) {
+        document.getElementById('selHallIr').value = c.hall.ir;
+        await loadRealHallIr(c.hall.ir);
+      }
+      document.getElementById('activePresetBadge').textContent = `⚡ ${c.name.slice(0, 22)}`;
+    }
+    e.target.value = '';
+  });
+
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { cancelAllNotes(); return; }
+    if (e.key === 'Escape') { cancelAllNotes(); activeCvbnmNotes.clear(); return; }
     if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
-    if (k in KEY_MAP) {
+    if (k === 'z') { state.octave = Math.max(0, state.octave - 1); buildPiano(); return; }
+    if (k === 'x') { state.octave = Math.min(5, state.octave + 1); buildPiano(); return; }
+    const cvIdx = Suite ? Suite.CHORD_KEYS.indexOf(k) : -1;
+    if (cvIdx >= 0) {
       if (!state.running) startEngine();
-      const m = (state.octave + 1) * 12 + KEY_MAP[k];
+      const cvCfg = Suite.loadCvbnmConfig()[cvIdx];
+      const scId = SCALE_ID_MAP[Math.round(state.sp[77] || 1)] || 'minor';
+      const ch = Suite.buildScaleChord(Math.round(state.sp[76] || 0), scId, (state.octave + 1) * 12, cvCfg.deg, cvCfg.voicing);
+      ch.notes.forEach((m) => { state.heldNotes.add(m); triggerNoteAll(m, 0.85); });
+      activeCvbnmNotes.set(cvIdx, ch.notes);
+      refreshKeys();
+      return;
+    }
+    const ableMap = Suite ? Suite.ABLETON_NOTE_KEYS : {};
+    if (k in ableMap) {
+      if (!state.running) startEngine();
+      const m = (state.octave + 1) * 12 + ableMap[k];
       state.heldNotes.add(m); triggerNoteAll(m, 0.92); refreshKeys();
     }
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
-    if ((k in KEY_MAP) && !state.hold) {
-      const m = (state.octave + 1) * 12 + KEY_MAP[k];
+    const cvIdx = Suite ? Suite.CHORD_KEYS.indexOf(k) : -1;
+    if (cvIdx >= 0 && !state.hold) {
+      const notes = activeCvbnmNotes.get(cvIdx) || [];
+      notes.forEach((m) => { state.heldNotes.delete(m); releaseNoteAll(m); });
+      activeCvbnmNotes.delete(cvIdx);
+      refreshKeys();
+      return;
+    }
+    const ableMap = Suite ? Suite.ABLETON_NOTE_KEYS : {};
+    if ((k in ableMap) && !state.hold) {
+      const m = (state.octave + 1) * 12 + ableMap[k];
       state.heldNotes.delete(m); releaseNoteAll(m); refreshKeys();
     }
   });
