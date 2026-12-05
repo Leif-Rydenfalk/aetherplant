@@ -1,0 +1,70 @@
+{
+  "schema": "ce-dot/reproduce@1",
+  "cell": "aetherplant.daw",
+  "zero_touch_upstream": true,
+  "primary_mode": "native",
+  "fallback_chain": [
+    {
+      "step": 1,
+      "mode": "git+docker",
+      "requires": [
+        "git",
+        "docker"
+      ]
+    },
+    {
+      "step": 2,
+      "mode": "ce-net-snapshot",
+      "requires": [],
+      "archive": ".cell/snapshot.tar.gz"
+    },
+    {
+      "step": 3,
+      "mode": "remote-bind",
+      "requires": [],
+      "description": "Bind to healthy mesh peer when local device lacks hardware/OS requirements"
+    }
+  ],
+  "env_sha256": "7b344e814abbf58fa8b00cb1a5f6ddb3b8506efe4ac1b09b6cd29b59b1cf017b",
+  "git": {
+    "present": true,
+    "remote": "https://github.com/Leif-Rydenfalk/aetherplant.git",
+    "branch": "main",
+    "commit": "2d1d50abfd596e69a8423ff88bd7f774ba1a3cd1",
+    "subdir": "web/ship"
+  },
+  "docker": {
+    "present": false,
+    "dockerfile": "",
+    "compose_file": "",
+    "base_image": "",
+    "image_tag": "",
+    "exposed_ports": [],
+    "build_cmd": [],
+    "run_cmd": [],
+    "docker_available": true
+  },
+  "native": {
+    "runtime": "node",
+    "entrypoint": "aether-presets.js",
+    "install_cmd": [],
+    "serve_cmd": [
+      "ce-dot",
+      "serve",
+      "."
+    ],
+    "healthcheck": "GET /health"
+  },
+  "ce_net_snapshot": {
+    "archive_path": ".cell/snapshot.tar.gz",
+    "sha256": "",
+    "size_bytes": 0,
+    "requires_git": false,
+    "requires_docker": false
+  },
+  "ce_net_fallback": {
+    "source_dir": "/home/asdfghj/dev/aetherplant/web/ship",
+    "backward_compatible_cell_toml": false
+  },
+  "reproduce_sha256": "43db78138fa2fb5f2d024e92d5c7c07d9e4029c0eb96a07f344057fc74259fae"
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "ce-dot/apis@1",
+  "cell": "aetherplant.daw",
+  "bindings": [
+    {
+      "protocol": "ce-wire",
+      "via": "cell.dot@1",
+      "invoke_op": "Invoke",
+      "schema": "schemas/ce-wire.json",
+      "auth": "CallerContext(token)"
+    },
+    {
+      "protocol": "http/rest",
+      "base_path": "/ops",
+      "openapi": "/openapi.json",
+      "schema": "schemas/openapi.json",
+      "auth": "Authorization: Bearer <ce-dot-v1|ce-cap-v1|ce-oidc-v1>"
+    },
+    {
+      "protocol": "mcp",
+      "manifest_path": "/mcp.json",
+      "call_path": "/mcp/call",
+      "schema": "schemas/mcp.json",
+      "auth": "Authorization: Bearer <ce-dot-v1|ce-cap-v1|ce-oidc-v1>"
+    },
+    {
+      "protocol": "ui://",
+      "uri": "ui://aetherplant.daw",
+      "mount_url": "/ui",
+      "manifest_path": "/ui.json",
+      "mount_mode": "sandboxed-iframe",
+      "schema": "schemas/ui-props.json"
+    }
+  ]
+}

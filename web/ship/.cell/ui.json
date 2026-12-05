@@ -1,0 +1,78 @@
+{
+  "schema": "ce-dot/ui@1",
+  "capability": "ui.aetherplant.daw@1",
+  "uri": "ui://aetherplant.daw",
+  "title": "AETHERPLANT // ABLETON-STYLE SCORE COMPOSER &amp; CE-NET .CELL ORCHESTRATOR",
+  "framework": "static-html",
+  "mount_mode": "sandboxed-iframe",
+  "entry_html": "composer.html",
+  "mount_url": "/ui",
+  "props_schema": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "description": "Active authenticated tenant"
+      },
+      "token": {
+        "type": "string",
+        "description": "Scoped CallerContext bearer token"
+      },
+      "theme": {
+        "type": "string",
+        "enum": [
+          "light",
+          "dark"
+        ],
+        "default": "dark"
+      }
+    },
+    "additionalProperties": true
+  },
+  "events": [
+    "ce:ready",
+    "ce:action",
+    "ce:error",
+    "ce:ui_state"
+  ],
+  "ui_state_ops": [
+    "GetUiState",
+    "OpenTab",
+    "FocusNode",
+    "BranchNode",
+    "HighlightNode",
+    "GuideStep",
+    "JoinSession",
+    "SyncState"
+  ],
+  "cross_device_sync": true,
+  "backend_deps": [],
+  "targets": {
+    "ui_surfaces": [
+      "web",
+      "wasm",
+      "native-tauri",
+      "native-swift",
+      "native-kotlin",
+      "ios",
+      "android"
+    ],
+    "platforms": [
+      "linux",
+      "macos",
+      "windows",
+      "ios",
+      "android",
+      "web",
+      "edge"
+    ],
+    "arches": [
+      "x86_64",
+      "arm64",
+      "wasm32"
+    ],
+    "min_ram_mb": 32,
+    "gpu_required": false
+  },
+  "ui_sha256": "e7bc143d08854321026afc9d3a2255c1c214cf66bf4124e5a58d4e4c2fa10b9d"
+}

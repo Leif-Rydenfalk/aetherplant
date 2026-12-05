@@ -1,0 +1,180 @@
+{
+  "schema": "ce-dot/ce-wire@1",
+  "api": "aetherplant.daw",
+  "version": "0.1.0",
+  "capabilities": [
+    "aetherplant.daw"
+  ],
+  "ops": [
+    {
+      "id": 1,
+      "name": "describe_daw_capabilities",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:describe_daw_capabilities",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Return live `.cell/` DAW schema metadata, tenant identity, and counts of melodies, instruments & compositions."
+    },
+    {
+      "id": 2,
+      "name": "list_melodies",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:list_melodies",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "List all typed Melody assets (with 0-127 MIDI velocities) in the authenticated tenant's `.cell/` state."
+    },
+    {
+      "id": 3,
+      "name": "save_melody",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:save_melody",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Save a typed Melody asset (notes with 0-127 MIDI velocity, BPM, bars, scale) to `.cell/` state."
+    },
+    {
+      "id": 4,
+      "name": "get_melody",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:get_melody",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Load a single typed Melody asset by `id` from `.cell/` state."
+    },
+    {
+      "id": 5,
+      "name": "list_instruments",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:list_instruments",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "List all typed Instrument & Orchestra `.cell/` assets (Real Samples, Synths, Rust/WASM Phase-Plant patches)."
+    },
+    {
+      "id": 6,
+      "name": "save_instrument",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:save_instrument",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Save a typed Instrument or Orchestra configuration (with exact synth version, Hall IR & FX Rack) to `.cell/` state."
+    },
+    {
+      "id": 7,
+      "name": "get_instrument",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:get_instrument",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Load a typed Instrument or Orchestra asset by `id` from `.cell/` state."
+    },
+    {
+      "id": 8,
+      "name": "list_assets",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:list_assets",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "List all `.cell/` DAW assets across Melodies, Instruments, Orchestras, and Compositions (optional `kind` filter)."
+    },
+    {
+      "id": 9,
+      "name": "get_asset",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:get_asset",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Load any typed `.cell/` DAW asset by `id` (searches melody, instrument, orchestra, composition)."
+    },
+    {
+      "id": 10,
+      "name": "delete_asset",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:delete_asset",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Delete a typed `.cell/` DAW asset by `id` from the authenticated tenant's state."
+    },
+    {
+      "id": 11,
+      "name": "get_composition",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:get_composition",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Get a multi-track Composition (defaults to the live shared `active` Composer project)."
+    },
+    {
+      "id": 12,
+      "name": "save_composition",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:save_composition",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "Save a multi-track Composition (defaults to `active` Composer project) with exact instruments, FX Rack & 0-127 MIDI."
+    },
+    {
+      "id": 13,
+      "name": "add_track_to_composition",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:add_track_to_composition",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "summary": "1-Click Distributed DAW Op: append an Instrument + Melody track to the shared Composition (`active` by default)."
+    }
+  ],
+  "schema_sha256": "3772a2964adf8f05cf0f6207d0d1722f6e61b6b45c5e19ec01fceb44f64bc3b2"
+}

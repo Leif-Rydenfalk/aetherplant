@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "Active authenticated tenant"
+    },
+    "token": {
+      "type": "string",
+      "description": "Scoped CallerContext bearer token"
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark"
+      ],
+      "default": "dark"
+    }
+  },
+  "additionalProperties": true
+}

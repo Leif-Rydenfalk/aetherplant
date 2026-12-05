@@ -1,0 +1,51 @@
+{
+  "schema": "ce-dot/deploy@1",
+  "cell": "aetherplant.daw",
+  "runtime": "node",
+  "entrypoint": "aether-presets.js",
+  "health": {
+    "http_path": "/health",
+    "wire_op": "HealthOp",
+    "timeout_ms": 5000
+  },
+  "env_vars": [],
+  "secret_refs": [],
+  "auth_bridge": {
+    "provider": "auth.oidc-bridge",
+    "schemes": [
+      "ce-dot-v1",
+      "ce-cap-v1",
+      "auth.oidc-bridge"
+    ],
+    "default_deny": true
+  },
+  "mesh_primitives": [
+    "mesh.auth@1",
+    "mesh.pubsub@1",
+    "mesh.replicate@1",
+    "mesh.discover@1",
+    "mesh.route@1",
+    "mesh.consensus@1",
+    "mesh.mitosis@1"
+  ],
+  "scaling": {
+    "multi_tenant": true,
+    "min_replicas": 1,
+    "max_replicas": 16,
+    "mitosis_on_cpu_pct": 80
+  },
+  "commands": {
+    "serve": "ce-dot serve /home/asdfghj/dev/aetherplant/web/ship --daemon",
+    "wrap": "ce-dot wrap /home/asdfghj/dev/aetherplant/web/ship --upstream http://127.0.0.1:8080 --daemon",
+    "resolve_deps": "ce-dot deps resolve /home/asdfghj/dev/aetherplant/web/ship",
+    "pack_snapshot": "ce-dot pack /home/asdfghj/dev/aetherplant/web/ship",
+    "stop": "ce-dot stop aetherplant.daw"
+  },
+  "external_infra": [],
+  "compose_classification": {
+    "external_infra": [],
+    "internal_services": [],
+    "ui_cells": []
+  },
+  "deploy_sha256": "43f8d8fb3ad94b9f28b057bb44cf4787382af48339a3b1a8d54fc20c3fa2061a"
+}

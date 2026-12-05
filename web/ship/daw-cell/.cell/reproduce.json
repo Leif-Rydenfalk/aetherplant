@@ -1,0 +1,70 @@
+{
+  "schema": "ce-dot/reproduce@1",
+  "cell": "aetherplant.daw",
+  "zero_touch_upstream": true,
+  "primary_mode": "native",
+  "fallback_chain": [
+    {
+      "step": 1,
+      "mode": "git+docker",
+      "requires": [
+        "git",
+        "docker"
+      ]
+    },
+    {
+      "step": 2,
+      "mode": "ce-net-snapshot",
+      "requires": [],
+      "archive": ".cell/snapshot.tar.gz"
+    },
+    {
+      "step": 3,
+      "mode": "remote-bind",
+      "requires": [],
+      "description": "Bind to healthy mesh peer when local device lacks hardware/OS requirements"
+    }
+  ],
+  "env_sha256": "945450baaebbb574852da18f92a966661b791bded6a9383afdfbc1e420483f00",
+  "git": {
+    "present": true,
+    "remote": "https://github.com/Leif-Rydenfalk/aetherplant.git",
+    "branch": "main",
+    "commit": "2d1d50abfd596e69a8423ff88bd7f774ba1a3cd1",
+    "subdir": "web/ship/daw-cell"
+  },
+  "docker": {
+    "present": false,
+    "dockerfile": "",
+    "compose_file": "",
+    "base_image": "",
+    "image_tag": "",
+    "exposed_ports": [],
+    "build_cmd": [],
+    "run_cmd": [],
+    "docker_available": true
+  },
+  "native": {
+    "runtime": "python",
+    "entrypoint": "cell.py",
+    "install_cmd": [],
+    "serve_cmd": [
+      "ce-dot",
+      "serve",
+      "."
+    ],
+    "healthcheck": "GET /health"
+  },
+  "ce_net_snapshot": {
+    "archive_path": ".cell/snapshot.tar.gz",
+    "sha256": "",
+    "size_bytes": 0,
+    "requires_git": false,
+    "requires_docker": false
+  },
+  "ce_net_fallback": {
+    "source_dir": "/home/asdfghj/dev/aetherplant/web/ship/daw-cell",
+    "backward_compatible_cell_toml": false
+  },
+  "reproduce_sha256": "e6f7346ef1bf1c7cd2b1926bbff22139b516449ccfd5825a13704e6147d3d6b9"
+}

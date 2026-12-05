@@ -1,0 +1,190 @@
+{
+  "schema": "ce-dot/mcp@1",
+  "server": "aetherplant.daw",
+  "version": "0.1.0",
+  "tools": [
+    {
+      "name": "aetherplant.daw.describe_daw_capabilities",
+      "op": "describe_daw_capabilities",
+      "description": "Return live `.cell/` DAW schema metadata, tenant identity, and counts of melodies, instruments & compositions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.list_melodies",
+      "op": "list_melodies",
+      "description": "List all typed Melody assets (with 0-127 MIDI velocities) in the authenticated tenant's `.cell/` state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.save_melody",
+      "op": "save_melody",
+      "description": "Save a typed Melody asset (notes with 0-127 MIDI velocity, BPM, bars, scale) to `.cell/` state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.get_melody",
+      "op": "get_melody",
+      "description": "Load a single typed Melody asset by `id` from `.cell/` state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.list_instruments",
+      "op": "list_instruments",
+      "description": "List all typed Instrument & Orchestra `.cell/` assets (Real Samples, Synths, Rust/WASM Phase-Plant patches).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.save_instrument",
+      "op": "save_instrument",
+      "description": "Save a typed Instrument or Orchestra configuration (with exact synth version, Hall IR & FX Rack) to `.cell/` state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.get_instrument",
+      "op": "get_instrument",
+      "description": "Load a typed Instrument or Orchestra asset by `id` from `.cell/` state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.list_assets",
+      "op": "list_assets",
+      "description": "List all `.cell/` DAW assets across Melodies, Instruments, Orchestras, and Compositions (optional `kind` filter).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.get_asset",
+      "op": "get_asset",
+      "description": "Load any typed `.cell/` DAW asset by `id` (searches melody, instrument, orchestra, composition).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.delete_asset",
+      "op": "delete_asset",
+      "description": "Delete a typed `.cell/` DAW asset by `id` from the authenticated tenant's state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.get_composition",
+      "op": "get_composition",
+      "description": "Get a multi-track Composition (defaults to the live shared `active` Composer project).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.save_composition",
+      "op": "save_composition",
+      "description": "Save a multi-track Composition (defaults to `active` Composer project) with exact instruments, FX Rack & 0-127 MIDI.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "aetherplant.daw.add_track_to_composition",
+      "op": "add_track_to_composition",
+      "description": "1-Click Distributed DAW Op: append an Instrument + Melody track to the shared Composition (`active` by default).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ],
+  "x-schema-sha256": "e968cf43ab1016011fd44951851843746609b554e749a960e880e7f85a8c32f0"
+}

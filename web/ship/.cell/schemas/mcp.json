@@ -1,0 +1,18 @@
+{
+  "schema": "ce-dot/mcp@1",
+  "server": "aetherplant.daw",
+  "version": "0.1.0",
+  "tools": [
+    {
+      "name": "aetherplant.daw.ping",
+      "op": "ping",
+      "description": "Default Node ping op",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true
+      }
+    }
+  ],
+  "x-schema-sha256": "f31a29979a54e8cb2c5826ac41323fa20e542c09038e8461e8374569e517bda8"
+}

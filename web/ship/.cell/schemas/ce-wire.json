@@ -1,0 +1,20 @@
+{
+  "schema": "ce-dot/ce-wire@1",
+  "api": "aetherplant.daw",
+  "version": "0.1.0",
+  "capabilities": [
+    "aetherplant.daw",
+    "ui.aetherplant.daw"
+  ],
+  "ops": [
+    {
+      "id": 1,
+      "name": "ping",
+      "capability": "aetherplant.daw",
+      "needs": "aetherplant.daw:ping",
+      "params": [],
+      "summary": "Default Node ping op"
+    }
+  ],
+  "schema_sha256": "f0ad8fe92109018f7d823370a1310833677f6279a06e29e0345bc06456dd2906"
+}

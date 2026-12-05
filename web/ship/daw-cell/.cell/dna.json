@@ -1,0 +1,309 @@
+{
+  "schema": "ce-dot/dna@1",
+  "id": "cell:aetherplant.daw@0.1.0",
+  "name": "aetherplant.daw",
+  "version": "0.1.0",
+  "runtime": "python",
+  "entrypoint": "cell.py",
+  "source_dir": "/home/asdfghj/dev/aetherplant/web/ship/daw-cell",
+  "zero_touch_upstream": true,
+  "backward_compatible_cell_toml": false,
+  "reproduction": {
+    "primary_mode": "native",
+    "git_remote": "https://github.com/Leif-Rydenfalk/aetherplant.git",
+    "git_commit": "2d1d50abfd596e69a8423ff88bd7f774ba1a3cd1",
+    "docker_present": false,
+    "reproduce_sha256": "e6f7346ef1bf1c7cd2b1926bbff22139b516449ccfd5825a13704e6147d3d6b9"
+  },
+  "capabilities": [
+    "aetherplant.daw"
+  ],
+  "ops": [
+    {
+      "name": "describe_daw_capabilities",
+      "capability": "aetherplant.daw",
+      "summary": "Return live `.cell/` DAW schema metadata, tenant identity, and counts of melodies, instruments & compositions.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/describe_daw_capabilities",
+      "source_file": "cell.py",
+      "symbol": "describe_daw_capabilities",
+      "needs_scope": "aetherplant.daw:describe_daw_capabilities"
+    },
+    {
+      "name": "list_melodies",
+      "capability": "aetherplant.daw",
+      "summary": "List all typed Melody assets (with 0-127 MIDI velocities) in the authenticated tenant's `.cell/` state.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/list_melodies",
+      "source_file": "cell.py",
+      "symbol": "list_melodies",
+      "needs_scope": "aetherplant.daw:list_melodies"
+    },
+    {
+      "name": "save_melody",
+      "capability": "aetherplant.daw",
+      "summary": "Save a typed Melody asset (notes with 0-127 MIDI velocity, BPM, bars, scale) to `.cell/` state.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/save_melody",
+      "source_file": "cell.py",
+      "symbol": "save_melody",
+      "needs_scope": "aetherplant.daw:save_melody"
+    },
+    {
+      "name": "get_melody",
+      "capability": "aetherplant.daw",
+      "summary": "Load a single typed Melody asset by `id` from `.cell/` state.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/get_melody",
+      "source_file": "cell.py",
+      "symbol": "get_melody",
+      "needs_scope": "aetherplant.daw:get_melody"
+    },
+    {
+      "name": "list_instruments",
+      "capability": "aetherplant.daw",
+      "summary": "List all typed Instrument & Orchestra `.cell/` assets (Real Samples, Synths, Rust/WASM Phase-Plant patches).",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/list_instruments",
+      "source_file": "cell.py",
+      "symbol": "list_instruments",
+      "needs_scope": "aetherplant.daw:list_instruments"
+    },
+    {
+      "name": "save_instrument",
+      "capability": "aetherplant.daw",
+      "summary": "Save a typed Instrument or Orchestra configuration (with exact synth version, Hall IR & FX Rack) to `.cell/` state.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/save_instrument",
+      "source_file": "cell.py",
+      "symbol": "save_instrument",
+      "needs_scope": "aetherplant.daw:save_instrument"
+    },
+    {
+      "name": "get_instrument",
+      "capability": "aetherplant.daw",
+      "summary": "Load a typed Instrument or Orchestra asset by `id` from `.cell/` state.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/get_instrument",
+      "source_file": "cell.py",
+      "symbol": "get_instrument",
+      "needs_scope": "aetherplant.daw:get_instrument"
+    },
+    {
+      "name": "list_assets",
+      "capability": "aetherplant.daw",
+      "summary": "List all `.cell/` DAW assets across Melodies, Instruments, Orchestras, and Compositions (optional `kind` filter).",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/list_assets",
+      "source_file": "cell.py",
+      "symbol": "list_assets",
+      "needs_scope": "aetherplant.daw:list_assets"
+    },
+    {
+      "name": "get_asset",
+      "capability": "aetherplant.daw",
+      "summary": "Load any typed `.cell/` DAW asset by `id` (searches melody, instrument, orchestra, composition).",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/get_asset",
+      "source_file": "cell.py",
+      "symbol": "get_asset",
+      "needs_scope": "aetherplant.daw:get_asset"
+    },
+    {
+      "name": "delete_asset",
+      "capability": "aetherplant.daw",
+      "summary": "Delete a typed `.cell/` DAW asset by `id` from the authenticated tenant's state.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/delete_asset",
+      "source_file": "cell.py",
+      "symbol": "delete_asset",
+      "needs_scope": "aetherplant.daw:delete_asset"
+    },
+    {
+      "name": "get_composition",
+      "capability": "aetherplant.daw",
+      "summary": "Get a multi-track Composition (defaults to the live shared `active` Composer project).",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/get_composition",
+      "source_file": "cell.py",
+      "symbol": "get_composition",
+      "needs_scope": "aetherplant.daw:get_composition"
+    },
+    {
+      "name": "save_composition",
+      "capability": "aetherplant.daw",
+      "summary": "Save a multi-track Composition (defaults to `active` Composer project) with exact instruments, FX Rack & 0-127 MIDI.",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/save_composition",
+      "source_file": "cell.py",
+      "symbol": "save_composition",
+      "needs_scope": "aetherplant.daw:save_composition"
+    },
+    {
+      "name": "add_track_to_composition",
+      "capability": "aetherplant.daw",
+      "summary": "1-Click Distributed DAW Op: append an Instrument + Melody track to the shared Composition (`active` by default).",
+      "params": [
+        {
+          "name": "payload",
+          "type": "dict"
+        }
+      ],
+      "http_method": "POST",
+      "http_path": "/ops/add_track_to_composition",
+      "source_file": "cell.py",
+      "symbol": "add_track_to_composition",
+      "needs_scope": "aetherplant.daw:add_track_to_composition"
+    }
+  ],
+  "schemas": {
+    "ce-wire": {
+      "path": "schemas/ce-wire.json",
+      "sha256": "5e13cb2ce0d933d5d2a8f55741f4d013a20fca49c38a7cb69a269f853fd62e85"
+    },
+    "mcp": {
+      "path": "schemas/mcp.json",
+      "sha256": "c7d62d250d879d17b8f302d58c1192218614ec14ae33aa8eb17fb8bb6154a959"
+    },
+    "openapi": {
+      "path": "schemas/openapi.json",
+      "sha256": "3cfc999404440aeeef49cca46822fffb4255785707a7a4193efca1cb768331fd"
+    }
+  },
+  "apis": [
+    "ce-wire",
+    "http/rest",
+    "mcp"
+  ],
+  "mesh_primitives": [
+    "mesh.auth@1",
+    "mesh.pubsub@1",
+    "mesh.replicate@1",
+    "mesh.discover@1",
+    "mesh.route@1",
+    "mesh.consensus@1",
+    "mesh.mitosis@1"
+  ],
+  "requirements": {
+    "os": "linux",
+    "arch": "aarch64",
+    "min_cpus": 1,
+    "host_cpus": 16,
+    "min_ram_mb": 64,
+    "gpu_required": false,
+    "gpu_available": false,
+    "peripherals": [],
+    "targets": {
+      "platforms": [
+        "linux",
+        "macos",
+        "windows",
+        "web",
+        "ios",
+        "android",
+        "edge"
+      ],
+      "arches": [
+        "x86_64",
+        "arm64",
+        "armv7",
+        "wasm32"
+      ],
+      "ui_surfaces": [
+        "web",
+        "native-tauri",
+        "native-swift",
+        "ios",
+        "android"
+      ],
+      "edge_compatible": true
+    }
+  },
+  "auth": {
+    "multi_tenant": true,
+    "default_deny": true,
+    "schemes": [
+      "ce-dot-v1",
+      "ce-cap-v1",
+      "auth.oidc-bridge"
+    ],
+    "oidc_bridge": "auth.oidc-bridge",
+    "default_rate_limit_rpm": 120,
+    "default_budget_cents": 5000,
+    "state_isolation": "per-tenant-sha256-namespace"
+  },
+  "env_sha256": "945450baaebbb574852da18f92a966661b791bded6a9383afdfbc1e420483f00",
+  "dna_sha256": "aafc3430b43535aba935b0e569bef314bc19d79bd419fd95959143fb32daeea5"
+}

@@ -692,28 +692,38 @@
     }
   }
 
-  // ---------------- CE-NET .CELL PROFILE CLIENT + STANDARD .MID EXPORT/IMPORT ----------------
+  // ---------------- NATIVE CE-NET `.CELL/` TYPED CAPABILITY CLIENT (`POST /ops/<op>`) ----------------
+  // Works seamlessly both under `ce-dot serve` (reading `window.__CE_CELL__` baseUrl + Bearer token)
+  // AND on the local Aetherplant DAW server (`http://127.0.0.1:4190/ops/<op>`) with multi-tenant isolation!
+  async function invokeDotOp(opName, payload = {}) {
+    const ceCtx = global.__CE_CELL__ || {};
+    const base = (ceCtx.baseUrl || ceCtx.dawUrl || '').replace(/\/+$/, '');
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-CE-Tenant': ceCtx.tenant_id || 'leif@ce-net',
+      'X-CE-User': ceCtx.user_id || 'leif',
+    };
+    if (ceCtx.token) headers['Authorization'] = `Bearer ${ceCtx.token}`;
+    const r = await fetch(`${base}/ops/${encodeURIComponent(opName)}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {}),
+    });
+    return r.json();
+  }
+
   const CellClient = {
-    async list(kind = '') {
-      const q = kind ? `?kind=${encodeURIComponent(kind)}` : '';
-      const r = await fetch(`/api/cell/list${q}`);
-      return r.json();
-    },
+    invoke: invokeDotOp,
+    async describe() { return invokeDotOp('describe_daw_capabilities', {}); },
+    async list(kind = '') { return invokeDotOp('list_assets', kind ? { kind } : {}); },
     async save(cellObj) {
-      const r = await fetch('/api/cell/save', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(cellObj),
-      });
-      return r.json();
+      const k = cellObj && cellObj.kind;
+      if (k === 'melody') return invokeDotOp('save_melody', cellObj);
+      if (k === 'composition' || k === 'score' || k === 'project') return invokeDotOp('save_composition', cellObj);
+      return invokeDotOp('save_instrument', cellObj);
     },
-    async load(id) {
-      const r = await fetch(`/api/cell/load?id=${encodeURIComponent(id)}`);
-      return r.json();
-    },
-    async remove(id) {
-      const r = await fetch(`/api/cell/delete?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      return r.json();
-    },
+    async load(id) { return invokeDotOp('get_asset', { id }); },
+    async remove(id) { return invokeDotOp('delete_asset', { id }); },
     downloadCell(cellObj) {
       const name = (cellObj.id || cellObj.name || 'aether-patch').toLowerCase().replace(/[^a-z0-9_-]+/g, '-') + '.cell.json';
       const a = document.createElement('a');
@@ -885,35 +895,18 @@
     }
   }
 
-  // ---------------- SHARED CE-NET DAW CLIENT (MELODIES + INSTRUMENTS + ACTIVE COMPOSER PROJECT!) ----------------
+  // ---------------- SHARED CE-NET `.CELL/` DAW CLIENT (MELODIES + INSTRUMENTS + COMPOSITIONS!) ----------------
   const DawClient = {
-    async getProject() {
-      const r = await fetch('/api/daw/project');
-      return r.json();
-    },
-    async saveProject(proj) {
-      const r = await fetch('/api/daw/save-project', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(proj),
-      });
-      return r.json();
-    },
-    async addTrackToComposer(payload) {
-      const r = await fetch('/api/daw/add-track', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      return r.json();
-    },
+    async getProject(id = 'active') { return invokeDotOp('get_composition', { id }); },
+    async saveProject(proj) { return invokeDotOp('save_composition', { ...proj, id: proj.id || 'active' }); },
+    async addTrackToComposer(payload) { return invokeDotOp('add_track_to_composition', payload); },
     async listMelodies() {
-      const r = await CellClient.list('melody');
-      const full = await Promise.all((r.cells || []).map((c) => CellClient.load(c.id).then((x) => x.ok ? x.cell : null).catch(() => null)));
-      return full.filter(Boolean);
+      const r = await invokeDotOp('list_melodies', {});
+      return (r && r.melodies) || [];
     },
     async listInstruments() {
-      const r = await CellClient.list('instrument');
-      const full = await Promise.all((r.cells || []).map((c) => CellClient.load(c.id).then((x) => x.ok ? x.cell : null).catch(() => null)));
-      return full.filter(Boolean);
+      const r = await invokeDotOp('list_instruments', {});
+      return (r && r.instruments) || [];
     },
   };
 

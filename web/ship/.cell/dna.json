@@ -1,0 +1,118 @@
+{
+  "schema": "ce-dot/dna@1",
+  "id": "cell:aetherplant.daw@0.1.0",
+  "name": "aetherplant.daw",
+  "version": "0.1.0",
+  "runtime": "node",
+  "entrypoint": "aether-presets.js",
+  "source_dir": "/home/asdfghj/dev/aetherplant/web/ship",
+  "zero_touch_upstream": true,
+  "backward_compatible_cell_toml": false,
+  "reproduction": {
+    "primary_mode": "native",
+    "git_remote": "https://github.com/Leif-Rydenfalk/aetherplant.git",
+    "git_commit": "2d1d50abfd596e69a8423ff88bd7f774ba1a3cd1",
+    "docker_present": false,
+    "reproduce_sha256": "43db78138fa2fb5f2d024e92d5c7c07d9e4029c0eb96a07f344057fc74259fae"
+  },
+  "capabilities": [
+    "aetherplant.daw",
+    "ui.aetherplant.daw"
+  ],
+  "ops": [
+    {
+      "name": "ping",
+      "capability": "aetherplant.daw",
+      "summary": "Default Node ping op",
+      "params": [],
+      "http_method": "POST",
+      "http_path": "/ops/ping",
+      "source_file": "aether-presets.js",
+      "symbol": "ping",
+      "needs_scope": "aetherplant.daw:ping"
+    }
+  ],
+  "schemas": {
+    "ce-wire": {
+      "path": "schemas/ce-wire.json",
+      "sha256": "683c83028988c0699e786fa400188c5aca1c0120554fd3f14abb6294b26074f1"
+    },
+    "mcp": {
+      "path": "schemas/mcp.json",
+      "sha256": "dc2904c1b840b0b3425c099ac87ba28808269622892f1fddc63127202b932cd9"
+    },
+    "openapi": {
+      "path": "schemas/openapi.json",
+      "sha256": "4f19b2bb5c272df46f1f451c628eca60e04a7574a4dd7c035fd07656c76ff81f"
+    },
+    "ui-props": {
+      "path": "schemas/ui-props.json",
+      "sha256": "4f8fdb0baa3b5b409c210325e9129156f9759f60feed6f0e9818ea115205229a"
+    }
+  },
+  "apis": [
+    "ce-wire",
+    "http/rest",
+    "mcp",
+    "ui://"
+  ],
+  "mesh_primitives": [
+    "mesh.auth@1",
+    "mesh.pubsub@1",
+    "mesh.replicate@1",
+    "mesh.discover@1",
+    "mesh.route@1",
+    "mesh.consensus@1",
+    "mesh.mitosis@1"
+  ],
+  "requirements": {
+    "os": "linux",
+    "arch": "aarch64",
+    "min_cpus": 1,
+    "host_cpus": 16,
+    "min_ram_mb": 64,
+    "gpu_required": false,
+    "gpu_available": false,
+    "peripherals": [],
+    "targets": {
+      "platforms": [
+        "linux",
+        "macos",
+        "windows",
+        "web",
+        "ios",
+        "android",
+        "edge"
+      ],
+      "arches": [
+        "x86_64",
+        "arm64",
+        "armv7",
+        "wasm32"
+      ],
+      "ui_surfaces": [
+        "web",
+        "native-tauri",
+        "native-swift",
+        "ios",
+        "android"
+      ],
+      "edge_compatible": true
+    }
+  },
+  "auth": {
+    "multi_tenant": true,
+    "default_deny": true,
+    "schemes": [
+      "ce-dot-v1",
+      "ce-cap-v1",
+      "auth.oidc-bridge"
+    ],
+    "oidc_bridge": "auth.oidc-bridge",
+    "default_rate_limit_rpm": 120,
+    "default_budget_cents": 5000,
+    "state_isolation": "per-tenant-sha256-namespace"
+  },
+  "env_sha256": "7b344e814abbf58fa8b00cb1a5f6ddb3b8506efe4ac1b09b6cd29b59b1cf017b",
+  "dna_sha256": "d96429a5c4a8255db7a728f0bc71506b4a35f4434fb392df02c31a7441d0092f"
+}
