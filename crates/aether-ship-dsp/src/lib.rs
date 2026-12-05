@@ -2895,4 +2895,33 @@ mod tests {
         );
         assert!(peak > 0.08 && peak <= 0.99);
     }
+
+    #[test]
+    fn all_31_snapins_vinyl_reverse_vocoder_sub808_shimmer_stutter() {
+        let mut e = AetherShipEngine::new(48000.0);
+        e.params[P_SCENE_MODE] = 2.0;
+        e.modular.p[48] = 1.0; // Multipass 3-Band Split
+        e.modular.set_snapin(0, 0, 29, true, 0.95, 95.0, 0.45, 0.85);  // 808 Sub-Bass Harmonic Punch
+        e.modular.set_snapin(0, 1, 26, true, 0.42, 0.45, 0.0, 0.65);   // Vinyl Lo-Fi & Tape Wow-Flutter
+        e.modular.set_snapin(1, 0, 28, true, 0.35, 1.4, 0.65, 0.72);   // 16-Band Talkbox Vocoder
+        e.modular.set_snapin(1, 1, 31, true, 8.0, 0.35, 0.0, 0.55);    // Stutter Glitch Slicer
+        e.modular.set_snapin(2, 0, 27, true, 260.0, 12.0, 0.52, 0.72); // Reverse Crystal Shimmer Delay
+        e.modular.set_snapin(2, 1, 30, true, 0.78, 0.68, 0.25, 0.75);  // Shimmering Liquid Cloud Micro-Reverb
+        e.modular.note_on_mpe(43.0, 0.95, 0.4, 0.5);
+        let t0 = Instant::now();
+        let mut peak = 0.0f32;
+        for _ in 0..375 {
+            e.process(128);
+            for i in 0..128 {
+                assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite());
+                peak = peak.max(e.out_l[i].abs().max(e.out_r[i].abs()));
+            }
+        }
+        let us = t0.elapsed().as_secs_f64() * 1e6 / 375.0;
+        println!(
+            "ALL 31 SNAPINS SUITE (808Punch + VinylTape + TalkboxVocoder + StutterGlitch + ReverseCrystal + LiquidShimmerCloud + 3xFFT): {:.1} us/block ({:.1}% CPU, {:.2}x RT) | peak={:.3}",
+            us, us / 2666.7 * 100.0, 2666.7 / us.max(1.0), peak
+        );
+        assert!(peak > 0.08 && peak <= 0.99);
+    }
 }

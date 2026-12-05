@@ -155,6 +155,25 @@
   .drop-info small { color: var(--muted); display: block; }
   .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .preset-grid button { font-family: var(--mono); font-size: 9.5px; padding: 5px 6px; text-align: left; }
+  .cat-bar { display: flex; gap: 3px; flex-wrap: wrap; margin-bottom: 6px; }
+  .cat-pill { font-family: var(--mono); font-size: 9px; padding: 3px 6px; border-radius: 4px; background: #080d17; border: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+  .cat-pill.active { background: rgba(251,191,36,0.2); border-color: var(--amber); color: #fde68a; }
+  .preset-browser-list { display: flex; flex-direction: column; gap: 4px; max-height: 225px; overflow-y: auto; padding-right: 2px; }
+  .preset-browser-list::-webkit-scrollbar { width: 5px; }
+  .preset-browser-list::-webkit-scrollbar-thumb { background: #1f2b42; border-radius: 3px; }
+  .pr-item {
+    display: grid; grid-template-columns: 20px 1fr auto; gap: 5px; align-items: center;
+    background: #080d17; border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px; cursor: pointer; transition: all 0.12s;
+  }
+  .pr-item:hover { border-color: var(--line-hi); background: #121b2e; }
+  .pr-item.active { border-color: var(--amber); background: rgba(251,191,36,0.12); }
+  .pr-star { background: none; border: none; padding: 0; font-size: 12px; color: #475569; cursor: pointer; }
+  .pr-star.on { color: var(--amber); }
+  .pr-title { font-family: var(--mono); font-size: 10px; font-weight: 700; color: #e2e8f5; }
+  .pr-desc { font-size: 9px; color: var(--muted); display: block; margin-top: 1px; }
+  .pr-tag { font-family: var(--mono); font-size: 8.5px; color: var(--cyan); background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.3); padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+  button.rec-on { background: rgba(251,113,133,0.28); border-color: var(--rose); color: #fecdd3; animation: pulseRec 1s infinite; }
+  @keyframes pulseRec { 0%,100% { opacity: 1; } 50% { opacity: 0.65; } }
 
   /* Polyphonic MPE Keyboard Deck */
   .kbd-deck {
@@ -209,6 +228,8 @@
       <a class="nav-btn" href="forest.html">🌲 Forest</a>
       <a class="nav-btn" href="composer.html" style="color:#fde68a;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12)">🎼 Composer</a>
       <button id="btnMic" class="vi">🎙 Mic In: OFF</button>
+      <button id="btnRecWav" title="Record live stereo output directly to WAV">⏺ Rec WAV</button>
+      <button id="btnAb" title="Compare Slot A vs Slot B">A/B: A</button>
       <button id="btnExport">💾 Patch</button>
       <button id="btnImport">📂 Load</button>
       <input type="file" id="patchFileInput" accept=".json" style="display:none" />
@@ -373,17 +394,21 @@
       </div>
 
       <div class="mod amber">
-        <h2>PRO PHASE-PLANT + MULTIPASS PATCHES <span>instant labs</span></h2>
-        <div class="preset-grid">
-          <button data-patch="spectralChoir">🎼 Key Spectral Resonator</button>
-          <button data-patch="vocalHarmonizer">🎤 4-Voice Auto-Tune Choir</button>
-          <button data-patch="multipassBass">🔥 Multipass Disperser Bass</button>
-          <button data-patch="leviathan">🦑 40m Huge Alien Leviathan</button>
-          <button data-patch="msegGate">🌊 MSEG Trance Gate Choir</button>
-          <button data-patch="combLaser">⚡ Comb + Disperser Laser</button>
-          <button data-patch="rainCloud">🌧 Granular Weather Cloud</button>
-          <button id="btnRandomize" class="vi">🎲 Randomize Pro Patch</button>
+        <h2>
+          📚 CATEGORIZED PRESET LIBRARY (56 PRO SOUNDS)
+          <span style="display:flex;gap:4px">
+            <button id="btnPrevPreset" class="mini">◀</button>
+            <button id="btnNextPreset" class="mini">▶</button>
+            <button id="btnAuditionRiff" class="mini active">🎵 Audition Riff</button>
+            <button id="btnRandomize" class="mini vi">🎲 Random</button>
+          </span>
+        </h2>
+        <div style="display:flex;gap:5px;margin-bottom:5px">
+          <input id="presetSearch" type="text" placeholder="Search 56 presets (e.g. 808, alien, vinyl, vocoder, harp, arp, freeze)…" style="flex:1;background:#05080f;color:#fde68a;border:1px solid var(--line);border-radius:4px;padding:4px 7px;font-family:var(--mono);font-size:10px" />
+          <span class="badge" id="activePresetBadge" style="display:flex;align-items:center">56 PRESETS</span>
         </div>
+        <div class="cat-bar" id="catBar"></div>
+        <div class="preset-browser-list" id="presetList"></div>
       </div>
     </div>
 
@@ -495,6 +520,7 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
   </div>
 </div>
 
+<script src="aether-presets.js?v=78"></script>
 <script>
 (() => {
   const MOD_SOURCES = ['LFO 1','LFO 2','MSEG 1','MSEG 2','Amp Env','Mod Env 2','Chaos S&H','Env Follower','Macro 1','Macro 2','Macro 3','Macro 4','Velocity','Keytrack','★ Lorenz X','★ Lorenz Y'];
@@ -526,6 +552,12 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     { id:23, name:'🎤 Auto-Tune 4-Vox Choir',    l1:'Choir',r1:[0,1,0.02],     d1:0.82, l2:'Key',   r2:[-1,11,1],      d2:-1,   l3:'Scl',  r3:[-1,6,1],      d3:-1 },
     { id:24, name:'🔮 Spectral Pitch-Blur',      l1:'Size', r1:[0.05,1,0.02],  d1:0.60, l2:'Fb',    r2:[0,0.9,0.02],   d2:0.72, l3:'Mod',  r3:[0,1,0.02],    d3:0.45 },
     { id:25, name:'🧬 Sympathetic 12-String Harp',l1:'Key', r1:[-1,11,1],      d1:-1,   l2:'Sust',  r2:[0,1,0.02],     d2:0.86, l3:'Chrd', r3:[0,7,1],       d3:4 },
+    { id:26, name:'📼 Vinyl Lo-Fi & Tape-Stop',  l1:'Wow',  r1:[0,1,0.02],     d1:0.42, l2:'Age',   r2:[0,1,0.02],     d2:0.48, l3:'Stop', r3:[0,1,1],       d3:0 },
+    { id:27, name:'🌀 Reverse Crystal Shimmer',  l1:'GrMs', r1:[80,650,10],    d1:300,  l2:'Semi',  r2:[-12,12,1],     d2:12,   l3:'Fb',   r3:[0,0.8,0.02],  d3:0.55 },
+    { id:28, name:'🗣️ 16-Band Talkbox Vocoder',  l1:'Vowl', r1:[0,1,0.02],     d1:0.35, l2:'Rate',  r2:[0,6,0.05],     d2:1.4,  l3:'Q',    r3:[0,1,0.02],    d3:0.75 },
+    { id:29, name:'⚡ 808 Sub-Bass Punch',        l1:'Pnch', r1:[0,1.5,0.02],   d1:0.95, l2:'Hz',    r2:[45,160,2],     d2:88,   l3:'Grit', r3:[0,1,0.02],    d3:0.45 },
+    { id:30, name:'🌊 Shimmering Liquid Cloud',  l1:'Dec',  r1:[0,1,0.02],     d1:0.84, l2:'Shim',  r2:[0,1,0.02],     d2:0.65, l3:'Dmp',  r3:[0,1,0.02],    d3:0.25 },
+    { id:31, name:'🔪 Stutter Glitch Slicer',    l1:'Rate', r1:[2,28,1],       d1:10,   l2:'Ramp',  r2:[-0.5,1.2,0.05],d2:0.4,  l3:'Rev',  r3:[0,1,1],       d3:0 },
   ];
 
   // Init 8x256 Wavetable + 2x64 MSEG curves
@@ -660,8 +692,8 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const ts = Date.now();
     const [wasmResp] = await Promise.all([
-      fetch('aether_ship.wasm?v=77_' + ts),
-      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=77_' + ts),
+      fetch('aether_ship.wasm?v=78_' + ts),
+      audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=78_' + ts),
     ]);
     const wasmBytes = await wasmResp.arrayBuffer();
     workletNode = new AudioWorkletNode(audioCtx, 'aether-ship-worklet', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
@@ -1056,92 +1088,56 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })); a.download = 'my-fx.aetherplugin.json'; a.click();
   });
 
-  // ---------------- Pro Phase-Plant + Multipass Factory Patches ----------------
-  const PATCHES = {
-    spectralChoir: {
-      notes: [48], mp: 1,
-      sp: { 0:6, 1:0.85, 3:0.25, 4:3, 5:0.65, 6:0.25, 7:0, 8:2, 9:0.55, 10:0, 14:0.35, 15:0.38, 22:0.06, 23:2.2, 32:4800, 35:0.18, 37:0, 40:0, 41:0, 45:0.42, 46:1.05, 49:200, 50:2400, 76:0, 77:1 },
-      lanes: [
-        [{ kind:21, enabled:true, p1:-1, p2:0.92, p3:2, mix:0.80 }],
-        [{ kind:22, enabled:true, p1:0, p2:0.88, p3:0.12, mix:0.72 }, { kind:25, enabled:true, p1:-1, p2:0.88, p3:4, mix:0.55 }],
-        [{ kind:24, enabled:true, p1:0.65, p2:0.75, p3:0.5, mix:0.70 }, { kind:12, enabled:true, p1:1.65, p2:0.25, p3:0, mix:0.75 }],
-      ],
-      mods: [{ active:true, src:14, dst:10, amt:0.42 }, { active:true, src:2, dst:1, amt:0.55 }],
-    },
-    vocalHarmonizer: {
-      notes: [50], mp: 0,
-      sp: { 0:2, 1:0.78, 3:0.22, 4:2, 5:0.45, 6:0.12, 7:0, 8:1, 9:0.45, 10:0, 14:0.12, 15:0.08, 22:0.12, 23:1.4, 32:4200, 35:0.14, 37:0.75, 39:1, 40:0, 41:0, 45:0.38, 46:0.95, 73:1.4, 76:2, 77:1 },
-      lanes: [
-        [{ kind:23, enabled:true, p1:0.88, p2:-1, p3:-1, mix:0.88 }, { kind:21, enabled:true, p1:-1, p2:0.86, p3:2, mix:0.42 }],
-        [{ kind:25, enabled:true, p1:-1, p2:0.85, p3:4, mix:0.48 }],
-        [{ kind:24, enabled:true, p1:0.55, p2:0.68, p3:0.4, mix:0.55 }],
-      ],
-      mods: [{ active:true, src:0, dst:1, amt:0.25 }],
-    },
-    multipassBass: {
-      notes: [33], mp: 1,
-      sp: { 0:4, 1:0.95, 3:0.32, 4:4, 5:0.45, 6:0.75, 7:0.15, 8:0, 9:0.72, 10:-12, 12:0.65, 13:0.45, 14:0.35, 15:0.12, 22:0.01, 23:0.8, 32:4800, 35:0.48, 37:0, 40:0, 41:0, 45:0.18, 46:0.45, 49:180, 50:2200, 51:1.5 },
-      lanes: [
-        [{ kind:5, enabled:true, p1:140, p2:0.68, p3:14, mix:0.85 }, { kind:12, enabled:true, p1:0.0, p2:-0.25, p3:0, mix:1.0 }],
-        [{ kind:2, enabled:true, p1:0.72, p2:1, p3:0, mix:0.85 }, { kind:11, enabled:true, p1:0.72, p2:0.6, p3:0, mix:0.9 }],
-        [{ kind:8, enabled:true, p1:1.2, p2:0.78, p3:0.45, mix:0.72 }, { kind:12, enabled:true, p1:1.75, p2:0.35, p3:0, mix:0.8 }],
-      ],
-      mods: [{ active:true, src:2, dst:1, amt:0.75 }, { active:true, src:2, dst:10, amt:0.55 }, { active:true, src:8, dst:2, amt:0.65 }],
-    },
-    leviathan: {
-      notes: [31, 38], mp: 1,
-      sp: { 0:2, 1:0.95, 3:0.36, 4:4, 5:0.72, 6:0.62, 7:0.25, 8:2, 9:0.78, 10:-12, 12:0.68, 13:0.55, 14:0.85, 15:0.22, 22:0.35, 23:2.4, 32:880, 35:0.55, 37:0, 40:-68, 41:0.85, 45:0.32, 46:0.92, 49:160, 50:1800, 51:0.35 },
-      lanes: [
-        [{ kind:5, enabled:true, p1:110, p2:0.6, p3:12, mix:0.65 }],
-        [{ kind:6, enabled:true, p1:118, p2:0.72, p3:0.35, mix:0.45 }, { kind:11, enabled:true, p1:0.55, p2:0.5, p3:0, mix:0.75 }],
-        [{ kind:3, enabled:true, p1:-140, p2:0, p3:0, mix:0.75 }, { kind:7, enabled:true, p1:0.35, p2:0.6, p3:0.35, mix:0.6 }],
-      ],
-      mods: [{ active:true, src:2, dst:13, amt:0.55 }, { active:true, src:6, dst:1, amt:0.5 }],
-    },
-    msegGate: {
-      notes: [45, 52, 57, 60], mp: 1,
-      sp: { 0:4, 1:0.85, 3:0.34, 4:4, 5:0.55, 6:0.22, 7:0, 8:1, 9:0.65, 10:12, 12:0.5, 13:0.15, 14:0.1, 15:0.08, 22:0.08, 23:1.8, 32:4200, 35:0.22, 37:0.65, 39:1, 40:0, 41:0, 45:0.45, 46:1.05, 49:220, 50:2800, 51:2.0 },
-      lanes: [
-        [{ kind:12, enabled:true, p1:0.3, p2:0, p3:0, mix:0.8 }],
-        [{ kind:1, enabled:true, p1:1200, p2:3.2, p3:4, mix:0.65 }, { kind:11, enabled:true, p1:0.5, p2:0.5, p3:0, mix:0.7 }],
-        [{ kind:9, enabled:true, p1:280, p2:0.55, p3:0.9, mix:0.6 }, { kind:12, enabled:true, p1:1.8, p2:0.35, p3:0, mix:0.85 }],
-      ],
-      mods: [{ active:true, src:2, dst:18, amt:0.95 }, { active:true, src:2, dst:10, amt:0.65 }],
-    },
-    bowedHull: {
-      notes: [34, 41], mp: 0,
-      sp: { 0:1, 1:0.88, 3:0.42, 4:4, 5:0.86, 6:0.82, 7:0.35, 8:3, 9:0.58, 10:7, 12:0.75, 13:0.35, 14:0.55, 15:0.16, 22:0.28, 23:2.6, 32:1850, 34:1, 35:0.72, 37:0, 40:42, 41:0.55, 45:0.36, 46:0.95, 51:0.25 },
-      lanes: [[{ kind:6, enabled:true, p1:145, p2:0.78, p3:0.25, mix:0.55 }], [{ kind:7, enabled:true, p1:0.4, p2:0.5, p3:0.3, mix:0.4 }], [{ kind:12, enabled:true, p1:1.5, p2:0.2, p3:0, mix:0.6 }]],
-      mods: [{ active:true, src:2, dst:1, amt:0.55 }, { active:true, src:6, dst:13, amt:0.35 }],
-    },
-    autoChoir: {
-      notes: [48, 55, 60], mp: 0,
-      sp: { 0:2, 1:0.85, 3:0.26, 4:3, 5:0.48, 6:0.18, 7:0, 8:1, 9:0.62, 10:12, 12:0.42, 13:0.12, 14:0.15, 15:0.08, 22:0.18, 23:1.5, 32:3400, 34:0, 35:0.18, 37:0.92, 39:4, 40:0, 41:0, 45:0.42, 46:1.05 },
-      lanes: [[{ kind:11, enabled:true, p1:0.45, p2:0.5, p3:0, mix:0.65 }], [{ kind:7, enabled:true, p1:0.5, p2:0.55, p3:0.15, mix:0.5 }], [{ kind:12, enabled:true, p1:1.6, p2:0.25, p3:0, mix:0.7 }]],
-      mods: [{ active:true, src:0, dst:1, amt:0.35 }, { active:true, src:8, dst:10, amt:0.45 }],
-    },
-    combLaser: {
-      notes: [40], mp: 1,
-      sp: { 0:4, 1:0.95, 3:0.18, 4:3, 5:0.65, 6:0.95, 7:0.35, 8:3, 9:0.65, 10:7, 12:0.7, 13:0.5, 14:0.25, 15:0.08, 22:0.005, 23:0.65, 32:6500, 34:0, 35:0.58, 37:0, 40:180, 41:0.45, 45:0.38, 46:0.72, 49:240, 50:2600, 51:3.5 },
-      lanes: [
-        [{ kind:5, enabled:true, p1:320, p2:0.75, p3:16, mix:0.95 }, { kind:10, enabled:true, p1:0.75, p2:-0.2, p3:0, mix:0.85 }],
-        [{ kind:6, enabled:true, p1:420, p2:0.82, p3:0.2, mix:0.72 }, { kind:11, enabled:true, p1:0.75, p2:0.65, p3:0, mix:0.85 }],
-        [{ kind:3, enabled:true, p1:420, p2:0, p3:0, mix:0.65 }],
-      ],
-      mods: [{ active:true, src:3, dst:0, amt:0.65 }, { active:true, src:2, dst:13, amt:0.75 }],
-    },
-    rainCloud: {
-      notes: [45], mp: 0,
-      sp: { 0:1, 1:0.2, 3:0.2, 4:2, 5:0.25, 6:0.08, 7:0, 8:1, 9:0.15, 10:-12, 12:0.3, 13:0.05, 14:0.05, 15:0.25, 16:1.25, 17:0, 18:0.78, 20:0.62, 22:0.65, 23:2.2, 32:5400, 34:0, 35:0.08, 37:0, 40:-18, 41:0.22, 45:0.48, 46:1.12 },
-      lanes: [[{ kind:12, enabled:true, p1:1.2, p2:0, p3:0, mix:0.5 }], [{ kind:8, enabled:true, p1:0.35, p2:0.5, p3:0.25, mix:0.45 }], [{ kind:12, enabled:true, p1:1.6, p2:0.2, p3:0, mix:0.6 }]],
-      mods: [{ active:true, src:0, dst:9, amt:0.5 }],
-    },
-  };
+  // ---------------- 56-Preset Categorized Browser + Instant Riff Audition + A/B Compare + Live WAV Recorder! ----------------
+  const ALL_PRESETS = window.AETHER_PRESETS || [];
+  const CATS = window.AETHER_PRESET_CATEGORIES || [];
+  let activeCat = 'all', searchTxt = '', activePresetIdx = 0, riffTimer = null;
+  const favSet = new Set(JSON.parse(localStorage.getItem('aether_favs_v1') || '["neuro_disperser","leviathan_40m","bowed_titanium_hull","key_harmonic_choir","autotune_4vox_choir","spectral_freeze_cloud"]'));
+
+  function setWtPresetShape(sh) {
+    for (let f = 0; f < 8; f++) {
+      const m = f / 7, off = f * 256;
+      for (let i = 0; i < 256; i++) {
+        const u = i / 256, ph = u * Math.PI * 2;
+        if (sh === 'saw') wtFrames[off + i] = (2 * u - 1) * (1 - 0.35 * m) + (u < 0.25 + 0.5 * m ? 1 : -1) * 0.35 * m;
+        else if (sh === 'vocal') wtFrames[off + i] = Math.tanh(Math.sin(ph) * 0.7 + Math.sin(ph * (2 + Math.round(m * 2))) * 0.62 + Math.sin(ph * 7) * 0.42 * m);
+        else if (sh === 'metal') wtFrames[off + i] = Math.tanh(Math.sin(ph) * 0.5 + Math.sin(ph * (2.756 + m * 0.5)) * 0.62 + Math.sin(ph * 5.4) * 0.48);
+        else if (sh === 'alien') wtFrames[off + i] = Math.tanh(Math.sin(ph * 1.5 + Math.sin(ph * (4 + m * 4)) * 1.8) * 1.4);
+        else wtFrames[off + i] = Math.sin(ph * (2.0 + m * 4.5)) * (1 - u * 0.55);
+      }
+    }
+    sendWorklet({ type: 'wt_update', frames: wtFrames });
+  }
+  function setMsegPresetShape(sh) {
+    const arr = msegCurves[0];
+    for (let i = 0; i < 64; i++) {
+      const u = i / 63;
+      if (sh === 'wobble') arr[i] = 0.5 + 0.5 * Math.sin(u * Math.PI * 6);
+      else if (sh === 'pluck') arr[i] = Math.pow(1 - u, 2.5);
+      else if (sh === 'riser') arr[i] = Math.pow(u, 1.8);
+      else if (sh === 'gate') arr[i] = ((i >> 2) % 2 === 0) ? 0.95 : 0.05;
+      else if (sh === 'steps') arr[i] = Math.floor(u * 6) / 5;
+      else arr[i] = Math.sin(u * Math.PI) * (0.5 + 0.5 * Math.sin(u * Math.PI * 10));
+    }
+    sendWorklet({ type: 'mseg_update', idx: 0, points: arr });
+  }
+
+  function stopRiff() {
+    if (riffTimer) { clearInterval(riffTimer); riffTimer = null; }
+    document.getElementById('btnAuditionRiff').textContent = '🎵 Audition Riff';
+  }
 
   function applyPatch(patch) {
+    stopRiff();
     if (!state.running) startEngine();
+    // Reset key extended params cleanly before applying patch overrides
+    const resets = { 2:0, 6:0.25, 7:0, 10:0, 13:0.15, 14:0.15, 15:0.08, 16:0.85, 17:0, 18:0.25, 22:0.04, 23:0.95, 27:2.4, 28:0.05, 34:0, 36:1, 37:0, 38:0.85, 40:0, 41:0, 45:0.28, 46:0.65, 49:220, 50:2600, 51:0.5, 57:18, 64:0, 65:0, 66:0, 67:128, 68:5, 69:8, 70:0, 71:2, 72:1.2, 74:0.28, 75:0.55 };
+    for (const [k, v] of Object.entries(resets)) setSynthParam(parseInt(k, 10), v, true);
     setSynthParam(48, patch.mp ? 1 : 0, false); syncMpBtn();
     for (const [k, v] of Object.entries(patch.sp || {})) setSynthParam(parseInt(k, 10), v, true);
+    for (const [k, v] of Object.entries(patch.ep || {})) setEngineParam(parseInt(k, 10), v, true);
+    if (patch.wt) setWtPresetShape(patch.wt);
+    if (patch.mseg) setMsegPresetShape(patch.mseg);
     if (patch.lanes) {
       for (let li = 0; li < 3; li++) {
         for (let si = 0; si < 4; si++) {
@@ -1154,23 +1150,157 @@ return [Math.tanh(l * drv + asym) - Math.tanh(asym), Math.tanh(r * drv - asym) +
     if (patch.mods) { state.modSlots = patch.mods.map((m) => ({ ...m })); renderModMatrix(); pushAllModSlots(); }
     if (patch.notes) {
       sendWorklet({ type: 'note_off' }); state.heldNotes.clear();
-      patch.notes.forEach((m) => { state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.9 }); });
+      patch.notes.forEach((m) => { state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 }); });
       refreshKeys();
     }
+    if (patch.autoFreezeMs) {
+      setTimeout(() => { state.lanes[0].slots[0].p1 = 1; renderLanes(); pushAllLanes(); }, patch.autoFreezeMs);
+    }
+    if (patch.name) document.getElementById('activePresetBadge').textContent = patch.name.slice(0, 24);
   }
-  document.querySelectorAll('[data-patch]').forEach((b) => b.addEventListener('click', () => applyPatch(PATCHES[b.dataset.patch])));
+
+  function getFilteredPresets() {
+    const q = searchTxt.trim().toLowerCase();
+    return ALL_PRESETS.filter((p) => {
+      if (activeCat === 'fav' && !favSet.has(p.id)) return false;
+      if (activeCat !== 'all' && activeCat !== 'fav' && p.cat !== activeCat) return false;
+      if (q && !`${p.name} ${p.tag} ${p.desc} ${p.cat}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function renderPresetBrowser() {
+    const bar = document.getElementById('catBar'); bar.innerHTML = '';
+    CATS.forEach((c) => {
+      const b = document.createElement('button');
+      b.className = 'cat-pill' + (c.id === activeCat ? ' active' : '');
+      b.textContent = c.id === 'fav' ? `★ Favs (${favSet.size})` : c.label;
+      b.addEventListener('click', () => { activeCat = c.id; renderPresetBrowser(); });
+      bar.appendChild(b);
+    });
+    const list = document.getElementById('presetList'); list.innerHTML = '';
+    const items = getFilteredPresets();
+    items.forEach((p) => {
+      const globalIdx = ALL_PRESETS.indexOf(p);
+      const row = document.createElement('div');
+      row.className = 'pr-item' + (globalIdx === activePresetIdx ? ' active' : '');
+      row.innerHTML = `<button class="pr-star ${favSet.has(p.id) ? 'on' : ''}" title="Favorite">★</button><div><span class="pr-title">${p.name}</span><span class="pr-desc">${p.desc}</span></div><span class="pr-tag">${p.tag}</span>`;
+      row.querySelector('.pr-star').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (favSet.has(p.id)) favSet.delete(p.id); else favSet.add(p.id);
+        localStorage.setItem('aether_favs_v1', JSON.stringify(Array.from(favSet)));
+        renderPresetBrowser();
+      });
+      row.addEventListener('click', () => { activePresetIdx = globalIdx; applyPatch(p); renderPresetBrowser(); });
+      list.appendChild(row);
+    });
+  }
+  document.getElementById('presetSearch').addEventListener('input', (e) => { searchTxt = e.target.value; renderPresetBrowser(); });
+  document.getElementById('btnPrevPreset').addEventListener('click', () => {
+    const items = getFilteredPresets(); if (!items.length) return;
+    const cur = ALL_PRESETS[activePresetIdx];
+    const pos = Math.max(0, items.indexOf(cur));
+    const prev = items[(pos - 1 + items.length) % items.length];
+    activePresetIdx = ALL_PRESETS.indexOf(prev); applyPatch(prev); renderPresetBrowser();
+  });
+  document.getElementById('btnNextPreset').addEventListener('click', () => {
+    const items = getFilteredPresets(); if (!items.length) return;
+    const cur = ALL_PRESETS[activePresetIdx];
+    const pos = items.indexOf(cur);
+    const next = items[(pos + 1) % items.length];
+    activePresetIdx = ALL_PRESETS.indexOf(next); applyPatch(next); renderPresetBrowser();
+  });
+  document.getElementById('btnAuditionRiff').addEventListener('click', async () => {
+    if (riffTimer) { stopRiff(); return; }
+    if (!state.running) await startEngine();
+    const p = ALL_PRESETS[activePresetIdx] || { riff: [45, 48, 52, 55, 52, 48] };
+    const seq = (p.riff && p.riff.length) ? p.riff : [45, 48, 52, 55];
+    let step = 0;
+    document.getElementById('btnAuditionRiff').textContent = '⏹ Stop Riff';
+    const fire = () => {
+      const m = seq[step % seq.length]; step++;
+      sendWorklet({ type: 'note_off' }); state.heldNotes.clear();
+      state.heldNotes.add(m); sendWorklet({ type: 'note_on', midi: m, vel: 0.92 }); refreshKeys();
+    };
+    fire();
+    riffTimer = setInterval(fire, 340);
+  });
+
+  // A/B Patch Compare!
+  let abSide = 'A', slotA = null, slotB = null;
+  const fullSnap = () => ({ sp: new Float32Array(state.sp), ep: { ...state.ep }, wt: new Float32Array(wtFrames), m0: new Float32Array(msegCurves[0]), m1: new Float32Array(msegCurves[1]), mods: JSON.parse(JSON.stringify(state.modSlots)), lanes: JSON.parse(JSON.stringify(state.lanes)) });
+  const loadSnap = (s) => {
+    if (!s) return;
+    s.sp.forEach((v, i) => setSynthParam(i, v, true));
+    for (const [k, v] of Object.entries(s.ep)) setEngineParam(parseInt(k, 10), v, true);
+    wtFrames.set(s.wt); msegCurves[0].set(s.m0); msegCurves[1].set(s.m1);
+    sendWorklet({ type: 'wt_update', frames: wtFrames }); sendWorklet({ type: 'mseg_update', idx: 0, points: msegCurves[0] }); sendWorklet({ type: 'mseg_update', idx: 1, points: msegCurves[1] });
+    state.modSlots = JSON.parse(JSON.stringify(s.mods)); state.lanes = JSON.parse(JSON.stringify(s.lanes));
+    renderModMatrix(); pushAllModSlots(); renderLanes(); pushAllLanes(); syncMpBtn();
+  };
+  document.getElementById('btnAb').addEventListener('click', () => {
+    if (abSide === 'A') { slotA = fullSnap(); if (!slotB) slotB = fullSnap(); abSide = 'B'; loadSnap(slotB); }
+    else { slotB = fullSnap(); abSide = 'A'; loadSnap(slotA); }
+    document.getElementById('btnAb').textContent = 'A/B: ' + abSide;
+  });
+
+  // 1-Click Live Stereo WAV Recorder right in studio.html!
+  let recNode = null, recL = [], recR = [], recording = false;
+  document.getElementById('btnRecWav').addEventListener('click', async () => {
+    const btn = document.getElementById('btnRecWav');
+    if (!recording) {
+      if (!state.running) await startEngine();
+      recL = []; recR = []; recording = true;
+      recNode = audioCtx.createScriptProcessor(4096, 2, 2);
+      recNode.onaudioprocess = (ev) => {
+        if (!recording) return;
+        recL.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        recR.push(new Float32Array(ev.inputBuffer.getChannelData(1)));
+      };
+      workletNode.connect(recNode); recNode.connect(audioCtx.destination);
+      btn.classList.add('rec-on'); btn.textContent = '⏹ Stop & Save WAV';
+    } else {
+      recording = false;
+      if (recNode) { try { workletNode.disconnect(recNode); recNode.disconnect(); } catch (_) {} recNode = null; }
+      btn.classList.remove('rec-on'); btn.textContent = '⏺ Rec WAV';
+      const total = recL.reduce((a, b) => a + b.length, 0);
+      if (total < 128) return;
+      const sr = audioCtx.sampleRate;
+      const buf = new ArrayBuffer(44 + total * 4), dv = new DataView(buf);
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0, 'RIFF'); dv.setUint32(4, 36 + total * 4, true); ws(8, 'WAVEfmt ');
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true);
+      dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true);
+      ws(36, 'data'); dv.setUint32(40, total * 4, true);
+      let off = 44;
+      for (let c = 0; c < recL.length; c++) {
+        const cl = recL[c], cr = recR[c];
+        for (let i = 0; i < cl.length; i++) {
+          dv.setInt16(off, Math.max(-1, Math.min(1, cl[i])) * 32767, true); off += 2;
+          dv.setInt16(off, Math.max(-1, Math.min(1, cr[i])) * 32767, true); off += 2;
+        }
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      a.download = 'aetherplant-recording.wav'; a.click();
+    }
+  });
+  renderPresetBrowser();
+
+  // Randomize Pro Patch across all 31 Snapins!
+  const PATCHES = {};
   document.getElementById('btnRandomize').addEventListener('click', () => {
     const r = (a, b) => a + Math.random() * (b - a);
     const root = 33 + Math.floor(Math.random() * 18);
     applyPatch({
+      name: '🎲 Random Pro Patch',
       notes: [root, root + 7], mp: Math.random() < 0.65 ? 1 : 0,
-      sp: { 0: Math.floor(Math.random() * 5), 1: r(0.6, 1.0), 3: r(0.1, 0.5), 4: 1 + Math.floor(Math.random() * 4), 5: r(0.1, 0.95), 6: r(0, 1.1), 7: Math.random() < 0.35 ? r(0.1, 0.65) : 0, 8: Math.floor(Math.random() * 5), 9: r(0.3, 0.85), 10: [-12, 0, 7, 12][Math.floor(Math.random() * 4)], 14: r(0, 0.8), 32: r(350, 7500), 34: Math.floor(Math.random() * 5), 35: r(0.1, 0.7), 40: r(-420, 420), 41: Math.random() < 0.55 ? r(0.25, 0.85) : 0, 45: r(0.15, 0.52), 46: r(0.45, 1.15), 51: r(0.2, 4.0) },
+      sp: { 0: Math.floor(Math.random() * 7), 1: r(0.6, 1.0), 3: r(0.1, 0.5), 4: 1 + Math.floor(Math.random() * 4), 5: r(0.1, 0.95), 6: r(0, 1.1), 7: Math.random() < 0.35 ? r(0.1, 0.65) : 0, 8: Math.floor(Math.random() * 6), 9: r(0.3, 0.85), 10: [-12, 0, 7, 12][Math.floor(Math.random() * 4)], 14: r(0, 0.8), 32: r(350, 7500), 34: Math.floor(Math.random() * 5), 35: r(0.1, 0.7), 40: r(-420, 420), 41: Math.random() < 0.55 ? r(0.25, 0.85) : 0, 45: r(0.15, 0.52), 46: r(0.45, 1.15), 51: r(0.2, 4.0) },
       lanes: [
-        [{ kind: [5, 11, 2][Math.floor(Math.random() * 3)], enabled: true, p1: r(0.3, 0.7) * 400, p2: 0.6, p3: 10, mix: 0.65 }],
-        [{ kind: [6, 7, 8][Math.floor(Math.random() * 3)], enabled: true, p1: r(0.3, 3.0), p2: 0.6, p3: 0.3, mix: 0.55 }],
-        [{ kind: [3, 9, 12][Math.floor(Math.random() * 3)], enabled: true, p1: 1.5, p2: 0.3, p3: 0.7, mix: 0.65 }],
+        [{ kind: [5, 15, 17, 21, 29][Math.floor(Math.random() * 5)], enabled: true, p1: 180, p2: 0.6, p3: 2, mix: 0.68 }],
+        [{ kind: [6, 7, 18, 22, 28][Math.floor(Math.random() * 5)], enabled: true, p1: 0.5, p2: 0.6, p3: 0.3, mix: 0.58 }],
+        [{ kind: [3, 24, 27, 30, 12][Math.floor(Math.random() * 5)], enabled: true, p1: 0.8, p2: 0.6, p3: 0.4, mix: 0.65 }],
       ],
-      mods: [{ active: true, src: 2, dst: 1, amt: r(-0.8, 0.8) }, { active: true, src: 6, dst: 10, amt: r(-0.5, 0.6) }],
+      mods: [{ active: true, src: 14, dst: 1, amt: r(-0.8, 0.8) }, { active: true, src: 2, dst: 10, amt: r(-0.5, 0.6) }],
     });
   });
 

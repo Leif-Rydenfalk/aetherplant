@@ -22,7 +22,7 @@
 //!     Psychoacoustic Harmonic Exciter & Mono-Sub Phase Guard!
 
 use core::f32::consts::PI;
-use crate::plugins::{AutoTuneHarmonizer, KeyHarmonicResonator, SpectralBlurDiffuser, SpectralResonator16, SympatheticHarp12};
+use crate::plugins::{AutoTuneHarmonizer, KeyHarmonicResonator, LiquidShimmerCloud, ReverseCrystalDelay, SpectralBlurDiffuser, SpectralResonator16, StutterGlitchSlicer, Sub808Punch, SympatheticHarp12, TalkboxVocoder, VinylTapeStop};
 
 const TAU: f32 = 2.0 * PI;
 pub const MAX_SAMPLE_FRAMES: usize = 480_000;
@@ -635,6 +635,12 @@ pub struct SnapinSlot {
     harm_choir: AutoTuneHarmonizer,
     spec_blur: SpectralBlurDiffuser,
     symp_harp: SympatheticHarp12,
+    vinyl: VinylTapeStop,
+    rev_cryst: ReverseCrystalDelay,
+    talkbox: TalkboxVocoder,
+    sub808: Sub808Punch,
+    shimmer_cloud: LiquidShimmerCloud,
+    stutter: StutterGlitchSlicer,
     ring_ph: f32,
     sh_cnt: f32, sh_l: f32, sh_r: f32,
     haas_buf: [f32; 2048], haas_w: usize,
@@ -664,6 +670,12 @@ impl SnapinSlot {
             harm_choir: AutoTuneHarmonizer::new(sr),
             spec_blur: SpectralBlurDiffuser::new(sr),
             symp_harp: SympatheticHarp12::new(sr),
+            vinyl: VinylTapeStop::new(sr),
+            rev_cryst: ReverseCrystalDelay::new(sr),
+            talkbox: TalkboxVocoder::new(sr),
+            sub808: Sub808Punch::default(),
+            shimmer_cloud: LiquidShimmerCloud::new(sr),
+            stutter: StutterGlitchSlicer::new(sr),
             ring_ph: 0.0, sh_cnt: 0.0, sh_l: 0.0, sh_r: 0.0,
             haas_buf: [0.0; 2048], haas_w: 0,
             tilt_l: 0.0, tilt_r: 0.0,
@@ -766,6 +778,12 @@ impl SnapinSlot {
             25 => { // Sympathetic 12-String Harp Soundboard Resonator (p1=Key -1=MIDI, p2=Sustain, p3=Chord)
                 self.symp_harp.tick_inline(in_l, in_r, self.p1, self.p2, self.p3.round() as u32, live_midi, m)
             }
+            26 => self.vinyl.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m),
+            27 => self.rev_cryst.tick_inline(in_l, in_r, self.p1.max(80.0), self.p2, self.p3, m),
+            28 => self.talkbox.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m),
+            29 => self.sub808.tick_inline(in_l, in_r, self.p1, self.p2.max(45.0), self.p3, m, sr),
+            30 => self.shimmer_cloud.tick_inline(in_l, in_r, self.p1, self.p2, self.p3, m),
+            31 => self.stutter.tick_inline(in_l, in_r, self.p1.max(2.0), self.p2, self.p3, m),
             20 => { // BEYOND PHASE PLANT #4: Lorenz Strange-Attractor Audio Chaos Fold!
                 let drv = 1.0 + clamp(self.p1, 0.0, 1.0) * 4.5;
                 let warp = clamp(self.p2, 0.0, 1.0);
