@@ -926,10 +926,10 @@ impl AetherShipEngine {
     }
 
     pub fn set_player(&mut self, x: f32, y: f32, z: f32, yaw: f32) {
-        self.px = clamp(x, 0.04, 0.96);
+        self.px = clamp(x, 0.02, 0.98);
         self.py = clamp(y, 0.08, 0.92);
-        self.pz = clamp(z, 0.04, 0.96);
-        self.pyaw = yaw;
+        self.pz = clamp(z, 0.02, 0.98);
+        self.pyaw = if yaw.is_finite() { yaw } else { 0.0 };
         self.update_spatial();
     }
 
@@ -1041,36 +1041,41 @@ impl AetherShipEngine {
 
         for i in 0..NUM_OBJECTS {
             let o = &mut self.objs[i];
-            // Only true exterior hull-surface weapons (Artillery=3, Torpedo=13, Debris=15) count as outside-hull;
-            // ALL other sources (including Shield, Ricochet, Flak, Railgun, EMP, Breach, Thruster, Dread, Rain, Music, Reactor, Vents)
-            // dynamically raytrace through real walls & open/sealed doorways!
             let is_outside_hull = i == 3 || i == 13 || i == 15;
-            let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, is_outside_hull, room_scale);
+            let src_loud = match i {
+                3 | 13 => 1.55,
+                9 | 10 | 11 | 12 | 15 => 1.25,
+                14 | 16 | 17 | 18 => 1.05,
+                6 | 7 | 8 => 0.85,
+                2 => 0.90,
+                _ => 0.60,
+            };
+            let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, is_outside_hull, room_scale, src_loud);
 
             let dx = (rp.eff_x - self.px) * 28.0 * room_scale;
             let dz = (rp.eff_z - self.pz) * 22.0 * room_scale;
             let _dy = if mode_3d { (o.y - self.py) * 3.8 * room_scale } else { 0.0 };
-            let eff_dist = (rp.path_dist_m - o.radius_m * 0.45).max(0.45);
+            let eff_dist = rp.path_dist_m.max(0.45);
 
-            // Dynamic per-source airborne energy — SHARP, UNMISTAKABLE drop when sealed behind titanium blast doors!
-            let air = rp.airborne_gain;
-            // CLOSE = VERY STEREO, FAR = NARROW / MONO COLLAPSE!
-            o.stereo_close = rp.stereo_closeness;
-            o.direct_g = air * (0.92 * rp.direct_vis + 0.58 * rp.portal_vis + 0.14);
-            o.booth_g  = air * (0.45 + 0.75 * rp.stereo_closeness);
-            o.space_g  = air * (0.38 + (1.0 - rp.direct_vis) * 0.42);
-            o.far_g    = rp.shake_send * clamp(0.75 + 0.60 / (0.8 + eff_dist * 0.05), 0.45, 1.50);
-            o.metal_g  = o.metal_couple * rp.shake_send * clamp(0.85 + 0.40 / (1.0 + eff_dist * 0.05), 0.55, 1.50);
+            // UNIFIED PHYSICAL DISTANCE / LOUDNESS / THROUGH-WALL LAW:
+            //   - `direct_g` = 0.0 for distant (>7.5m), behind walls, OR outside-hull sounds!
+            //   - `booth_g` + `space_g` deliver REAL LUSH ROOM SPACE (never too dry!) with big position contrast!
+            //   - `stereo_close` = 1.0 (very stereo) when close -> 0.12 (mono collapse) when far/behind walls!
+            o.stereo_close = rp.stereo_width;
+            o.direct_g = rp.dry_g;
+            o.booth_g  = rp.wet_space_g * (0.58 + 0.52 * rp.stereo_width);
+            o.space_g  = rp.wet_space_g * (0.78 + 0.48 * (1.0 - rp.stereo_width));
+            o.far_g    = rp.far_hull_g;
+            o.metal_g  = o.metal_couple * rp.far_hull_g * 0.85;
             o.occ_hz   = rp.occ_hz;
 
             let rx = dx * cy - dz * sy;
-            let rz = -(dx * sy + dz * cy); // >0 in front of listener, <0 behind listener!
+            let rz = -(dx * sy + dz * cy);
             o.front_dot = clamp(rz / (eff_dist + 0.8), -1.0, 1.0);
-            // Sounds BEHIND your head naturally lose high-end presence (outer-ear pinna shadow!)
             let back_darken = if o.front_dot < 0.0 { 1.0 + o.front_dot * 0.42 } else { 1.0 };
-            o.occ_hz = (o.occ_hz * back_darken).clamp(180.0, 16500.0);
-            let raw_pan = clamp(rx / (eff_dist + 1.2), -0.86, 0.86);
-            o.pan = raw_pan * (0.65 + 0.35 * (rp.direct_vis + rp.portal_vis).min(1.0));
+            o.occ_hz = clamp(o.occ_hz * back_darken, 160.0, 16500.0);
+            let raw_pan = clamp(rx / (eff_dist + 1.1), -0.88, 0.88);
+            o.pan = raw_pan * (0.35 + 0.65 * rp.stereo_width);
         }
 
         self.terminals.update_spatial_bulk(
@@ -1301,7 +1306,7 @@ impl AetherShipEngine {
                 let t = v.age;
                 // 1. Sharp ballistic breech crack (0..22ms — cuts violently through the entire ship!)
                 let snap = if t < 0.024 {
-                    let se = (1.0 - t / 0.024).powf(1.6);
+                    let se = (1.0 - t / 0.024).max(0.0).powf(1.6);
                     (self.rng.signed() * 1.8 + (TAU * (240.0 + 780.0 * se) * t).sin() * 1.2) * se
                 } else { 0.0 };
 
@@ -1331,7 +1336,7 @@ impl AetherShipEngine {
                 // 6. Hydraulic recoil return clunk & breech exhaust hiss
                 let recoil = if t > 0.48 && t < 1.65 {
                     let ru = (t - 0.48) / 1.17;
-                    let renv = (ru * PI).sin().powf(1.3) * 0.22;
+                    let renv = (ru * PI).sin().max(0.0).powf(1.3) * 0.22;
                     let clunk = if t > 0.48 && t < 0.53 { (TAU * 115.0 * (t - 0.48)).sin() * (-(t - 0.48) * 75.0).exp() * 0.55 } else { 0.0 };
                     self.rng.signed() * renv + clunk
                 } else { 0.0 };
@@ -1812,8 +1817,8 @@ impl AetherShipEngine {
 
             // Layer 7: TRANSPARENT ZERO-DISTORTION PEAK LIMITER (minimal compression -> vivid dynamic contrast!)
             let (cl, cr) = self.master_dyn.process(eq_l, eq_r, comp_amt);
-            self.out_l[i] = cl;
-            self.out_r[i] = cr;
+            self.out_l[i] = if cl.is_finite() { cl } else { 0.0 };
+            self.out_r[i] = if cr.is_finite() { cr } else { 0.0 };
         }
     }
 }
@@ -1934,5 +1939,33 @@ mod tests {
         println!("STRESS TEST (5 simultaneous heavy weapons): max_peak={max_peak:.3}, late_2s_rms={late_rms:.3}");
         assert!(max_peak <= 0.92, "Peak blew ceiling: {max_peak}");
         assert!(late_rms < 0.45, "Runaway resonance / sinewave blowup detected: late_rms={late_rms}");
+    }
+
+    #[test]
+    fn listener_outside_ship_never_produces_nan_or_crash() {
+        let mut e = AetherShipEngine::new(48000.0);
+        let exterior_spots = [
+            (0.02, 0.02), (0.98, 0.02), (0.02, 0.98), (0.98, 0.98),
+            (0.05, 0.12), (0.95, 0.12), (0.02, 0.50), (0.98, 0.50),
+            (f32::NAN, 0.5), (0.5, f32::INFINITY),
+        ];
+        for &(x, z) in &exterior_spots {
+            for sealed in [0.0f32, 1.0f32] {
+                e.params[P_DOORS_SEALED] = sealed;
+                e.set_player(x, 0.48, z, 0.7);
+                e.trigger(1, 1.2);
+                e.trigger(10, 1.1);
+                for _ in 0..10 {
+                    e.process(128);
+                    for i in 0..128 {
+                        assert!(e.out_l[i].is_finite() && e.out_r[i].is_finite(), "NaN outside ship at ({x},{z})!");
+                    }
+                }
+            }
+        }
+        e.params[P_DOORS_SEALED] = 0.0;
+        e.set_player(0.50, 0.48, 0.18, 0.0);
+        println!("FIXED EYRING RAYTRACED RT60 (Bridge): {:.2}s (MFP {:.1}m)", e.cur_rt60, e.ray_field.mfp_m);
+        assert!(e.cur_rt60 > 0.45, "RT60 still stuck low: {}", e.cur_rt60);
     }
 }

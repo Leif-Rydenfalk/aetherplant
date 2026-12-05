@@ -123,8 +123,8 @@ class AetherShipWorklet extends AudioWorkletProcessor {
     let peak = 0;
     let sumSq = 0;
     for (let i = 0; i < n; i++) {
-      const l = rustL[i];
-      const r = rustR[i];
+      const l = Number.isFinite(rustL[i]) ? rustL[i] : 0;
+      const r = Number.isFinite(rustR[i]) ? rustR[i] : 0;
       outL[i] = l;
       outR[i] = r;
       const a = Math.max(Math.abs(l), Math.abs(r));

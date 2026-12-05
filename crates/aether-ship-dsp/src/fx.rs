@@ -7,6 +7,7 @@ const TAU: f32 = 2.0 * PI;
 
 #[inline(always)]
 fn clamp(x: f32, a: f32, b: f32) -> f32 {
+    if !x.is_finite() { return a; }
     if x < a { a } else if x > b { b } else { x }
 }
 
@@ -295,7 +296,7 @@ impl HullLife {
             return (0.0, 0.0);
         }
         let u = self.age / self.dur;
-        let env = (u * PI).sin().powf(1.5);
+        let env = (u * PI).sin().max(0.0).powf(1.5);
         // Slow stick-slip groan sweep (like submarine/space-station titanium hull thermal flex)
         let f = self.f0 + (self.f1 - self.f0) * u + (u * 19.0).sin() * 2.4;
         self.ph1 += TAU * f * dt;
@@ -388,12 +389,12 @@ impl StereoStudioStack {
             er_r: vec![0.0; ms(64.0)],
             er_w: 0,
             // Mutually prime, deliberately asymmetric L/R short times -> massive natural stereo width!
-            st_a_l: [vec![0.0; ms(11.3)], vec![0.0; ms(17.9)], vec![0.0; ms(23.7)], vec![0.0; ms(31.1)]],
-            st_a_r: [vec![0.0; ms(12.7)], vec![0.0; ms(19.3)], vec![0.0; ms(26.3)], vec![0.0; ms(34.7)]],
+            st_a_l: [vec![0.0; ms(17.3)], vec![0.0; ms(25.9)], vec![0.0; ms(34.7)], vec![0.0; ms(44.1)]],
+            st_a_r: [vec![0.0; ms(19.1)], vec![0.0; ms(28.3)], vec![0.0; ms(37.9)], vec![0.0; ms(48.7)]],
             idx_a_l: [0; 4], idx_a_r: [0; 4],
             lp_a_l: [0.0; 4], lp_a_r: [0.0; 4],
-            st_b_l: [vec![0.0; ms(21.1)], vec![0.0; ms(29.3)], vec![0.0; ms(38.9)], vec![0.0; ms(47.9)]],
-            st_b_r: [vec![0.0; ms(22.9)], vec![0.0; ms(32.3)], vec![0.0; ms(41.9)], vec![0.0; ms(52.1)]],
+            st_b_l: [vec![0.0; ms(31.1)], vec![0.0; ms(43.3)], vec![0.0; ms(56.9)], vec![0.0; ms(68.3)]],
+            st_b_r: [vec![0.0; ms(33.7)], vec![0.0; ms(46.7)], vec![0.0; ms(61.3)], vec![0.0; ms(73.9)]],
             idx_b_l: [0; 4], idx_b_r: [0; 4],
             lp_b_l: [0.0; 4], lp_b_r: [0.0; 4],
             ap_l: [vec![0.0; ms(4.7)], vec![0.0; ms(8.3)]],
@@ -447,7 +448,7 @@ impl StereoStudioStack {
             let ol = self.st_a_l[k][il];
             self.lp_a_l[k] += d_a * (ol - self.lp_a_l[k]);
             let inj_l = if (k & 1) == 0 { in_l + erl * 0.55 } else { in_r * 0.75 + in_l * 0.25 + erl * 0.45 };
-            self.st_a_l[k][il] = inj_l * 0.28 + self.lp_a_l[k] * 0.62;
+            self.st_a_l[k][il] = inj_l * 0.28 + self.lp_a_l[k] * 0.70;
             self.idx_a_l[k] = (il + 1) % len_l;
             al += if (k & 1) == 0 { ol } else { -ol * 0.85 };
 
@@ -456,7 +457,7 @@ impl StereoStudioStack {
             let or = self.st_a_r[k][ir];
             self.lp_a_r[k] += d_a * (or - self.lp_a_r[k]);
             let inj_r = if (k & 1) == 0 { in_r + err * 0.55 } else { in_l * 0.75 + in_r * 0.25 + err * 0.45 };
-            self.st_a_r[k][ir] = inj_r * 0.28 + self.lp_a_r[k] * 0.62;
+            self.st_a_r[k][ir] = inj_r * 0.28 + self.lp_a_r[k] * 0.70;
             self.idx_a_r[k] = (ir + 1) % len_r;
             ar += if (k & 1) == 0 { or } else { -or * 0.85 };
         }
@@ -470,7 +471,7 @@ impl StereoStudioStack {
             let il = self.idx_b_l[k];
             let ol = self.st_b_l[k][il];
             self.lp_b_l[k] += d_b * (ol - self.lp_b_l[k]);
-            self.st_b_l[k][il] = (in_l * 0.65 + in_r * 0.35 + al * 0.22) * 0.26 + self.lp_b_l[k] * 0.74;
+            self.st_b_l[k][il] = (in_l * 0.65 + in_r * 0.35 + al * 0.22) * 0.26 + self.lp_b_l[k] * 0.80;
             self.idx_b_l[k] = (il + 1) % len_l;
             bl += if (k & 1) == 0 { ol } else { -ol * 0.90 };
 
@@ -478,7 +479,7 @@ impl StereoStudioStack {
             let ir = self.idx_b_r[k];
             let or = self.st_b_r[k][ir];
             self.lp_b_r[k] += d_b * (or - self.lp_b_r[k]);
-            self.st_b_r[k][ir] = (in_r * 0.65 + in_l * 0.35 + ar * 0.22) * 0.26 + self.lp_b_r[k] * 0.74;
+            self.st_b_r[k][ir] = (in_r * 0.65 + in_l * 0.35 + ar * 0.22) * 0.26 + self.lp_b_r[k] * 0.80;
             self.idx_b_r[k] = (ir + 1) % len_r;
             br += if (k & 1) == 0 { or } else { -or * 0.90 };
         }
@@ -545,6 +546,8 @@ impl CleanMasterDynamics {
     ///   3. Musical Bus Compressor + 16-Sample Lookahead Transparent Brickwall Limiter (ceiling 0.89, ZERO clip!)
     #[inline(always)]
     pub fn process(&mut self, raw_l: f32, raw_r: f32, comp_strength: f32) -> (f32, f32) {
+        let raw_l = if raw_l.is_finite() { raw_l } else { 0.0 };
+        let raw_r = if raw_r.is_finite() { raw_r } else { 0.0 };
         let sr = self.sr;
         // 1. 26 Hz DC-Blocker HPF
         let c_dc = 1.0 - (-TAU * 26.0 / sr).exp();

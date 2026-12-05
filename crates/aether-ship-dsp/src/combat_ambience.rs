@@ -8,6 +8,7 @@ const TAU: f32 = 2.0 * PI;
 
 #[inline(always)]
 fn clamp(x: f32, a: f32, b: f32) -> f32 {
+    if !x.is_finite() { return a; }
     if x < a { a } else if x > b { b } else { x }
 }
 
@@ -241,7 +242,7 @@ impl CombatBank {
                     // 1. Initial supersonic steel-on-steel collision crunch (0..18ms chaotic fracture impulse!)
                     let n = self.rng.s();
                     let imp = if t < 0.018 {
-                        let ie = (1.0 - t / 0.018).powf(1.4);
+                        let ie = (1.0 - t / 0.018).max(0.0).powf(1.4);
                         material_clash(n * 2.8 + (TAU * 310.0 * t).sin() * 1.4, 5.5) * ie
                     } else { 0.0 };
                     // 2. Chaotic metal-scraping gouge noise driving inharmonic armor plate modes (NO naked sinewave!)
@@ -302,7 +303,7 @@ impl CombatBank {
                     let f_sag = v.f2 + (v.f1 - v.f2) * (-t * 2.6).exp();
                     v.ph1 += TAU * f_sag * dt;
                     v.ph2 += TAU * (f_sag * 2.01) * dt;
-                    let drain = (v.ph1.sin() * 0.65 + v.ph2.sin() * 0.35) * (t / 0.02).min(1.0) * (1.0 - u).powf(1.3);
+                    let drain = (v.ph1.sin() * 0.65 + v.ph2.sin() * 0.35) * (t / 0.02).min(1.0) * (1.0 - u).max(0.0).powf(1.3);
                     let spark = if self.rng.f() < 0.06 * (1.0 - u) { self.rng.s() * 1.6 } else { 0.0 };
                     let arc = v.lp1.tick(spark + self.rng.s() * 0.12 * (-t * 3.0).exp(), 2800.0, sr);
                     let hum = v.m1.tick(if t < 0.02 { 1.8 } else { 0.0 }) * 0.65;
@@ -342,7 +343,7 @@ impl CombatBank {
                 }
                 _ => { // 9: SUB-SPACE DREAD / GRAVITY WAVE (dark bowing hull groan + abyssal pulse!)
                     let u = t / v.dur;
-                    let env = (u * PI).sin().powf(1.3);
+                    let env = (u * PI).sin().max(0.0).powf(1.3);
                     let f = v.f1 * (1.0 - 0.16 * u + 0.03 * (TAU * 0.8 * t).sin());
                     v.ph1 += TAU * f * dt;
                     v.ph2 += TAU * (v.f2 * (1.0 - 0.12 * u)) * dt;
@@ -604,7 +605,7 @@ impl DarkDreadEngine {
             let u = self.drip_age / self.drip_dur;
             let f = self.drip_f0 * (1.0 + u * u * 1.45);
             self.drip_ph += TAU * f * dt;
-            let d = self.drip_ph.sin() * (u * PI).sin().powf(1.2) * 0.36;
+            let d = self.drip_ph.sin() * (u * PI).sin().max(0.0).powf(1.2) * 0.36;
             drip_l = d * ((1.0 - self.drip_pan) * 0.5).max(0.0).sqrt();
             drip_r = d * ((1.0 + self.drip_pan) * 0.5).max(0.0).sqrt();
         }
@@ -620,7 +621,7 @@ impl DarkDreadEngine {
         if self.tram_age < self.tram_dur {
             self.tram_age += dt;
             let u = self.tram_age / self.tram_dur;
-            let env = (u * PI).sin().powf(1.6) * 0.45;
+            let env = (u * PI).sin().max(0.0).powf(1.6) * 0.45;
             tram = self.tram_lp.tick(self.rng.s(), 95.0 + 45.0 * env, sr) * env;
         }
 
