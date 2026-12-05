@@ -1057,3 +1057,19 @@ def review_submission(payload: dict, ctx) -> dict:
     doc["reviewed_at"] = _now_iso()
     ctx.state.put(f"mkt:{iid}", doc)
     return {"ok": True, "id": iid, "status": decision}
+
+
+# ==================== AI MIXING, VERSION HISTORY & AUDIO SAMPLE .CELL/ OPS (FEATURES 41–60) ====================
+try:
+    import sys as _sys
+    from pathlib import Path as _Path
+    _cell_dir = str(_Path(__file__).resolve().parent)
+    if _cell_dir not in _sys.path:
+        _sys.path.insert(0, _cell_dir)
+    import ai_mix_ops as _ai_mix_ops
+
+    for _op_name, _op_fn in _ai_mix_ops.OPS_MAP.items():
+        globals()[_op_name] = _op_fn
+except Exception as _ai_exc:
+    print(f"[daw-cell] warning: could not load ai_mix_ops: {_ai_exc}")
+

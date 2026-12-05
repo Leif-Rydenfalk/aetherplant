@@ -136,9 +136,15 @@
       <span class="badge" id="statusBadge">PURE ARRANGEMENT</span>
       <button id="btnPlay" class="primary" title="Play from orange Start Line (Space)">▶ PLAY (Space)</button>
       <button id="btnStopAll" class="stop-all" title="Stop & cancel ALL notes immediately (Esc)">⏹ STOP ALL</button>
-      <button id="btnLoadSciFiHero" class="mini" style="background:rgba(16,185,129,0.2);border-color:rgba(16,185,129,0.8);color:#6ee7b7;font-weight:800" title="Load full 16-bar Orchestral -> Build -> Automated & Sidechained Sci-Fi Reese Bass + Vocals masterpiece!">☢️ Sci-Fi Reese Track</button>
-      <a class="nav-btn" id="btnViewOnMarketplace" href="marketplace.html?item=scifi-symphonic-reese" style="background:rgba(234,179,8,0.18);border-color:rgba(234,179,8,0.8);color:#fef08a;font-weight:800" title="View this track on the Marketplace with all instruments, samples, presets &amp; credits!">🏪 View on Marketplace</a>
-      <input type="number" id="inpBpm" min="40" max="200" value="124" style="width:48px" title="Tempo BPM" />
+      <button id="btnLoadDarkDnB" class="mini" style="background:rgba(139,92,246,0.28);border-color:rgba(167,139,250,0.9);color:#ede9fe;font-weight:800" title="Load 174 BPM Dark Sci-Fi DnB Bass Track (consistent DnB beat, dark neuro Reese, prominent vocals!)">🌑 Dark Sci-Fi DnB</button>
+      <button id="btnLoadSciFiHero" class="mini" style="background:rgba(16,185,129,0.2);border-color:rgba(16,185,129,0.8);color:#6ee7b7;font-weight:800" title="Load 16-bar Symphonic Reese + Auto-Tune & Vocoder Vocals">☢️ Sci-Fi Reese</button>
+      <button id="btnAiMixer" class="mini" style="background:rgba(56,189,248,0.22);border-color:rgba(56,189,248,0.85);color:#bae6fd;font-weight:800" title="Open AI Mixing Console (Auto-Mix, Clash Detector, NL Mix Commands)">🤖 AI Mix</button>
+      <button id="btnVoiceDock" class="mini" style="background:rgba(236,72,153,0.24);border-color:rgba(244,114,182,0.85);color:#fbcfe8;font-weight:800" title="Open Voice & Vocal Studio Drawer (Drag vocals directly onto timeline + Mic Recorder!)">🎤 Voice Dock</button>
+      <button id="btnUndo" class="mini" title="Undo (Cmd+Z)">↩</button>
+      <button id="btnRedo" class="mini" title="Redo (Cmd+Y)">↪</button>
+      <button id="btnHistory" class="mini" title="History & Crash Recovery Timeline (Cmd+H)">📜</button>
+      <button id="btnCmdPalette" class="mini" style="border-color:rgba(234,179,8,0.75);color:#fef08a;font-weight:700" title="Spotlight Command Palette (Cmd+K) & 100-Feature Explorer">✨ 100 Features (⌘K)</button>
+      <input type="number" id="inpBpm" min="40" max="220" value="174" style="width:48px" title="Tempo BPM" />
       <select id="selBars" style="width:68px" title="Arrangement Length">
         <option value="4">4 Bars</option><option value="8">8 Bars</option><option value="12">12 Bars</option><option value="16" selected>16 Bars</option>
       </select>
@@ -148,6 +154,7 @@
     <div class="hdr-r">
       <button id="btnEditAllMelodies" class="mini" style="border-color:rgba(56,189,248,0.7);color:#bae6fd">🎵 Edit ALL Melodies</button>
       <button id="btnSaveCell" class="mini" style="border-color:rgba(52,211,153,0.65);color:#a7f3d0">💾 Save .cell</button>
+      <button id="btnExportWav" class="mini" style="border-color:rgba(16,185,129,0.7);color:#6ee7b7" title="Render &amp; Download 48kHz 16-bit Stereo WAV Master">⬇ .WAV</button>
       <button id="btnExportMidi" class="mini" style="border-color:rgba(167,139,250,0.65);color:#ddd6fe">⬇ .MID</button>
       <button id="btnImportMidi" class="mini">📂 .MID</button>
       <input type="file" id="midiFileIn" accept=".mid,.midi" style="display:none" />
@@ -173,6 +180,7 @@
         <div style="display:flex;gap:4px;">
           <select id="selStarter" style="flex:1">
             <option value="">Starter Scores…</option>
+            <option value="dark_scifi_dnb">🌑 Dark Sci-Fi DnB 174 BPM (Bass-First + Beat + Vocals)</option>
             <option value="scifi_reese">☢️ Sci-Fi Symphonic Reese (16-Bar Automated + SC)</option>
             <option value="nordic">🎻 Nordic Requiem Full Score</option>
             <option value="jazz">🎷 Spaceship Lounge Jazz Quartet</option>
@@ -196,6 +204,7 @@
           <div id="groupChips" style="display:flex;gap:3px;flex-wrap:wrap;flex:1"></div>
           <button id="btnAddGroup" class="mini" style="border-color:rgba(167,139,250,0.6);color:#ddd6fe">+ Group</button>
         </div>
+        <div id="trackFilterHost" style="margin-bottom:5px"></div>
         <div class="track-list" id="trackList"></div>
       </div>
     </div>
@@ -204,16 +213,20 @@
     <div class="center-col">
       <div class="arr-banner">
         <div class="arr-tip">
-          <b>Double-Click</b> clip → edit melody · <b>Shift+2×Clk</b> → edit ALL ·
-          <b>Drag clip ←/→ or ↑/↓</b> → move in time OR <b>losslessly across instruments!</b> · <b>Drop WAV/MP3</b> for audio sample
+          <b>2×Clk Left Track</b> → edit Instrument/Synth · <b>2×Clk Clip</b> → edit Melody ·
+          <b>Drag Voice</b> from Voice Dock or Finder onto any beat · <b>⌘Z/⌘Y</b> Undo/Redo · <b>⌘K</b> Palette
         </div>
-        <div style="display:flex;gap:5px;">
-          <button id="btnToggleAuto" class="mini active" title="Show/Edit Automation Breakpoint Curves directly over tracks! (Drag dots · Shift+Click adds point)">📈 Automation: ON</button>
-          <button id="btnOpenSelMelody" class="mini" style="border-color:var(--cyan);color:#bae6fd">🎵 Edit Melody</button>
-          <button id="btnOpenSelEffects" class="mini" style="border-color:var(--violet);color:#ddd6fe">✨ Effects Rack →</button>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+          <button id="btnPinVocals" class="mini" style="border-color:rgba(244,114,182,0.7);color:#fbcfe8" title="Float all Vocal &amp; Voice tracks to the top of the Composer">🎤 Vocals Top</button>
+          <button id="btnMetronome" class="mini" title="Toggle 48kHz Metronome Click">⏱ Click</button>
+          <button id="btnMonoCheck" class="mini" title="Mono-Sum Bass Phase Check">◎ Mono</button>
+          <button id="btnToggleAuto" class="mini active" title="Show/Edit Automation Breakpoint Curves directly over tracks! (Drag dots · Shift+Click adds point)">📈 Auto: ON</button>
+          <button id="btnOpenSelMelody" class="mini" style="border-color:var(--cyan);color:#bae6fd">🎵 Melody</button>
+          <button id="btnOpenSelEffects" class="mini" style="border-color:var(--violet);color:#ddd6fe">✨ FX →</button>
         </div>
       </div>
 
+      <div id="sectionMarkersHost" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"></div>
       <div class="chord-bar" id="chordBar" title="Click any bar to cycle its harmonic chord"></div>
 
       <div class="arr-wrap">
@@ -263,10 +276,11 @@
         <div style="height:10px;background:#080c16;border:1px solid #26314c;border-radius:5px;overflow:hidden;margin-bottom:6px">
           <div id="pkMeterBar" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#34d399,#f59e0b);transition:width 45ms linear"></div>
         </div>
-        <div id="perfReadout" style="font-family:var(--mono);font-size:8.8px;color:#cbd5e1;line-height:1.5;background:#090d17;border:1px solid #1e2942;border-radius:5px;padding:5px 7px;margin-bottom:7px;">
+        <div id="perfReadout" style="font-family:var(--mono);font-size:8.8px;color:#cbd5e1;line-height:1.5;background:#090d17;border:1px solid #1e2942;border-radius:5px;padding:5px 7px;margin-bottom:6px;">
           48.0 kHz 32f · Voices: 0 · Tick: 0.0 ms<br>
           CoreAudio Lat: — ms · RMS: -60 dB · Lim GR: 0.0 dB
         </div>
+        <canvas id="specCanvas" width="248" height="44" style="width:100%;height:44px;background:#070a12;border:1px solid #1e2942;border-radius:5px;display:block;margin-bottom:6px"></canvas>
         <h2 style="color:var(--rose);margin-top:4px">💥 LIVE SIDECHAIN PUMP METER <span id="scMeterLbl">0% GR</span></h2>
         <div style="height:9px;background:#080c16;border:1px solid #26314c;border-radius:5px;overflow:hidden;margin-bottom:5px">
           <div id="scMeterBar" style="height:100%;width:0%;background:linear-gradient(90deg,#f43f5e,#f59e0b);transition:width 40ms linear"></div>
@@ -288,7 +302,12 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="aether-suite-core.js?v=86"></script>
+<script src="aether-suite-core.js?v=87"></script>
+<script src="aether-history.js?v=87"></script>
+<script src="aether-dnb-dsp.js?v=87"></script>
+<script src="aether-ai-mixer.js?v=87"></script>
+<script src="aether-voice-dock.js?v=87"></script>
+<script src="aether-pro-ux.js?v=87"></script>
 <script>
 (() => {
   'use strict';
@@ -387,10 +406,14 @@
   function saveUi() { S.UiState.save('composer', { startBeat: state.startBeat }); }
 
   let autoSaveTimer = null;
-  async function saveProjectNow() {
-    return S.DawClient.saveProject({
+  let _suppressHistoryRecord = false;
+  let _trackFilterCat = 'all', _trackFilterQuery = '';
+  let _specCtrl = null, _metroCtrl = null, _monCtrl = null, _lufsCtrl = null;
+
+  function getSerializableProject() {
+    return {
       id: 'active',
-      name: 'ce-net Live DAW Composition',
+      name: state.projectName || 'ce-net Live DAW Composition',
       bpm: state.bpm, bars: state.bars, rootKey: state.rootKey, scale: state.scale, barDegrees: state.barDegrees,
       spatial: { ...engine.spatial },
       fx_rack: engine.fxRack,
@@ -406,13 +429,23 @@
         groupId: t.groupId || '', layeredInstruments: t.layeredInstruments || [], rangeShiftSemis: t.rangeShiftSemis || 0,
         sampleKey: t.sampleKey || '', sampleUrl: t.sampleUrl || '', sampleStartBeat: t.sampleStartBeat || 0,
         sampleDurSec: t.sampleDurSec || 0, samplePeaks: t.samplePeaks || null,
+        sampleSemis: t.sampleSemis || 0, sampleRateScale: t.sampleRateScale || 1,
+        sampleTrimStart: t.sampleTrimStart || 0, sampleTrimEnd: t.sampleTrimEnd || 0,
+        fadeInSec: t.fadeInSec || 0, fadeOutSec: t.fadeOutSec || 0, sampleReverse: !!t.sampleReverse,
+        vocalStrip: t.vocalStrip || null,
         midi_fx: t.midi_fx || [], fx_groups: t.fx_groups || null, fx_rack: t.fx_rack || null, spatial: t.spatial || null,
         automation: t.automation || [],
         mute: t.mute, solo: t.solo, notes: t.notes,
       })),
-    });
+    };
   }
-  function scheduleProjectSync() {
+  async function saveProjectNow() {
+    return S.DawClient.saveProject(getSerializableProject());
+  }
+  function scheduleProjectSync(label = 'Edit Arrangement') {
+    if (!_suppressHistoryRecord && window.AetherHistory?.record) {
+      window.AetherHistory.record(label, getSerializableProject(), { debounceMs: 450 });
+    }
     clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(() => { saveProjectNow().catch(() => {}); }, 500);
   }
@@ -420,8 +453,20 @@
   // ---- STARTER SCORES ----
   function loadStarterScore(id) {
     hardStopAll();
+    if (id === 'dark_scifi_dnb' && window.AetherDnB?.buildDarkSciFiDnBScore) {
+      let proj = window.AetherDnB.buildDarkSciFiDnBScore();
+      if (window.AetherAiMixer?.aiMixProject) {
+        const mixed = window.AetherAiMixer.aiMixProject(proj, 'dark_scifi_dnb');
+        if (mixed && mixed.project) proj = mixed.project;
+      }
+      state.projectName = proj.name;
+      applyLoadedProject(proj);
+      saveProjectNow().catch(() => {});
+      return;
+    }
     if (id === 'scifi_reese') {
       const proj = S.buildSciFiSymphonicReeseScore();
+      state.projectName = proj.name;
       applyLoadedProject(proj);
       saveProjectNow().catch(() => {});
       return;
@@ -508,20 +553,40 @@
     }
   }
 
+  function openTrackInstrumentEditor(tr) {
+    if (!tr) return;
+    if (window.AetherProUX?.openInstrumentEditor) {
+      window.AetherProUX.openInstrumentEditor(tr, {
+        engine,
+        onChange: () => { renderAll(); scheduleProjectSync(`Edit Instrument: ${tr.name}`); },
+        onSaveBeforeNavigate: () => saveProjectNow(),
+      });
+    } else {
+      saveProjectNow().then(() => { window.location.href = `studio.html?edit_track=${encodeURIComponent(tr.uid)}`; });
+    }
+  }
+
   function renderTrackList() {
     const list = $('trackList');
     list.innerHTML = '';
-    $('trackCnt').textContent = `${state.tracks.length} TRACK${state.tracks.length === 1 ? '' : 'S'}`;
-    state.tracks.forEach((tr) => {
+    const visibleTracks = window.AetherProUX?.filterTracks
+      ? window.AetherProUX.filterTracks(state.tracks, { category: _trackFilterCat, query: _trackFilterQuery })
+      : state.tracks;
+    $('trackCnt').textContent = `${visibleTracks.length}/${state.tracks.length} TRACKS`;
+    visibleTracks.forEach((tr) => {
       const row = document.createElement('div');
       row.className = 'tr-row' + (tr.uid === state.selUid ? ' sel' : '');
       const mfxCnt = (tr.midi_fx || []).filter((f) => f.enabled).length;
       const grpCnt = (tr.fx_groups || []).length;
       const fxTag = (mfxCnt || grpCnt) ? ` · ${mfxCnt}m/${grpCnt}ch` : '';
+      const subTxt = tr.type === 'audio_sample'
+        ? `🎙 voice/audio · ${(tr.sampleDurSec || 0).toFixed(1)}s${fxTag}`
+        : `${tr.notes.length} notes · ${tr.type}${fxTag}`;
       row.innerHTML = `
         <div class="tr-top">
-          <div class="tr-dot" style="background:${tr.col}"></div>
-          <div class="tr-name">${tr.icon} ${tr.name}<span class="tr-sub">${tr.notes.length} notes · ${tr.type}${fxTag}</span></div>
+          <div class="tr-dot" style="background:${tr.col}" title="Double-click to edit Instrument/Synth"></div>
+          <div class="tr-name" title="Double-click to edit Instrument / Synth! (Shift+2×Clk = Melody)">${tr.icon} ${tr.name}<span class="tr-sub">${subTxt}</span></div>
+          <button class="mini" data-a="inst" title="Edit Instrument / Synth" style="color:#fef08a;border-color:rgba(234,179,8,0.45)">🎛</button>
           <button class="mini ${tr.mute ? 'stop-all' : ''}" data-a="m">M</button>
           <button class="mini ${tr.solo ? 'active' : ''}" data-a="s">S</button>
           <button class="mini" data-a="fx" title="Open Effects Rack for this track" style="color:#ddd6fe;border-color:rgba(167,139,250,0.45)">✨</button>
@@ -537,23 +602,27 @@
         if (e.target.closest('button,input')) return;
         state.selUid = tr.uid; renderTrackList(); renderInspector(); drawArrangement();
       };
+      // FEATURE 81: Double-clicking left instrument selector edits the track's Instrument / Synth!
+      // (Hold Shift + double-click for Melody, or double-click any timeline clip for Melody!)
       row.ondblclick = (e) => {
         if (e.target.closest('button,input')) return;
-        openMelodyEditor(e.shiftKey ? 'all' : tr.uid);
+        if (e.shiftKey) openMelodyEditor(tr.uid);
+        else openTrackInstrumentEditor(tr);
       };
-      row.querySelector('[data-a="m"]').onclick = () => { tr.mute = !tr.mute; renderTrackList(); drawArrangement(); scheduleProjectSync(); };
-      row.querySelector('[data-a="s"]').onclick = () => { tr.solo = !tr.solo; renderTrackList(); drawArrangement(); scheduleProjectSync(); };
+      row.querySelector('[data-a="inst"]').onclick = () => openTrackInstrumentEditor(tr);
+      row.querySelector('[data-a="m"]').onclick = () => { tr.mute = !tr.mute; renderTrackList(); drawArrangement(); scheduleProjectSync(`Toggle Mute: ${tr.name}`); };
+      row.querySelector('[data-a="s"]').onclick = () => { tr.solo = !tr.solo; renderTrackList(); drawArrangement(); scheduleProjectSync(`Toggle Solo: ${tr.name}`); };
       row.querySelector('[data-a="fx"]').onclick = async () => { await saveProjectNow(); window.location.href = `effects.html?track=${encodeURIComponent(tr.uid)}`; };
       row.querySelector('[data-a="del"]').onclick = () => {
         state.tracks = state.tracks.filter((x) => x.uid !== tr.uid);
         if (state.selUid === tr.uid) state.selUid = state.tracks[0]?.uid || '';
-        renderAll(); scheduleProjectSync();
+        renderAll(); scheduleProjectSync(`Delete Track: ${tr.name}`);
       };
       row.querySelector('input[type="range"]').oninput = (e) => {
         tr.vol = parseFloat(e.target.value);
         row.querySelector('.tr-bot span:last-child').textContent = Math.round(tr.vol * 100) + '%';
         if (tr.uid === state.selUid) renderInspector();
-        scheduleProjectSync();
+        scheduleProjectSync(`Track Volume: ${tr.name}`);
       };
       list.appendChild(row);
     });
@@ -975,6 +1044,13 @@
     const totalBeats = Math.max(16, state.bars * 4);
 
     engine.ensureReady().then(() => {
+      if (window.AetherDnB?.createSpectrumAnalyzer && $('specCanvas') && !_specCtrl) {
+        _specCtrl = window.AetherDnB.createSpectrumAnalyzer(engine, $('specCanvas'));
+      }
+      if (_specCtrl?.start) _specCtrl.start();
+      if (window.AetherDnB?.createLufsMeter && !_lufsCtrl) {
+        _lufsCtrl = window.AetherDnB.createLufsMeter(engine);
+      }
       if (state.fxGroups && state.fxGroups.length) {
         engine.fxGroups = state.fxGroups;
         engine.rebuildFxRack();
@@ -1048,11 +1124,17 @@
         const dtTick = performance.now() - tTick0;
         const perfEl = $('perfReadout');
         if (perfEl) {
-          perfEl.innerHTML = `${(pm.sampleRate / 1000).toFixed(1)} kHz 32f · Voices: <b>${pm.activeVoices}</b> · Tick: <b>${dtTick.toFixed(1)} ms</b><br>CoreAudio Lat: <b>${pm.latencyMs.toFixed(1)} ms</b> · RMS: <b>${pm.rmsDb <= -59 ? '-∞' : pm.rmsDb.toFixed(1)} dB</b> · Lim GR: <b>${pm.grDb.toFixed(1)} dB</b>`;
+          const lufs = _lufsCtrl?.read ? _lufsCtrl.read() : null;
+          const lufsStr = lufs && isFinite(lufs.shortTermLufs) ? ` · LUFS: <b>${lufs.shortTermLufs.toFixed(1)}</b>` : '';
+          perfEl.innerHTML = `${(pm.sampleRate / 1000).toFixed(1)} kHz 32f · Voices: <b>${pm.activeVoices}</b> · Tick: <b>${dtTick.toFixed(1)} ms</b><br>Lat: <b>${pm.latencyMs.toFixed(1)} ms</b> · RMS: <b>${pm.rmsDb <= -59 ? '-∞' : pm.rmsDb.toFixed(1)} dB</b>${lufsStr} · GR: <b>${pm.grDb.toFixed(1)} dB</b>`;
         }
         lastBeat = nxt;
         state.curBeat = nxt;
-        if (state.curBeat >= totalBeats) {
+        const lp = window.AetherProUX?.loop;
+        if (lp && lp.enabled && state.curBeat >= lp.endBeat) {
+          state.curBeat = lp.startBeat;
+          lastBeat = lp.startBeat - 0.0001;
+        } else if (state.curBeat >= totalBeats) {
           state.curBeat = state.startBeat;
           lastBeat = state.startBeat - 0.0001;
         }
@@ -1131,7 +1213,53 @@
 
     $('btnPlay').onclick = () => (state.playing ? hardStopAll() : startPlayback());
     $('btnStopAll').onclick = () => { hardStopAll(); toast('⏹ Stopped & returned to Start Line'); };
+    $('btnLoadDarkDnB').onclick = () => { loadStarterScore('dark_scifi_dnb'); toast('🌑 Loaded 174 BPM Dark Sci-Fi DnB Bass Track (Consistent Beat + Vocals on Top)! Press Space!'); };
     $('btnLoadSciFiHero').onclick = () => { loadStarterScore('scifi_reese'); toast('☢️ Loaded 16-Bar Sci-Fi Symphonic Reese (Automated + Sidechained)! Press Space to play!'); };
+    $('btnAiMixer').onclick = () => {
+      if (window.AetherAiMixer?.openMixerConsole) {
+        window.AetherAiMixer.openMixerConsole({
+          getProject: () => getSerializableProject(),
+          applyProject: (proj) => { applyLoadedProject(proj); saveProjectNow().catch(() => {}); },
+          engine,
+          history: window.AetherHistory || null,
+        });
+      }
+    };
+    $('btnVoiceDock').onclick = () => { if (window.AetherVoiceDock?.toggleVoiceDock) window.AetherVoiceDock.toggleVoiceDock(); };
+    $('btnUndo').onclick = () => { if (window.AetherHistory?.undo) window.AetherHistory.undo(); };
+    $('btnRedo').onclick = () => { if (window.AetherHistory?.redo) window.AetherHistory.redo(); };
+    $('btnHistory').onclick = () => { if (window.AetherHistory?.toggleDrawer) window.AetherHistory.toggleDrawer(); };
+    $('btnCmdPalette').onclick = () => { if (window.AetherProUX?.openFeatureExplorer) window.AetherProUX.openFeatureExplorer(); };
+    $('btnExportWav').onclick = async () => {
+      if (!window.AetherDnB?.exportCompositionToWav) return;
+      toast('🎧 Rendering 48kHz 16-bit Stereo WAV Master…');
+      try {
+        await window.AetherDnB.exportCompositionToWav(getSerializableProject());
+        toast('✅ Downloaded 48kHz Stereo WAV Master!');
+      } catch (err) { toast('WAV export error: ' + err.message); }
+    };
+    $('btnPinVocals').onclick = () => {
+      if (!window.AetherVoiceDock?.togglePinVocalsToTop) return;
+      const pinned = window.AetherVoiceDock.togglePinVocalsToTop(state);
+      $('btnPinVocals').classList.toggle('active', pinned);
+      renderAll(); scheduleProjectSync('Pin Vocals to Top');
+      toast(pinned ? '🎤 Vocal & Voice tracks pinned to TOP!' : 'Restored original track order');
+    };
+    $('btnMetronome').onclick = async () => {
+      await engine.ensureReady();
+      if (!_metroCtrl && window.AetherDnB?.MetronomeEngine) _metroCtrl = new window.AetherDnB.MetronomeEngine(engine);
+      if (!_metroCtrl) return;
+      if (_metroCtrl.running) { _metroCtrl.stop(); $('btnMetronome').classList.remove('active'); toast('⏱ Metronome OFF'); }
+      else { _metroCtrl.start(state.bpm); $('btnMetronome').classList.add('active'); toast(`⏱ Metronome ON (${state.bpm} BPM)`); }
+    };
+    $('btnMonoCheck').onclick = async () => {
+      await engine.ensureReady();
+      if (!_monCtrl && window.AetherDnB?.MonitorController) _monCtrl = new window.AetherDnB.MonitorController(engine);
+      if (!_monCtrl) return;
+      const on = _monCtrl.toggleMono();
+      $('btnMonoCheck').classList.toggle('active', on);
+      toast(on ? '◎ MONO CHECK ON (inspect sub phase!)' : '◎ STEREO MONITOR restored');
+    };
     $('btnToggleAuto').onclick = () => {
       state.showAutomation = !state.showAutomation;
       $('btnToggleAuto').classList.toggle('active', state.showAutomation);
@@ -1148,7 +1276,7 @@
       state.showAutomation = true; renderInspector(); drawArrangement(); scheduleProjectSync();
       toast('Added Cutoff Automation Curve — drag dots or Shift+Click to add points!');
     };
-    $('inpBpm').onchange = (e) => { state.bpm = Math.max(40, Math.min(200, +e.target.value || 124)); scheduleProjectSync(); };
+    $('inpBpm').onchange = (e) => { state.bpm = Math.max(40, Math.min(220, +e.target.value || 174)); scheduleProjectSync('Change BPM'); };
     $('selBars').onchange = (e) => { state.bars = parseInt(e.target.value, 10) || 16; drawArrangement(); renderChordBar(); scheduleProjectSync(); };
     $('selRootKey').onchange = (e) => { state.rootKey = parseInt(e.target.value, 10); renderChordBar(); scheduleProjectSync(); };
     $('selScale').onchange = (e) => { state.scale = e.target.value; renderChordBar(); scheduleProjectSync(); };
@@ -1291,19 +1419,122 @@
     renderAll();
   }
 
+  function initSuitePowerModules() {
+    // 1. Enhance engine audio sample playback with pitch/time/trim/fade/reverse/vocal-strip
+    if (window.AetherVoiceDock?.enhanceEngineAudioSamplePlayback) {
+      window.AetherVoiceDock.enhanceEngineAudioSamplePlayback(engine);
+    }
+    // 2. Mount Docked Voice Studio & Direct Drag-and-Drop onto Arrangement Canvas!
+    if (window.AetherVoiceDock?.mountVoiceDock) {
+      window.AetherVoiceDock.mountVoiceDock({
+        engine,
+        getState: () => state,
+        onAddSampleTrack: (trObj) => {
+          const tr = makeTrack('piano', [], trObj);
+          state.tracks.unshift(tr);
+          state.selUid = tr.uid;
+          renderAll();
+          scheduleProjectSync(`Drop Voice: ${tr.name}`);
+          toast(`🎤 Dropped voice "${tr.name}" at Beat ${(tr.sampleStartBeat || 0).toFixed(1)}!`);
+        },
+        onToast: toast,
+      });
+    }
+    if (window.AetherVoiceDock?.installCanvasDropTarget) {
+      window.AetherVoiceDock.installCanvasDropTarget(arrCv, {
+        engine,
+        getState: () => state,
+        getGeom: arrGeom,
+        xToBeat,
+        onDropVoiceTrack: (trObj) => {
+          const tr = makeTrack('piano', [], trObj);
+          state.tracks.unshift(tr);
+          state.selUid = tr.uid;
+          renderAll();
+          scheduleProjectSync(`Drag-Drop Voice: ${tr.name}`);
+          toast(`🎤 Dropped voice "${tr.name}" at Beat ${(tr.sampleStartBeat || 0).toFixed(1)}!`);
+        },
+        onToast: toast,
+      });
+    }
+    // 3. Init Global Cmd+Z / Cmd+Y History & Crash Recovery!
+    if (window.AetherHistory?.initView) {
+      window.AetherHistory.initView({
+        viewId: 'composer',
+        getState: () => getSerializableProject(),
+        applyState: (snap) => {
+          _suppressHistoryRecord = true;
+          try { applyLoadedProject(snap); saveProjectNow().catch(() => {}); }
+          finally { _suppressHistoryRecord = false; }
+        },
+        onStatus: (msg) => toast(msg),
+        serverSync: true,
+      });
+      window.AetherHistory.checkCrashRecovery((recovered) => {
+        _suppressHistoryRecord = true;
+        try { applyLoadedProject(recovered); saveProjectNow().catch(() => {}); toast('🛡 Restored Crash Recovery Snapshot!'); }
+        finally { _suppressHistoryRecord = false; }
+      });
+    }
+    // 4. Mount Pro UX Section Markers, Track Category Filter, MIDI Learn & Spotlight Palette Commands!
+    if (window.AetherProUX) {
+      if (window.AetherProUX.mountSectionMarkersBar && $('sectionMarkersHost')) {
+        window.AetherProUX.mountSectionMarkersBar($('sectionMarkersHost'), {
+          getBars: () => state.bars,
+          onJump: (beat, endBeat) => {
+            state.startBeat = beat; state.curBeat = beat;
+            if (endBeat != null && window.AetherProUX.loop) {
+              window.AetherProUX.loop.setLoop(beat, endBeat, true);
+            }
+            drawArrangement();
+            toast(`⏩ Jumped to Beat ${beat}`);
+          },
+        });
+      }
+      if (window.AetherProUX.mountTrackFilterBar && $('trackFilterHost')) {
+        window.AetherProUX.mountTrackFilterBar($('trackFilterHost'), {
+          onFilter: ({ category, query }) => {
+            _trackFilterCat = category || 'all';
+            _trackFilterQuery = query || '';
+            renderTrackList();
+          },
+        });
+      }
+      if (window.AetherProUX.enableMidiLearnAll) window.AetherProUX.enableMidiLearnAll(document.body);
+      if (window.AetherProUX.registerCommand) {
+        window.AetherProUX.registerCommand({ id: 'load_dark_dnb', title: '🌑 Load 174 BPM Dark Sci-Fi DnB Track', category: 'Tracks', run: () => $('btnLoadDarkDnB').click() });
+        window.AetherProUX.registerCommand({ id: 'open_ai_mixer', title: '🤖 Open AI Mixing Console & Clash Doctor', category: 'AI Mixing', run: () => $('btnAiMixer').click() });
+        window.AetherProUX.registerCommand({ id: 'open_voice_dock', title: '🎤 Open Voice Studio & Direct Drag-Drop Drawer', category: 'Vocals', run: () => $('btnVoiceDock').click() });
+        window.AetherProUX.registerCommand({ id: 'pin_vocals', title: '🎤 Pin Vocal & Voice Tracks to Top', category: 'Vocals', run: () => $('btnPinVocals').click() });
+        window.AetherProUX.registerCommand({ id: 'edit_sel_inst', title: '🎛 Edit Selected Track Instrument / Synth', category: 'Instruments', run: () => openTrackInstrumentEditor(getSelTrack()) });
+        window.AetherProUX.registerCommand({ id: 'export_wav', title: '⬇ Render & Download 48kHz Stereo WAV Master', category: 'Export', run: () => $('btnExportWav').click() });
+        window.AetherProUX.registerCommand({ id: 'open_history', title: '📜 Open History & Crash-Recovery Timeline', category: 'History', run: () => $('btnHistory').click() });
+        window.AetherProUX.registerCommand({ id: 'open_publish', title: '🏪 Publish Track to Marketplace Wizard', category: 'Marketplace', run: () => window.AetherProUX.openPublishWizard?.(getSerializableProject()) });
+      }
+    }
+  }
+
   async function boot() {
     wireUi();
     loadCeCellList();
     const params = new URLSearchParams(window.location.search);
     const loadComp = params.get('load_comp');
     if (loadComp) {
+      if (['dark-scifi-dnb', 'dark_scifi_dnb'].includes(loadComp)) {
+        loadStarterScore('dark_scifi_dnb');
+        initSuitePowerModules();
+        toast('🌑 Ready! Press Space to play the 174 BPM Dark Sci-Fi DnB Bass Track!');
+        return;
+      }
       if (['scifi-symphonic-reese', 'scifi_reese'].includes(loadComp)) {
         loadStarterScore('scifi_reese');
+        initSuitePowerModules();
         toast('☢️ Ready! Press Space or ▶ PLAY to hear the 13-Track Sci-Fi Reese + Vocoder Bass Track!');
         return;
       }
       if (['nordic', 'jazz', 'interstellar', 'blank'].includes(loadComp)) {
         loadStarterScore(loadComp);
+        initSuitePowerModules();
         toast(`Loaded ${loadComp} — press Space to play!`);
         return;
       }
@@ -1311,6 +1542,7 @@
         const cr = await S.DawClient.getProject(loadComp);
         if (cr && cr.ok && cr.project && Array.isArray(cr.project.tracks)) {
           applyLoadedProject(cr.project);
+          initSuitePowerModules();
           toast(`Loaded "${cr.project.name || loadComp}" — press Space to play!`);
           return;
         }
@@ -1320,11 +1552,13 @@
       const r = await S.DawClient.getProject('active');
       if (r && r.ok && r.project && Array.isArray(r.project.tracks) && r.project.tracks.length > 0) {
         applyLoadedProject(r.project);
+        initSuitePowerModules();
         if (params.get('added')) toast('✨ New track added with exact instrument & setup!');
         return;
       }
     } catch (_) {}
-    loadStarterScore('scifi_reese');
+    loadStarterScore('dark_scifi_dnb');
+    initSuitePowerModules();
   }
   boot();
 })();
