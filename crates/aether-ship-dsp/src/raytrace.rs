@@ -295,7 +295,7 @@ pub fn trace_source_to_listener(
             eff_x: sx,
             eff_z: sz,
             path_dist_m: direct_m + 2.5,
-            occ_hz: if doors_sealed { 440.0 } else { 2200.0 },
+            occ_hz: if doors_sealed { 290.0 } else { (1450.0 / (1.0 + direct_m * 0.08)).clamp(520.0, 1450.0) },
             stereo_closeness: close,
         };
     }
@@ -314,7 +314,7 @@ pub fn trace_source_to_listener(
             eff_x: sx,
             eff_z: sz,
             path_dist_m: direct_m,
-            occ_hz: (18000.0 - direct_m * 260.0).clamp(6800.0, 18000.0),
+            occ_hz: (16500.0 * (-direct_m * 0.14).exp()).clamp(1350.0, 16500.0),
             stereo_closeness: close,
         };
     }
@@ -376,14 +376,14 @@ pub fn trace_source_to_listener(
             eff_x: ex,
             eff_z: ez,
             path_dist_m: best_dist,
-            occ_hz: (5400.0 - best_dist * 115.0).clamp(1550.0, 5400.0),
+            occ_hz: (3200.0 * (-best_dist * 0.11).exp()).clamp(580.0, 2600.0),
             stereo_closeness: close,
         };
     }
 
     // SEALED ARMORED BULKHEAD: sharp airborne isolation (-18 dB, 250Hz steel lowpass), near-MONO distant collapse!
     let sealed_atten = if doors_sealed { 0.16 } else { 0.25 };
-    let sealed_hz = if doors_sealed { 260.0 } else { 580.0 };
+    let sealed_hz = if doors_sealed { 220.0 } else { 440.0 };
     SourceRayPath {
         airborne_gain: sealed_atten / (1.0 + (walls_hit.saturating_sub(1)) as f32 * 0.35),
         direct_vis: 0.04,

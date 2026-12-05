@@ -515,6 +515,15 @@ pub struct DarkDreadEngine {
     ph1: f32, ph2: f32, ph3: f32, lfo: f32,
     wind_l: Lp1, wind_r: Lp1,
     pipe_l: ResModal, pipe_r: ResModal,
+    // 1. Cryo-Pipe Frost Cracking & Thermal Ticks
+    cryo_m: ResModal,
+    cryo_pan: f32,
+    // 2. Empty Steel Bilge Water Drip (classic upward pitch-chirped bubble drop!)
+    drip_age: f32, drip_dur: f32, drip_f0: f32, drip_ph: f32, drip_pan: f32, drip_timer: f32,
+    // 3. Distant Sub-Deck Cargo Tram / Heavy Elevator Rumble
+    tram_age: f32, tram_dur: f32, tram_timer: f32, tram_lp: Lp1,
+    // 4. Faint Cold-Cathode Ballast Flicker
+    flick_age: f32, flick_timer: f32, flick_ph: f32, flick_pan: f32,
     rng: RngC,
     sr: f32,
 }
@@ -525,8 +534,13 @@ impl DarkDreadEngine {
         Self {
             ph1: 0.0, ph2: 1.1, ph3: 2.3, lfo: 0.0,
             wind_l: Lp1::default(), wind_r: Lp1::default(),
-            pipe_l: ResModal::new(116.54, 1.4, s), // dark Bb2 hollow steel pipe
-            pipe_r: ResModal::new(164.81, 1.2, s), // dark E3 tritone metallic tension!
+            pipe_l: ResModal::new(116.54, 1.4, s),
+            pipe_r: ResModal::new(164.81, 1.2, s),
+            cryo_m: ResModal::new(2680.0, 0.022, s),
+            cryo_pan: -0.5,
+            drip_age: 9.0, drip_dur: 0.06, drip_f0: 780.0, drip_ph: 0.0, drip_pan: 0.6, drip_timer: 2.8,
+            tram_age: 99.0, tram_dur: 6.5, tram_timer: 8.5, tram_lp: Lp1::default(),
+            flick_age: 9.0, flick_timer: 5.2, flick_ph: 0.0, flick_pan: -0.7,
             rng: RngC::new(0xD3AD_59AC),
             sr: s,
         }
@@ -535,12 +549,13 @@ impl DarkDreadEngine {
     #[inline(always)]
     pub fn process(&mut self, amount: f32) -> (f32, f32) {
         if amount < 0.005 { return (0.0, 0.0); }
-        let dt = 1.0 / self.sr;
+        let sr = self.sr;
+        let dt = 1.0 / sr;
         self.lfo += TAU * 0.075 * dt;
         if self.lfo > TAU { self.lfo -= TAU; }
         let breath = 0.55 + 0.45 * self.lfo.sin();
 
-        // Dark slowly shifting sub-harmonic minor/tritone tension (36.7Hz D1 + 51.9Hz Ab1/Eb2!)
+        // A. Bowed Titanium Void Pressure (dark uneasy sub-harmonics + metallic pipe wind)
         self.ph1 += TAU * (36.71 + 0.35 * self.lfo.cos()) * dt;
         self.ph2 += TAU * (55.00 + 0.42 * self.lfo.sin()) * dt;
         self.ph3 += TAU * (77.78 - 0.38 * self.lfo.cos()) * dt;
@@ -548,17 +563,78 @@ impl DarkDreadEngine {
         if self.ph2 > TAU * 64.0 { self.ph2 -= TAU * 64.0; }
         if self.ph3 > TAU * 64.0 { self.ph3 -= TAU * 64.0; }
 
-        let sub_l = (self.ph1.sin() * 0.52 + self.ph2.sin() * 0.24 + self.ph3.sin() * 0.14) * breath;
-        let sub_r = (self.ph1.sin() * 0.52 - self.ph2.sin() * 0.20 + self.ph3.sin() * 0.18) * breath;
+        let sub_l = (self.ph1.sin() * 0.48 + self.ph2.sin() * 0.22 + self.ph3.sin() * 0.14) * breath;
+        let sub_r = (self.ph1.sin() * 0.48 - self.ph2.sin() * 0.20 + self.ph3.sin() * 0.18) * breath;
+        let wl = self.wind_l.tick(self.rng.s(), 250.0 + 130.0 * breath, sr) * 0.22;
+        let wr = self.wind_r.tick(self.rng.s(), 270.0 + 130.0 * (1.0 - breath), sr) * 0.22;
+        let ghost_l = self.pipe_l.tick(wl) * 0.44;
+        let ghost_r = self.pipe_r.tick(wr) * 0.44;
 
-        // Ghostly dark air whispering through vast empty metallic pressure corridors
-        let wl = self.wind_l.tick(self.rng.s(), 260.0 + 140.0 * breath, self.sr) * 0.24;
-        let wr = self.wind_r.tick(self.rng.s(), 280.0 + 140.0 * (1.0 - breath), self.sr) * 0.24;
-        let ghost_l = self.pipe_l.tick(wl) * 0.42;
-        let ghost_r = self.pipe_r.tick(wr) * 0.42;
+        // B. Cryo-Pipe Frost Cracking & Thermal Ticks (sparse brittle crystalline snaps!)
+        let cryo_exc = if self.rng.f() < 0.000018 * (0.5 + amount) {
+            self.cryo_pan = self.rng.range(-0.85, 0.85);
+            self.rng.range(1.5, 3.2)
+        } else { 0.0 };
+        let cryo = self.cryo_m.tick(cryo_exc) * 0.42;
+        let cryo_l = cryo * ((1.0 - self.cryo_pan) * 0.5).max(0.0).sqrt();
+        let cryo_r = cryo * ((1.0 + self.cryo_pan) * 0.5).max(0.0).sqrt();
 
-        let g = clamp(amount, 0.0, 1.4) * 0.24;
-        ((sub_l + ghost_l) * g, (sub_r + ghost_r) * g)
+        // C. Empty Steel Bilge Water Drip (authentic upward bubble pitch chirp!)
+        self.drip_timer -= dt;
+        if self.drip_timer <= 0.0 {
+            self.drip_age = 0.0;
+            self.drip_dur = self.rng.range(0.045, 0.075);
+            self.drip_f0 = self.rng.range(640.0, 1080.0);
+            self.drip_ph = 0.0;
+            self.drip_pan = self.rng.range(-0.8, 0.8);
+            self.drip_timer = self.rng.range(2.8, 9.5);
+        }
+        let (mut drip_l, mut drip_r) = (0.0f32, 0.0f32);
+        if self.drip_age < self.drip_dur {
+            self.drip_age += dt;
+            let u = self.drip_age / self.drip_dur;
+            let f = self.drip_f0 * (1.0 + u * u * 1.45);
+            self.drip_ph += TAU * f * dt;
+            let d = self.drip_ph.sin() * (u * PI).sin().powf(1.2) * 0.36;
+            drip_l = d * ((1.0 - self.drip_pan) * 0.5).max(0.0).sqrt();
+            drip_r = d * ((1.0 + self.drip_pan) * 0.5).max(0.0).sqrt();
+        }
+
+        // D. Distant Sub-Deck Cargo Tram / Heavy Elevator Rumble (fades in & passes below!)
+        self.tram_timer -= dt;
+        if self.tram_timer <= 0.0 {
+            self.tram_age = 0.0;
+            self.tram_dur = self.rng.range(5.5, 9.0);
+            self.tram_timer = self.rng.range(14.0, 28.0);
+        }
+        let mut tram = 0.0f32;
+        if self.tram_age < self.tram_dur {
+            self.tram_age += dt;
+            let u = self.tram_age / self.tram_dur;
+            let env = (u * PI).sin().powf(1.6) * 0.45;
+            tram = self.tram_lp.tick(self.rng.s(), 95.0 + 45.0 * env, sr) * env;
+        }
+
+        // E. Faint Cold-Cathode Fluorescent Ballast Flicker (brief 120Hz harmonic buzz)
+        self.flick_timer -= dt;
+        if self.flick_timer <= 0.0 {
+            self.flick_age = 0.0;
+            self.flick_pan = self.rng.range(-0.85, 0.85);
+            self.flick_timer = self.rng.range(6.0, 16.0);
+        }
+        let (mut fl_l, mut fl_r) = (0.0f32, 0.0f32);
+        if self.flick_age < 0.32 {
+            self.flick_age += dt;
+            self.flick_ph += TAU * 120.0 * dt;
+            let stutter = if self.rng.f() < 0.72 { 1.0 } else { 0.15 };
+            let bz = (self.flick_ph.sin() * 0.5 + (self.flick_ph * 3.0).sin() * 0.35 + (self.flick_ph * 5.0).sin() * 0.2) * stutter * 0.12;
+            fl_l = bz * ((1.0 - self.flick_pan) * 0.5).max(0.0).sqrt();
+            fl_r = bz * ((1.0 + self.flick_pan) * 0.5).max(0.0).sqrt();
+        }
+
+        let g = clamp(amount, 0.0, 1.4) * 0.28;
+        ((sub_l + ghost_l + cryo_l + drip_l + tram + fl_l) * g,
+         (sub_r + ghost_r + cryo_r + drip_r + tram + fl_r) * g)
     }
 }
 

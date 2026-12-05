@@ -368,10 +368,10 @@
             </select>
           </div>
           <div class="row"><label>Room Size Scale (×)</label><input type="range" data-p="48" min="0.45" max="2.50" step="0.05" value="1.00" /><span class="val" data-v="48">1.00</span></div>
-          <div class="row"><label>4× Ultra-Stereo Studio</label><input type="range" data-p="22" min="0" max="1.6" step="0.01" value="1.05" /><span class="val" data-v="22">1.05</span></div>
-          <div class="row"><label>Hull Thump / Shake</label><input type="range" data-p="23" min="0" max="1.6" step="0.01" value="0.95" /><span class="val" data-v="23">0.95</span></div>
-          <div class="row"><label>Room FFT Conv Body</label><input type="range" data-p="32" min="0" max="1.5" step="0.01" value="0.66" /><span class="val" data-v="32">0.66</span></div>
-          <div class="row"><label>Chassis / Panel Body Conv</label><input type="range" data-p="33" min="0" max="1.4" step="0.01" value="0.54" /><span class="val" data-v="33">0.54</span></div>
+          <div class="row"><label>4× Ultra-Stereo Reverb</label><input type="range" data-p="22" min="0" max="1.8" step="0.01" value="1.28" /><span class="val" data-v="22">1.28</span></div>
+          <div class="row"><label>Room &amp; Hull Reverb</label><input type="range" data-p="23" min="0" max="1.8" step="0.01" value="1.18" /><span class="val" data-v="23">1.18</span></div>
+          <div class="row"><label>Room FFT Conv (Subtle)</label><input type="range" data-p="32" min="0" max="1.5" step="0.01" value="0.28" /><span class="val" data-v="32">0.28</span></div>
+          <div class="row"><label>Chassis Body Conv</label><input type="range" data-p="33" min="0" max="1.4" step="0.01" value="0.26" /><span class="val" data-v="33">0.26</span></div>
           <div class="row"><label>Far Decay Length</label><input type="range" data-p="46" min="0.40" max="1.80" step="0.02" value="1.05" /><span class="val" data-v="46">1.05</span></div>
           <div class="row"><label>Conv Pre-Delay (ms)</label><input type="range" data-p="35" min="0" max="45" step="0.5" value="6.5" /><span class="val" data-v="35">6.5</span></div>
           <div class="row"><label>Air / Bulkhead HF Damp</label><input type="range" data-p="36" min="0" max="1" step="0.01" value="0.42" /><span class="val" data-v="36">0.42</span></div>
@@ -704,8 +704,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=50_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=50_' + ts),
+        fetch('aether_ship.wasm?v=51_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=51_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();

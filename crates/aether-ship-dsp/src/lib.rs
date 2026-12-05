@@ -482,6 +482,9 @@ struct ObjSpatial {
     // Smoothed live spatial mix
     direct_g: f32, booth_g: f32, space_g: f32, far_g: f32, metal_g: f32, pan: f32, occ_hz: f32, stereo_close: f32,
     occ_flt: OnePole,
+    occ_flt2: OnePole,
+    hs_flt: OnePole,
+    front_dot: f32,
 }
 
 impl ObjSpatial {
@@ -490,6 +493,9 @@ impl ObjSpatial {
             x, y, z, radius_m, min_wet, metal_couple,
             direct_g: 0.4, booth_g: 0.6, space_g: 0.25, far_g: 0.3, metal_g: 0.5, pan: 0.0, occ_hz: 8000.0, stereo_close: 0.75,
             occ_flt: OnePole::default(),
+            occ_flt2: OnePole::default(),
+            hs_flt: OnePole::default(),
+            front_dot: 1.0,
         }
     }
 }
@@ -759,8 +765,8 @@ impl AetherShipEngine {
         p[P_DRUMS] = 0.65;
         p[P_HORN] = 0.62;
         p[P_STRINGS] = 0.45;
-        p[P_BOOTH_MIX] = 1.05;
-        p[P_SPACE_MIX] = 0.95;
+        p[P_BOOTH_MIX] = 1.28;
+        p[P_SPACE_MIX] = 1.18;
         p[P_METAL_MIX] = 0.88;
         p[P_ISOGRID_DAMP] = 0.48;
         p[P_STOWAGE_DAMP] = 0.62;
@@ -770,8 +776,8 @@ impl AetherShipEngine {
         p[P_MODE_3D] = 1.0;
         p[P_MASTER_VOL] = 0.85;
         // v2 Convolution, 3D Space & Modular FX Defaults (lush, physical, zero pumping!)
-        p[P_CONV_ROOM_MIX] = 0.66;
-        p[P_CONV_BODY_MIX] = 0.54;
+        p[P_CONV_ROOM_MIX] = 0.28;
+        p[P_CONV_BODY_MIX] = 0.26;
         p[P_CONV_IR_OVERRIDE] = 0.0; // Auto-morph all 5 ship rooms continuously in 3D!
         p[P_CONV_PRE_DELAY_MS] = 6.5;
         p[P_CONV_DAMP] = 0.42;
@@ -1058,6 +1064,11 @@ impl AetherShipEngine {
             o.occ_hz   = rp.occ_hz;
 
             let rx = dx * cy - dz * sy;
+            let rz = -(dx * sy + dz * cy); // >0 in front of listener, <0 behind listener!
+            o.front_dot = clamp(rz / (eff_dist + 0.8), -1.0, 1.0);
+            // Sounds BEHIND your head naturally lose high-end presence (outer-ear pinna shadow!)
+            let back_darken = if o.front_dot < 0.0 { 1.0 + o.front_dot * 0.42 } else { 1.0 };
+            o.occ_hz = (o.occ_hz * back_darken).clamp(180.0, 16500.0);
             let raw_pan = clamp(rx / (eff_dist + 1.2), -0.86, 0.86);
             o.pan = raw_pan * (0.65 + 0.35 * (rp.direct_vis + rp.portal_vis).min(1.0));
         }
@@ -1492,7 +1503,11 @@ impl AetherShipEngine {
                 let raw = mono_sigs[idx];
                 if raw == 0.0 { continue; }
                 let o = &mut self.objs[idx];
-                let filt = o.occ_flt.lp(raw, o.occ_hz, sr);
+                // 2nd-order steep physical air-absorption & bulkhead lowpass (distant sounds truly lose highs!)
+                let f1 = o.occ_flt.lp(raw, o.occ_hz, sr);
+                let filt = o.occ_flt2.lp(f1, (o.occ_hz * 1.12).min(17000.0), sr);
+                // Head-shadow opposite-ear LPF (skull blocks >1.9kHz to the far ear for instant left/right realism!)
+                let hs_shadow = o.hs_flt.lp(filt, 1950.0, sr);
                 // PSYCHOACOUSTIC DISTANCE LAW: CLOSE = WIDE STEREO, FAR = COLLAPSED MONO!
                 let sc = o.stereo_close;
                 let eff_pan = o.pan * (0.22 + 0.78 * sc);
@@ -1505,7 +1520,11 @@ impl AetherShipEngine {
                     let rr = rm + (rain_r - rm) * sc;
                     (rl * o.direct_g, rr * o.direct_g)
                 } else {
-                    (filt * o.direct_g * pl, filt * o.direct_g * pr)
+                    // Apply skull head-shadow LPF to whichever ear is farther from the source!
+                    let sh_amt = eff_pan.abs() * 0.65;
+                    let sig_l = if eff_pan > 0.0 { filt * (1.0 - sh_amt) + hs_shadow * sh_amt } else { filt };
+                    let sig_r = if eff_pan < 0.0 { filt * (1.0 - sh_amt) + hs_shadow * sh_amt } else { filt };
+                    (sig_l * o.direct_g * pl, sig_r * o.direct_g * pr)
                 };
                 dry_l += sl;
                 dry_r += sr_s;
@@ -1684,8 +1703,8 @@ impl AetherShipEngine {
                     stow_damp,
                 )
             } else { (0.0, 0.0) };
-            let vb_l = (self.booth_out_l[i] * 0.72 + st_l * 0.95 + vb_tap_l * 0.18) * if booth_on { 1.0 } else { 0.0 };
-            let vb_r = (self.booth_out_r[i] * 0.72 + st_r * 0.95 + vb_tap_r * 0.18) * if booth_on { 1.0 } else { 0.0 };
+            let vb_l = (self.booth_out_l[i] * 0.38 + st_l * 1.18 + vb_tap_l * 0.16) * if booth_on { 1.0 } else { 0.0 };
+            let vb_r = (self.booth_out_r[i] * 0.38 + st_r * 1.18 + vb_tap_r * 0.16) * if booth_on { 1.0 } else { 0.0 };
 
             let rconv_l = self.room_out_l[i];
             let rconv_r = self.room_out_r[i];
@@ -1701,7 +1720,7 @@ impl AetherShipEngine {
             // Layer 4B: REAL SHIP STRUCTURAL SHAKING & BULKHEAD THUMP CONDUCTION (NO churchy swell!)
             let (mut far_rev_l, mut far_rev_r) = if fdn_on {
                 // Short physical room reflections scaled by real raytraced RT60
-                let near_fb = clamp(fdn_fb * 0.56, 0.18, 0.62);
+                let near_fb = clamp(fdn_fb * 0.78, 0.34, 0.78);
                 for k in 0..8 {
                     let inj_n = if k % 2 == 0 {
                         sp_in_l * (1.0 - disp * 0.40) + mono_sp * (disp * 0.40)
@@ -1753,8 +1772,9 @@ impl AetherShipEngine {
             self.agc_gain += (1.0 / (0.28 * sr)) * (target_g - self.agc_gain);
 
             // Final Tight Short Studio Booth (0.22s) + Slight Close Ambience + HUGE Long Far Reverb (other rooms & outside hull)!
-            let tight_l = vb_l * booth_mix * 0.50 + rconv_l * conv_room_mix * 0.34 + sp_l * space_mix * 0.18;
-            let tight_r = vb_r * booth_mix * 0.50 + rconv_r * conv_room_mix * 0.34 + sp_r * space_mix * 0.18;
+            // Rich, lush ultra-stereo reverb (Studio Stack + 360° FDN) with lighter, cleaner convolution texture!
+            let tight_l = vb_l * booth_mix * 0.64 + rconv_l * conv_room_mix * 0.24 + sp_l * space_mix * 0.38;
+            let tight_r = vb_r * booth_mix * 0.64 + rconv_r * conv_room_mix * 0.24 + sp_r * space_mix * 0.38;
             let far_wet_l = far_rev_l * space_mix * 0.66 + sh_l * 0.25 + met_l * metal_mix * 0.54;
             let far_wet_r = far_rev_r * space_mix * 0.66 + sh_r * 0.25 + met_r * metal_mix * 0.54;
 
