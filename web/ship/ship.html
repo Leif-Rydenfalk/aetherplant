@@ -179,11 +179,11 @@
     display: grid; grid-template-rows: 42px 1fr;
     border-left: 1px solid var(--line); background: var(--hull); overflow: hidden;
   }
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); background: #05080c; }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); background: #05080c; }
   .tab-btn {
     border: none; border-radius: 0; background: transparent; color: var(--muted);
-    font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
-    padding: 0 4px; border-bottom: 2px solid transparent;
+    font-family: var(--mono); font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 0 2px; border-bottom: 2px solid transparent;
   }
   .tab-btn:hover { background: rgba(94,194,230,0.05); color: var(--text); }
   .tab-btn.active { color: var(--amber); border-bottom-color: var(--amber); background: rgba(229,148,41,0.07); }
@@ -247,7 +247,7 @@
   <header>
     <div class="brand">
       <span class="dot-live" id="liveDot"></span>
-      <h1>AETHERPLANT // USCSS DEEP-HULL ACOUSTICS</h1>
+      <h1>AETHERPLANT // UNIVERSAL 3D RAYTRACED ACOUSTIC ENGINE (SPACEGAME DEMO)</h1>
       <span class="sub-id" id="statusBadge">STANDBY · RUST/WASM</span>
     </div>
     <div class="hdr-right">
@@ -271,6 +271,7 @@
         </div>
         <div class="btn-row">
           <button id="btnDoors">Bulkheads: Open</button>
+          <button id="btnRainQuick">🌧 Rain: OFF</button>
           <button id="btnRays" class="active">Rays: ON</button>
           <button id="btnOrchQuick">🎻 360° Orchestra</button>
           <button id="btnMusicQuick">Music: OFF</button>
@@ -298,11 +299,11 @@
 
       <div class="events-bar">
         <div class="btn-row">
-          <button class="trig artillery" data-trig="1">[1] Heavy Artillery (Far Hull)</button>
-          <button class="trig artillery" data-trig="2">[2] Siege Howitzer</button>
-          <button class="trig laser" data-trig="3">[3] Optical Interlock (Silent Beam)</button>
-          <button class="trig" data-trig="4">[4] Bridge Check</button>
-          <button class="trig chime" data-trig="5">[5] Caution Bell</button>
+          <button class="trig artillery" data-trig="1">[1] 💥 Artillery</button>
+          <button class="trig laser" data-trig="10">[2] 🛡 Shield Hit</button>
+          <button class="trig artillery" data-trig="11">[3] 🔩 Ricochet</button>
+          <button class="trig artillery" data-trig="12">[4] 🚀 PD Flak</button>
+          <button class="trig chime" data-trig="19">[5] 🌀 Dread Wave</button>
         </div>
         <div class="pose-inline">
           <span>Y</span>
@@ -332,7 +333,8 @@
 
     <div class="dock">
       <div class="tabs">
-        <button class="tab-btn active" data-tab="space">Reverb/FX</button>
+        <button class="tab-btn active" data-tab="space">Space/Room</button>
+        <button class="tab-btn" data-tab="combat">Combat (11)</button>
         <button class="tab-btn" data-tab="ship">Ambience</button>
         <button class="tab-btn" data-tab="panels">20 Panels</button>
         <button class="tab-btn" data-tab="music">Music</button>
@@ -365,8 +367,9 @@
               <option value="6">Lock IR: Deep-Space Cathedral</option>
             </select>
           </div>
+          <div class="row"><label>Room Size Scale (×)</label><input type="range" data-p="48" min="0.45" max="2.50" step="0.05" value="1.00" /><span class="val" data-v="48">1.00</span></div>
           <div class="row"><label>4× Ultra-Stereo Studio</label><input type="range" data-p="22" min="0" max="1.6" step="0.01" value="1.05" /><span class="val" data-v="22">1.05</span></div>
-          <div class="row"><label>Far Hull / Other-Room Tail</label><input type="range" data-p="23" min="0" max="1.6" step="0.01" value="0.95" /><span class="val" data-v="23">0.95</span></div>
+          <div class="row"><label>Hull Thump / Shake</label><input type="range" data-p="23" min="0" max="1.6" step="0.01" value="0.95" /><span class="val" data-v="23">0.95</span></div>
           <div class="row"><label>Room FFT Conv Body</label><input type="range" data-p="32" min="0" max="1.5" step="0.01" value="0.66" /><span class="val" data-v="32">0.66</span></div>
           <div class="row"><label>Chassis / Panel Body Conv</label><input type="range" data-p="33" min="0" max="1.4" step="0.01" value="0.54" /><span class="val" data-v="33">0.54</span></div>
           <div class="row"><label>Far Decay Length</label><input type="range" data-p="46" min="0.40" max="1.80" step="0.02" value="1.05" /><span class="val" data-v="46">1.05</span></div>
@@ -387,7 +390,9 @@
             <button class="fx-pill" data-bit="6">Tape Sat</button>
             <button class="fx-pill" data-bit="7">3D ITD</button>
           </div>
-          <div class="row"><label>Console Tape Warmth</label><input type="range" data-p="38" min="0" max="1.0" step="0.01" value="0.08" /><span class="val" data-v="38">0.08</span></div>
+          <div class="row"><label>Dynamic Contrast Post</label><input type="range" data-p="51" min="0" max="1.0" step="0.01" value="0.78" /><span class="val" data-v="51">0.78</span></div>
+          <div class="row"><label>Glue Compression</label><input type="range" data-p="53" min="0" max="1.0" step="0.01" value="0.14" /><span class="val" data-v="53">0.14</span></div>
+          <div class="row"><label>Console Tape (OFF=0)</label><input type="range" data-p="38" min="0" max="1.0" step="0.01" value="0.00" /><span class="val" data-v="38">0.00</span></div>
           <div class="row"><label>3D Binaural ITD &amp; Elev</label><input type="range" data-p="43" min="0" max="1.0" step="0.01" value="0.88" /><span class="val" data-v="43">0.88</span></div>
           <div class="row"><label>360° Air Chorus</label><input type="range" data-p="39" min="0" max="1.0" step="0.01" value="0.34" /><span class="val" data-v="39">0.34</span></div>
           <div class="row"><label>Dark Cosmic Shimmer</label><input type="range" data-p="37" min="0" max="1.0" step="0.01" value="0.08" /><span class="val" data-v="37">0.08</span></div>
@@ -397,14 +402,29 @@
         </div>
       </div>
 
-      <!-- TAB 2: EVERYWHERE FANS, VENTILATION, HULL & WEAPONS -->
+      <!-- TAB 2: 11 MOVABLE 3D COMBAT & DARK SCI-FI EVENT DOTS -->
+      <div class="tab-body" id="tab-combat">
+        <div class="card amber">
+          <h3>11 Movable 3D Combat &amp; Dread Dots <span>drag on deck · click to fire</span></h3>
+          <div class="row"><label>Combat FX Master</label><input type="range" data-p="52" min="0" max="1.5" step="0.01" value="1.08" /><span class="val" data-v="52">1.08</span></div>
+          <div class="row"><label>Auto Distant Combat</label><input type="range" data-p="7" min="0" max="1.4" step="0.01" value="0.14" /><span class="val" data-v="7">0.14</span></div>
+          <div class="panel-grid" id="combatGrid" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: RAIN PLAYER, DARK DREAD, VENTILATION & HULL -->
       <div class="tab-body" id="tab-ship">
         <div class="card amber">
-          <h3>Ventilation, Fans &amp; Dark Cabin Air <span>everywhere in ship</span></h3>
-          <div class="row"><label>All-Room Fans &amp; Vents</label><input type="range" data-p="3" min="0" max="1.5" step="0.01" value="0.92" /><span class="val" data-v="3">0.92</span></div>
-          <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
-          <div class="row"><label>Dark Hull Air &amp; Drone</label><input type="range" data-p="11" min="0" max="1.5" step="0.01" value="0.94" /><span class="val" data-v="11">0.94</span></div>
+          <h3>Rain-on-Hull Player &amp; Dark Sci-Fi Dread <span>draggable 🌧 dot</span></h3>
+          <div class="row"><label>🌧 Rain Intensity</label><input type="range" data-p="49" min="0" max="1.4" step="0.01" value="0.00" /><span class="val" data-v="49">0.00</span></div>
+          <div class="row"><label>🌑 Deep-Space Dread</label><input type="range" data-p="50" min="0" max="1.4" step="0.01" value="0.58" /><span class="val" data-v="50">0.58</span></div>
           <div class="row"><label>Thermal Hull Creaks</label><input type="range" data-p="44" min="0" max="1.3" step="0.01" value="0.68" /><span class="val" data-v="44">0.68</span></div>
+        </div>
+        <div class="card">
+          <h3>Subtle Cabin Ventilation &amp; Fans <span>quiet background floor</span></h3>
+          <div class="row"><label>All-Room Fans &amp; Vents</label><input type="range" data-p="3" min="0" max="1.4" step="0.01" value="0.54" /><span class="val" data-v="3">0.54</span></div>
+          <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
+          <div class="row"><label>Dark Hull Air Bed</label><input type="range" data-p="11" min="0" max="1.4" step="0.01" value="0.56" /><span class="val" data-v="11">0.56</span></div>
           <div class="row"><label>Reactor &amp; Coolant</label><input type="range" data-p="5" min="0" max="1.4" step="0.01" value="0.68" /><span class="val" data-v="5">0.68</span></div>
           <div class="row"><label>Coolant Pump Hz</label><input type="range" data-p="6" min="0.2" max="1.8" step="0.02" value="0.58" /><span class="val" data-v="6">0.58</span></div>
         </div>
@@ -518,15 +538,28 @@
   ];
 
   const OBJS = [
-    { idx: 0, icon: '🖥', label: 'BRIDGE',       x: 0.50, y: 0.45, z: 0.17, r: 0.14, col: '#5ec2e6' },
-    { idx: 1, icon: '💨', label: 'MAIN DUCTS',   x: 0.45, y: 0.82, z: 0.46, r: 0.20, col: '#6aa4d9' },
-    { idx: 2, icon: '⚛️', label: 'REACTOR',      x: 0.50, y: 0.40, z: 0.84, r: 0.24, col: '#38b288' },
-    { idx: 3, icon: '💥', label: 'EXT ARTILLERY',x: 0.90, y: 0.50, z: 0.48, r: 0.46, col: '#d95d67' },
-    { idx: 4, icon: '🔔', label: 'INTERLOCK',    x: 0.84, y: 0.62, z: 0.54, r: 0.16, col: '#5ec2e6' },
-    { idx: 5, icon: '🔔', label: 'PA CHIME',     x: 0.54, y: 0.78, z: 0.34, r: 0.12, col: '#e59429' },
-    { idx: 6, icon: '🎹', label: 'RHODES',       x: 0.19, y: 0.42, z: 0.48, r: 0.11, col: '#e59429' },
-    { idx: 7, icon: '🎻', label: 'BASS',         x: 0.24, y: 0.30, z: 0.54, r: 0.13, col: '#c77d20' },
-    { idx: 8, icon: '🎷', label: 'ENSEMBLE',     x: 0.17, y: 0.48, z: 0.56, r: 0.12, col: '#8fa4d6' },
+    { idx: 0,  icon: '🖥', label: 'BRIDGE',       x: 0.50, y: 0.45, z: 0.17, r: 0.12, col: '#5ec2e6' },
+    { idx: 1,  icon: '💨', label: 'MAIN DUCTS',   x: 0.45, y: 0.82, z: 0.46, r: 0.18, col: '#6aa4d9' },
+    { idx: 2,  icon: '⚛️', label: 'REACTOR',      x: 0.50, y: 0.40, z: 0.84, r: 0.22, col: '#38b288' },
+    { idx: 3,  icon: '💥', label: 'ARTILLERY',    x: 0.90, y: 0.50, z: 0.48, r: 0.34, col: '#d95d67', trig: 1,  role: 'Seismic recoil cannon' },
+    { idx: 4,  icon: '🔔', label: 'INTERLOCK',    x: 0.84, y: 0.62, z: 0.54, r: 0.12, col: '#5ec2e6' },
+    { idx: 5,  icon: '🔔', label: 'PA CHIME',     x: 0.54, y: 0.78, z: 0.34, r: 0.10, col: '#e59429' },
+    { idx: 6,  icon: '🎹', label: 'RHODES',       x: 0.19, y: 0.42, z: 0.48, r: 0.11, col: '#e59429' },
+    { idx: 7,  icon: '🎻', label: 'BASS',         x: 0.24, y: 0.30, z: 0.54, r: 0.13, col: '#c77d20' },
+    { idx: 8,  icon: '🎷', label: 'ENSEMBLE',     x: 0.17, y: 0.48, z: 0.56, r: 0.12, col: '#8fa4d6' },
+    // 10 NEW MOVABLE 3D COMBAT & DARK SCI-FI DOTS (idx 9..18 -> triggers 10..19!)
+    { idx: 9,  icon: '🛡', label: 'SHIELD HIT',   x: 0.76, y: 0.58, z: 0.12, r: 0.22, col: '#38bdf8', trig: 10, role: 'EM deflection + arc' },
+    { idx: 10, icon: '🔩', label: 'RICOCHET',     x: 0.88, y: 0.44, z: 0.36, r: 0.18, col: '#f59e0b', trig: 11, role: 'Tungsten armor clang' },
+    { idx: 11, icon: '🚀', label: 'PD FLAK',      x: 0.74, y: 0.66, z: 0.62, r: 0.18, col: '#fb7185', trig: 12, role: 'Rotary deck thumps' },
+    { idx: 12, icon: '☄️', label: 'RAILGUN',      x: 0.86, y: 0.50, z: 0.58, r: 0.22, col: '#c084fc', trig: 13, role: 'EM crack + punch' },
+    { idx: 13, icon: '💣', label: 'TORPEDO',      x: 0.22, y: 0.40, z: 0.88, r: 0.28, col: '#ef4444', trig: 14, role: 'Hull shockwave shake' },
+    { idx: 14, icon: '⚡', label: 'EMP SURGE',    x: 0.32, y: 0.55, z: 0.12, r: 0.20, col: '#60a5fa', trig: 15, role: 'Power sag + arc' },
+    { idx: 15, icon: '🔥', label: 'DEBRIS HAIL',  x: 0.62, y: 0.82, z: 0.07, r: 0.18, col: '#fb923c', trig: 16, role: 'Hull shrapnel pings' },
+    { idx: 16, icon: '💨', label: 'BREACH VENT',  x: 0.10, y: 0.48, z: 0.40, r: 0.18, col: '#94a3b8', trig: 17, role: 'Air rush + door slam' },
+    { idx: 17, icon: '⚙️', label: 'THRUSTER',     x: 0.76, y: 0.36, z: 0.88, r: 0.18, col: '#eab308', trig: 18, role: 'Core groan + sputter' },
+    { idx: 18, icon: '🌀', label: 'DREAD WAVE',   x: 0.50, y: 0.50, z: 0.50, r: 0.26, col: '#818cf8', trig: 19, role: 'Dark sub-space pulse' },
+    // 19: Movable Rain-on-Canopy / Hull Player Dot!
+    { idx: 19, icon: '🌧', label: 'RAIN CANOPY',  x: 0.50, y: 0.88, z: 0.08, r: 0.22, col: '#67e8f9' },
   ];
 
   let termX = new Float32Array(20), termY = new Float32Array(20), termZ = new Float32Array(20);
@@ -572,6 +605,16 @@
     });
     panelGrid.appendChild(b);
     return b;
+  });
+
+  // Build interactive 11-Combat & Dread Event Console Board (each synced to its draggable 3D/2D dot!)
+  const combatGrid = document.getElementById('combatGrid');
+  OBJS.filter((o) => o.trig != null).forEach((o) => {
+    const b = document.createElement('button');
+    b.className = 'p-btn';
+    b.innerHTML = `<span class="p-code" style="color:${o.col}">${o.icon} DOT #${o.idx}</span><span class="p-name">${o.label}</span><span class="p-role">${o.role}</span>`;
+    b.addEventListener('click', () => fireTrigger(o.trig));
+    combatGrid.appendChild(b);
   });
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -661,8 +704,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=30_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=30_' + ts),
+        fetch('aether_ship.wasm?v=40_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=40_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
@@ -777,6 +820,15 @@
   document.getElementById('btnMusicOn').addEventListener('click', toggleMusic);
   document.getElementById('btnMusicQuick').addEventListener('click', toggleMusic);
 
+  let rainOn = false;
+  document.getElementById('btnRainQuick').addEventListener('click', (e) => {
+    if (!state.running) startEngine();
+    rainOn = !rainOn;
+    e.target.classList.toggle('active', rainOn);
+    e.target.textContent = rainOn ? '🌧 Rain: ON' : '🌧 Rain: OFF';
+    setParam(49, rainOn ? 0.85 : 0.0, true);
+  });
+
   document.getElementById('btnDoors').addEventListener('click', (e) => {
     state.doorsSealed = !state.doorsSealed;
     e.target.classList.toggle('active', state.doorsSealed);
@@ -859,9 +911,10 @@
   function fireTrigger(kind) {
     if (!state.running) startEngine();
     sendWorklet({ type: 'trigger', kind, vel: 1.0 });
-    const srcIdx = kind === 1 || kind === 2 ? 3 : kind === 3 ? 4 : kind === 4 ? 0 : 5;
-    const o = OBJS[srcIdx];
-    state.pulses.push({ x: o.x, y: o.y, z: o.z, col: o.col, t: 0, maxR: kind <= 3 ? 0.54 : 0.24 });
+    const srcIdx = kind >= 10 && kind <= 19 ? (kind - 1) : (kind === 1 || kind === 2 ? 3 : kind === 3 ? 4 : kind === 4 ? 0 : 5);
+    const o = OBJS[srcIdx] || OBJS[3];
+    state.pulses.push({ x: o.x, y: o.y, z: o.z, col: o.col, t: 0, maxR: kind >= 10 || kind <= 2 ? 0.45 : 0.24 });
+    document.getElementById('panelToast').textContent = `${o.icon} ${o.label} FIRED — RAYTRACED THROUGH DECK & DOORS`;
   }
   document.querySelectorAll('[data-trig]').forEach((btn) => {
     btn.addEventListener('click', () => fireTrigger(parseInt(btn.dataset.trig, 10)));
@@ -897,7 +950,8 @@
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     state.keys[e.key.toLowerCase()] = true;
-    if (e.key >= '1' && e.key <= '5') fireTrigger(parseInt(e.key, 10));
+    const keyMap = { '1': 1, '2': 10, '3': 11, '4': 12, '5': 19 };
+    if (keyMap[e.key]) fireTrigger(keyMap[e.key]);
     if (e.key === ' ') { e.preventDefault(); startEngine(); }
   });
   window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
@@ -980,10 +1034,12 @@
       }
     }
     for (const o of OBJS) {
-      if (o.idx === 0) continue;
+      if (o.idx === 0 || o.idx === 4 || o.idx === 5) continue;
+      if ((o.idx >= 6 && o.idx <= 8) && !state.musicOn) continue;
       const op = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
-      if (Math.hypot(mx - op.sx, my - op.sy) < 26) {
+      if (Math.hypot(mx - op.sx, my - op.sy) < 22) {
         state.dragging = { kind: 'obj', obj: o };
+        if (o.trig != null) fireTrigger(o.trig);
         canvas.setPointerCapture(ev.pointerId);
         return;
       }
@@ -1147,8 +1203,8 @@
 
     // Volumetric radiation halos (far hull weapons & reactor)
     for (const o of OBJS) {
-      if (o.idx === 0) continue;
-      if ((o.idx >= 6) && !state.musicOn) continue;
+      if (o.idx === 0 || o.idx === 4 || o.idx === 5) continue;
+      if ((o.idx >= 6 && o.idx <= 8) && !state.musicOn) continue;
       const p = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
       const rad = o.r * p.scale * (state.mode3D ? 0.56 : 0.64);
       const grad = ctx.createRadialGradient(p.sx, p.sy, 4, p.sx, p.sy, rad);
@@ -1213,10 +1269,10 @@
       ctx.globalAlpha = 1;
     }
 
-    // Spatial objects
+    // Spatial objects (ALL 11 movable combat dots + Rain + Ship Systems + Music!)
     for (const o of OBJS) {
-      if (o.idx === 0) continue;
-      if ((o.idx >= 6) && !state.musicOn) continue;
+      if (o.idx === 0 || o.idx === 4 || o.idx === 5) continue;
+      if ((o.idx >= 6 && o.idx <= 8) && !state.musicOn) continue;
       const p = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
       if (state.mode3D) {
         const floor = project(o.x, 0, o.z, w, h);

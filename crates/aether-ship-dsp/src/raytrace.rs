@@ -1,17 +1,11 @@
 //! Real Geometric Acoustic Raytracer & Physical Room Entrances/Exits (Pure Rust, zero alloc).
-//!
-//! Models the exact physical ship wall segments and openable/sealable doorways:
-//!   - Bridge <-> Spine Corridor doorway   : z = 0.30, x in [0.43, 0.57]
-//!   - Quarters <-> Spine Corridor doorway : x = 0.36, z in [0.44, 0.56]
-//!   - Gun Deck <-> Spine Corridor doorway : x = 0.64, z in [0.44, 0.56]
-//!   - Reactor Bay <-> Spine doorway       : z = 0.68, x in [0.42, 0.58]
-//!   - Quarters <-> Reactor hatch          : z = 0.68, x in [0.18, 0.25]
+//! Supports live Room Size Scaling (0.45x .. 2.50x) and sharp physical Sealed-Bulkhead isolation!
 
 use core::f32::consts::PI;
 
 const TAU: f32 = 2.0 * PI;
-const SHIP_W_M: f32 = 28.0;
-const SHIP_L_M: f32 = 22.0;
+const BASE_SHIP_W_M: f32 = 28.0;
+const BASE_SHIP_L_M: f32 = 22.0;
 const SPEED_OF_SOUND: f32 = 343.0;
 
 pub const NUM_RAYS: usize = 32;
@@ -19,20 +13,15 @@ pub const NUM_DOORS: usize = 5;
 
 #[derive(Clone, Copy)]
 pub struct WallSeg {
-    pub x1: f32,
-    pub z1: f32,
-    pub x2: f32,
-    pub z2: f32,
+    pub x1: f32, pub z1: f32, pub x2: f32, pub z2: f32,
     pub absorb: f32,
     pub is_door: bool,
 }
 
 #[derive(Clone, Copy)]
 pub struct DoorPortal {
-    pub cx: f32,
-    pub cz: f32,
-    pub room_a: usize,
-    pub room_b: usize,
+    pub cx: f32, pub cz: f32,
+    pub room_a: usize, pub room_b: usize,
 }
 
 pub const DOORS: [DoorPortal; NUM_DOORS] = [
@@ -44,7 +33,6 @@ pub const DOORS: [DoorPortal; NUM_DOORS] = [
 ];
 
 pub const WALLS: [WallSeg; 27] = [
-    // Bridge outer walls + Bridge<->Spine doorway
     WallSeg { x1: 0.25, z1: 0.04, x2: 0.75, z2: 0.04, absorb: 0.24, is_door: false },
     WallSeg { x1: 0.25, z1: 0.04, x2: 0.25, z2: 0.30, absorb: 0.22, is_door: false },
     WallSeg { x1: 0.75, z1: 0.04, x2: 0.75, z2: 0.30, absorb: 0.22, is_door: false },
@@ -52,14 +40,12 @@ pub const WALLS: [WallSeg; 27] = [
     WallSeg { x1: 0.57, z1: 0.30, x2: 0.75, z2: 0.30, absorb: 0.20, is_door: false },
     WallSeg { x1: 0.43, z1: 0.30, x2: 0.57, z2: 0.30, absorb: 0.14, is_door: true  },
 
-    // Crew Quarters outer walls + Quarters<->Reactor hatch
     WallSeg { x1: 0.04, z1: 0.32, x2: 0.36, z2: 0.32, absorb: 0.42, is_door: false },
     WallSeg { x1: 0.04, z1: 0.32, x2: 0.04, z2: 0.68, absorb: 0.44, is_door: false },
     WallSeg { x1: 0.04, z1: 0.68, x2: 0.18, z2: 0.68, absorb: 0.38, is_door: false },
     WallSeg { x1: 0.25, z1: 0.68, x2: 0.36, z2: 0.68, absorb: 0.38, is_door: false },
     WallSeg { x1: 0.18, z1: 0.68, x2: 0.25, z2: 0.68, absorb: 0.18, is_door: true  },
 
-    // Spine Corridor port & starboard bulkheads + Quarters & Gun Deck doorways
     WallSeg { x1: 0.36, z1: 0.30, x2: 0.36, z2: 0.44, absorb: 0.16, is_door: false },
     WallSeg { x1: 0.36, z1: 0.56, x2: 0.36, z2: 0.68, absorb: 0.16, is_door: false },
     WallSeg { x1: 0.36, z1: 0.44, x2: 0.36, z2: 0.56, absorb: 0.16, is_door: true  },
@@ -68,12 +54,10 @@ pub const WALLS: [WallSeg; 27] = [
     WallSeg { x1: 0.64, z1: 0.56, x2: 0.64, z2: 0.68, absorb: 0.12, is_door: false },
     WallSeg { x1: 0.64, z1: 0.44, x2: 0.64, z2: 0.56, absorb: 0.12, is_door: true  },
 
-    // Gun Deck outer walls
     WallSeg { x1: 0.64, z1: 0.32, x2: 0.96, z2: 0.32, absorb: 0.10, is_door: false },
     WallSeg { x1: 0.96, z1: 0.32, x2: 0.96, z2: 0.68, absorb: 0.08, is_door: false },
     WallSeg { x1: 0.64, z1: 0.68, x2: 0.96, z2: 0.68, absorb: 0.10, is_door: false },
 
-    // Reactor Bay walls + Spine<->Reactor doorway
     WallSeg { x1: 0.14, z1: 0.68, x2: 0.18, z2: 0.68, absorb: 0.14, is_door: false },
     WallSeg { x1: 0.36, z1: 0.68, x2: 0.42, z2: 0.68, absorb: 0.14, is_door: false },
     WallSeg { x1: 0.58, z1: 0.68, x2: 0.64, z2: 0.68, absorb: 0.14, is_door: false },
@@ -129,7 +113,7 @@ impl Default for ListenerRayField {
         Self {
             hit_xy: [0.5; NUM_RAYS * 2],
             mfp_m: 6.5,
-            ray_rt60: 0.68,
+            ray_rt60: 0.45,
             avg_absorb: 0.24,
             er_ms_l: [6.5, 13.5, 22.0, 31.0],
             er_ms_r: [8.0, 15.5, 25.0, 35.0],
@@ -138,13 +122,16 @@ impl Default for ListenerRayField {
     }
 }
 
-pub fn trace_listener_space(px: f32, pz: f32, yaw: f32, doors_sealed: bool) -> ListenerRayField {
+pub fn trace_listener_space(px: f32, pz: f32, yaw: f32, doors_sealed: bool, room_scale: f32) -> ListenerRayField {
+    let scale = clamp(room_scale, 0.45, 2.50);
+    let sw = BASE_SHIP_W_M * scale;
+    let sl = BASE_SHIP_L_M * scale;
     let mut rf = ListenerRayField::default();
     let mut dist_sum_m = 0.0f32;
     let mut abs_sum = 0.0f32;
     let mut long_rays = 0.0f32;
-    let mut l_taps = [42.0f32; 4];
-    let mut r_taps = [42.0f32; 4];
+    let mut l_taps = [56.0f32; 4];
+    let mut r_taps = [56.0f32; 4];
 
     for i in 0..NUM_RAYS {
         let ang = yaw + (i as f32 / NUM_RAYS as f32) * TAU;
@@ -168,12 +155,12 @@ pub fn trace_listener_space(px: f32, pz: f32, yaw: f32, doors_sealed: bool) -> L
         rf.hit_xy[i * 2] = hx;
         rf.hit_xy[i * 2 + 1] = hz;
 
-        let d_m = ((hx - px) * SHIP_W_M).hypot((hz - pz) * SHIP_L_M).max(0.6);
+        let d_m = ((hx - px) * sw).hypot((hz - pz) * sl).max(0.45);
         dist_sum_m += d_m;
         abs_sum += best_abs;
-        if d_m > 9.0 { long_rays += 1.0; }
+        if d_m > 9.0 * scale { long_rays += 1.0; }
 
-        let rt_ms = clamp((2.0 * d_m / SPEED_OF_SOUND) * 1000.0, 3.0, 46.0);
+        let rt_ms = clamp((2.0 * d_m / SPEED_OF_SOUND) * 1000.0, 2.4, 58.0);
         let rel_ang = (i as f32 / NUM_RAYS as f32) * TAU;
         let lateral = rel_ang.sin();
         let bucket = (i / 4) & 3;
@@ -184,9 +171,9 @@ pub fn trace_listener_space(px: f32, pz: f32, yaw: f32, doors_sealed: bool) -> L
         }
     }
 
-    let mfp = (dist_sum_m / NUM_RAYS as f32).clamp(2.5, 16.0);
+    let mfp = (dist_sum_m / NUM_RAYS as f32).clamp(1.6, 36.0);
     let avg_a = (abs_sum / NUM_RAYS as f32).clamp(0.08, 0.50);
-    let eyring = (0.068 * mfp / (-(1.0 - avg_a).ln().max(0.08))).clamp(0.26, 2.35);
+    let eyring = (0.056 * mfp / (-(1.0 - avg_a).ln().max(0.08))).clamp(0.18, 2.80);
 
     rf.mfp_m = mfp;
     rf.avg_absorb = avg_a;
@@ -199,17 +186,18 @@ pub fn trace_listener_space(px: f32, pz: f32, yaw: f32, doors_sealed: bool) -> L
 
 #[allow(dead_code)]
 pub struct SourceRayPath {
-    pub direct_vis: f32,
-    pub portal_vis: f32,
-    pub far_send: f32,
+    pub airborne_gain: f32, // Clear physical airborne level (drops sharply when sealed behind titanium blast doors!)
+    pub direct_vis: f32,    // 1.0 = clear LOS, 0.0 = blocked
+    pub portal_vis: f32,    // 0..1 sound pouring cleanly out of an open doorway
+    pub shake_send: f32,    // 0..1 structural hull thump/shake conduction (passes through sealed steel!)
     pub eff_x: f32,
     pub eff_z: f32,
     pub path_dist_m: f32,
-    pub occ_hz: f32,
-    pub wall_bounce_l: f32,
-    pub wall_bounce_r: f32,
+    pub occ_hz: f32,        // Air + doorway diffraction + dramatic sealed-bulkhead steel lowpass!
+    pub stereo_envelop: f32,// 0..1 how strongly source excites 4-layer ultra-stereo short studio reflections
 }
 
+/// Dynamic per-source acoustic raytrace with UNMISTAKABLE open vs sealed bulkhead physics!
 pub fn trace_source_to_listener(
     sx: f32,
     sz: f32,
@@ -217,39 +205,46 @@ pub fn trace_source_to_listener(
     pz: f32,
     doors_sealed: bool,
     is_outside_hull: bool,
+    room_scale: f32,
 ) -> SourceRayPath {
-    let direct_m = ((sx - px) * SHIP_W_M).hypot((sz - pz) * SHIP_L_M).max(0.5);
+    let scale = clamp(room_scale, 0.45, 2.50);
+    let sw = BASE_SHIP_W_M * scale;
+    let sl = BASE_SHIP_L_M * scale;
+    let direct_m = ((sx - px) * sw).hypot((sz - pz) * sl).max(0.45);
 
     if is_outside_hull {
+        // Outside-of-hull impacts conduct MASSIVELY through steel hull shaking + muffled exterior impact!
         return SourceRayPath {
-            direct_vis: 0.14,
+            airborne_gain: if doors_sealed { 0.36 } else { 0.58 },
+            direct_vis: 0.25,
             portal_vis: 0.0,
-            far_send: 1.0,
+            shake_send: 1.0,
             eff_x: sx,
             eff_z: sz,
-            path_dist_m: direct_m + 6.0,
-            occ_hz: if doors_sealed { 920.0 } else { 2600.0 },
-            wall_bounce_l: 0.90,
-            wall_bounce_r: 0.90,
+            path_dist_m: direct_m + 3.5,
+            occ_hz: if doors_sealed { 380.0 } else { 1850.0 },
+            stereo_envelop: 0.85,
         };
     }
 
     let walls_hit = count_walls_between(sx, sz, px, pz, doors_sealed);
     if walls_hit == 0 {
-        let room_spread = clamp(direct_m / 8.5, 0.35, 0.95);
+        // SAME ROOM / CLEAR LINE-OF-SIGHT: crisp, vivid, dynamic, full bandwidth + rich 360° wall bounces!
+        let atten = clamp(1.0 / (0.65 + direct_m * 0.075), 0.38, 1.25);
         return SourceRayPath {
+            airborne_gain: atten,
             direct_vis: 1.0,
             portal_vis: 0.0,
-            far_send: clamp((direct_m - 5.0) / 14.0, 0.0, 0.30),
+            shake_send: clamp(0.18 + direct_m * 0.02, 0.15, 0.48),
             eff_x: sx,
             eff_z: sz,
             path_dist_m: direct_m,
-            occ_hz: (16500.0 - direct_m * 350.0).clamp(6000.0, 16500.0),
-            wall_bounce_l: 0.72 + room_spread * 0.28,
-            wall_bounce_r: 0.72 + room_spread * 0.28,
+            occ_hz: (17500.0 - direct_m * 280.0).clamp(6500.0, 17500.0),
+            stereo_envelop: clamp(0.75 + direct_m * 0.03, 0.72, 1.0),
         };
     }
 
+    // Blocked by >= 1 wall -> test REAL OPEN DOORWAY diffraction path!
     let mut best_door_dist = 999.0f32;
     let mut best_dx = sx;
     let mut best_dz = sz;
@@ -260,8 +255,8 @@ pub fn trace_source_to_listener(
             let h1 = count_walls_between(sx, sz, d.cx, d.cz, false);
             let h2 = count_walls_between(d.cx, d.cz, px, pz, false);
             if h1 == 0 && h2 == 0 {
-                let d1 = ((sx - d.cx) * SHIP_W_M).hypot((sz - d.cz) * SHIP_L_M);
-                let d2 = ((d.cx - px) * SHIP_W_M).hypot((d.cz - pz) * SHIP_L_M);
+                let d1 = ((sx - d.cx) * sw).hypot((sz - d.cz) * sl);
+                let d2 = ((d.cx - px) * sw).hypot((d.cz - pz) * sl);
                 let tot = d1 + d2;
                 if tot < best_door_dist {
                     best_door_dist = tot;
@@ -274,31 +269,37 @@ pub fn trace_source_to_listener(
     }
 
     if found_open_door {
-        let ex = sx * 0.25 + best_dx * 0.75;
-        let ez = sz * 0.25 + best_dz * 0.75;
+        // OPEN DOORWAY: sound visibly bends & pours cleanly OUT of the real doorway!
+        let ex = sx * 0.20 + best_dx * 0.80;
+        let ez = sz * 0.20 + best_dz * 0.80;
+        let atten = clamp(0.76 / (0.75 + best_door_dist * 0.065), 0.28, 0.86);
         return SourceRayPath {
-            direct_vis: 0.22,
+            airborne_gain: atten,
+            direct_vis: 0.25,
             portal_vis: 0.88,
-            far_send: clamp(0.72 + best_door_dist * 0.025, 0.70, 1.0),
+            shake_send: clamp(0.55 + best_door_dist * 0.025, 0.50, 0.95),
             eff_x: ex,
             eff_z: ez,
             path_dist_m: best_door_dist,
-            occ_hz: (5000.0 - best_door_dist * 110.0).clamp(1700.0, 5000.0),
-            wall_bounce_l: 0.82,
-            wall_bounce_r: 0.82,
+            occ_hz: (5600.0 - best_door_dist * 115.0).clamp(1900.0, 5600.0),
+            stereo_envelop: 0.82,
         };
     }
 
-    let pen_hz = if doors_sealed { 680.0 } else { 1400.0 };
+    // SEALED ARMORED BULKHEAD (or 2+ solid steel walls away):
+    // UNMISTAKABLE PHYSICAL SEAL! Airborne highs vanish (-16..-20 dB, 240-360 Hz steel muffled lowpass),
+    // while heavy impacts & bass still shake & thump right through the solid titanium deck plates!
+    let sealed_atten = if doors_sealed { 0.18 } else { 0.28 };
+    let sealed_hz = if doors_sealed { 280.0 } else { 620.0 };
     SourceRayPath {
-        direct_vis: 0.08,
-        portal_vis: 0.14,
-        far_send: 1.0,
+        airborne_gain: sealed_atten / (1.0 + (walls_hit.saturating_sub(1)) as f32 * 0.35),
+        direct_vis: 0.05,
+        portal_vis: 0.0,
+        shake_send: 0.92,
         eff_x: sx,
         eff_z: sz,
-        path_dist_m: direct_m + (walls_hit as f32) * 4.5,
-        occ_hz: (pen_hz / (1.0 + (walls_hit.saturating_sub(1)) as f32 * 0.35)).clamp(420.0, 1650.0),
-        wall_bounce_l: 0.88,
-        wall_bounce_r: 0.88,
+        path_dist_m: direct_m + (walls_hit as f32) * 5.0,
+        occ_hz: (sealed_hz / (1.0 + (walls_hit.saturating_sub(1)) as f32 * 0.25)).clamp(190.0, 720.0),
+        stereo_envelop: 0.38,
     }
 }
