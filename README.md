@@ -1,10 +1,10 @@
-# Aetherplant (`music.ce-net.com`)
+# Harmony (`music.ce-net.com`)
 
 **Open-Source Distributed `.cell/` DAW, Rust/WASM Modular Synth, AI Mixing Engine, Live MCP Server & Federated Creator Marketplace.**
 
 - **Live Hub:** https://music.ce-net.com
 - **Live MCP Endpoint (for Claude, Antigravity, Cursor, Codex & custom AI agents):** `https://music.ce-net.com/mcp`
-- **Node Federation Manifest:** `https://music.ce-net.com/.well-known/aetherplant.json`
+- **Node Federation Manifest:** `https://music.ce-net.com/.well-known/harmony.json`
 - **100-Feature Registry:** [`FEATURES-100.md`](./FEATURES-100.md)
 - **Open WASM Plugin Protocol:** [`web/ship/OPEN-PLUGIN-PROTOCOL.md`](./web/ship/OPEN-PLUGIN-PROTOCOL.md)
 - **Open Federation & MCP Spec:** [`web/ship/FEDERATION-PROTOCOL.md`](./web/ship/FEDERATION-PROTOCOL.md)
@@ -17,7 +17,7 @@ Drop this into your MCP client config (Claude Desktop, Antigravity, Cursor, Code
 ```json
 {
   "mcpServers": {
-    "aetherplant-music": {
+    "harmony-music": {
       "url": "https://music.ce-net.com/mcp",
       "transport": "streamable-http"
     }
@@ -33,8 +33,8 @@ Your AI agent immediately gets **22 live tools** to compose multi-track songs (`
 You do not have to run on `music.ce-net.com`! Fork this repo, host on your own Mac/Linux/VPS behind any HTTPS domain, and federate peer-to-peer:
 
 ```bash
-git clone https://github.com/Leif-Rydenfalk/aetherplant.git
-cd aetherplant/web/ship
+git clone https://github.com/Leif-Rydenfalk/harmony.git
+cd harmony/web/ship
 
 # Optional: compile the zero-dependency Pure-Rust Safe HTML Renderer
 (cd safe-html-rs && cargo build --release && mkdir -p ../bin && cp target/release/aether-safe-html ../bin/)
@@ -45,7 +45,7 @@ AETHER_NODE_NAME="My Custom Music Studio" \
 python3 server.py
 ```
 
-Then register your domain on `https://music.ce-net.com/federation.html` (or call `POST /ops/register_peer`) — our node verifies `https://music.yourdomain.com/.well-known/aetherplant.json`, enforces strict SSRF & HTTPS safety, and sanitizes all cross-domain HTML with our Pure-Rust Safe HTML Renderer (`aether-safe-html`).
+Then register your domain on `https://music.ce-net.com/federation.html` (or call `POST /ops/register_peer`) — our node verifies `https://music.yourdomain.com/.well-known/harmony.json`, enforces strict SSRF & HTTPS safety, and sanitizes all cross-domain HTML with our Pure-Rust Safe HTML Renderer (`aether-safe-html`).
 
 ---
 

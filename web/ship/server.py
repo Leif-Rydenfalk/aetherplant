@@ -160,14 +160,27 @@ class AetherHandler(SimpleHTTPRequestHandler):
         proto = (self.headers.get("X-Forwarded-Proto") or ("http" if host.startswith(("127.0.0.1", "localhost")) else "https")).strip()
         return f"{proto}://{host}"
 
+    def _maybe_redirect_alias_host(self) -> bool:
+        host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(":")[0].strip().lower()
+        if host in ("harmony.ce-net.com", "sound.ce-net.com"):
+            loc = f"https://music.ce-net.com{self.path or '/'}"
+            self.send_response(301)
+            self.send_header("Location", loc)
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.end_headers()
+            return True
+        return False
+
     def do_GET(self):
+        if self._maybe_redirect_alias_host():
+            return
         parsed = urlparse(self.path)
         if parsed.path in ("", "/"):
             self.send_response(302)
             self.send_header("Location", "/marketplace.html")
             self.end_headers()
             return
-        if parsed.path == "/.well-known/aetherplant.json":
+        if parsed.path in ("/.well-known/harmony.json", "/.well-known/aetherplant.json"):
             tenant, user = self._caller_identity()
             code, res = invoke_dotcell_op("node_manifest", {"origin": self._public_origin()}, tenant, user)
             self._send_json(res, code)
@@ -177,15 +190,16 @@ class AetherHandler(SimpleHTTPRequestHandler):
             tools = getattr(DAW_CELL, "MCP_TOOLS", [])
             self._send_json({
                 "ok": True,
+                "name": "Harmony Music MCP Server",
                 "protocol": "Model Context Protocol (Streamable HTTP JSON-RPC 2.0)",
                 "endpoint": f"{origin}/mcp",
-                "manifest": f"{origin}/.well-known/aetherplant.json",
-                "github": "https://github.com/Leif-Rydenfalk/aetherplant",
+                "manifest": f"{origin}/.well-known/harmony.json",
+                "github": "https://github.com/Leif-Rydenfalk/harmony",
                 "tool_count": len(tools),
                 "tools": [t["name"] for t in tools],
                 "connect_snippet": {
                     "mcpServers": {
-                        "aetherplant-music": {
+                        "harmony-music": {
                             "url": f"{origin}/mcp",
                             "transport": "streamable-http",
                         }
@@ -196,7 +210,7 @@ class AetherHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/health":
             tenant, user = self._caller_identity()
             _, info = invoke_dotcell_op("describe_daw_capabilities", {}, tenant, user)
-            self._send_json({"ok": True, "runtime": "ce-dot/local", "cell": "aetherplant.daw", **info})
+            self._send_json({"ok": True, "runtime": "ce-dot/local", "cell": "harmony.daw", **info})
             return
 
         if parsed.path == "/api/telemetry":
@@ -215,6 +229,8 @@ class AetherHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if self._maybe_redirect_alias_host():
+            return
         parsed = urlparse(self.path)
         tenant, user = self._caller_identity()
 
@@ -294,5 +310,5 @@ class AetherHandler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "4190"))
     srv = ThreadingHTTPServer(("127.0.0.1", port), AetherHandler)
-    print(f"Aetherplant ce-net .cell/ DAW server listening on http://127.0.0.1:{port} (state: {STATE_ROOT})", flush=True)
+    print(f"Harmony (music.ce-net.com) .cell/ DAW & MCP server listening on http://127.0.0.1:{port} (state: {STATE_ROOT})", flush=True)
     srv.serve_forever()

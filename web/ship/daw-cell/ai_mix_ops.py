@@ -655,8 +655,8 @@ def _resolve_samples_root() -> Path:
     here = Path(__file__).resolve().parent
     candidates = [
         here.parent / "samples",
-        Path.home() / "dev" / "aetherplant" / "web" / "samples",
-        Path.home() / "dev" / "aetherplant" / "web" / "samples",
+        Path.home() / "dev" / "harmony" / "web" / "samples",
+        Path.home() / "dev" / "harmony" / "web" / "samples",
     ]
     for c in candidates:
         if c.exists():

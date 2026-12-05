@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Aetherplant · Connect AI (MCP), Open-Source Fork & Federated Domains</title>
+<title>Harmony · Connect AI (MCP), Open-Source Fork & Federated Domains</title>
 <style>
   :root {
     --bg: #070a12; --panel: #0e1422; --panel2: #131b2e; --line: #23304d;
@@ -80,7 +80,7 @@
 <body>
 <header>
   <div class="brand">
-    <h1>🌐 AETHERPLANT · OPEN MCP &amp; FEDERATION</h1>
+    <h1>🌐 HARMONY · OPEN MCP &amp; FEDERATION</h1>
     <span class="badge" id="nodeOriginBadge">LIVE NODE</span>
   </div>
   <nav class="nav">
@@ -106,9 +106,9 @@
       </p>
     </div>
     <div class="cta-row">
-      <a class="btn btn-primary" href="https://github.com/Leif-Rydenfalk/aetherplant" target="_blank" rel="noopener">⬇ Fork on GitHub (MIT)</a>
+      <a class="btn btn-primary" href="https://github.com/Leif-Rydenfalk/harmony" target="_blank" rel="noopener">⬇ Fork on GitHub (MIT)</a>
       <a class="btn btn-gold" href="composer.html?load_comp=dark-scifi-dnb">🌑 Open Dark Sci-Fi DnB</a>
-      <a class="btn btn-cyan" href="/.well-known/aetherplant.json" target="_blank">📄 Node Manifest</a>
+      <a class="btn btn-cyan" href="/.well-known/harmony.json" target="_blank">📄 Node Manifest</a>
     </div>
   </section>
 
@@ -134,10 +134,10 @@
       <h3>🚀 Fork &amp; Self-Host on Any Domain <span class="tag ok">OPEN SOURCE</span></h3>
       <p class="sub">
         Nothing is locked to <code>music.ce-net.com</code>! Fork the repo, run on your Mac/Linux/VPS behind any domain you own,
-        and expose <code>/.well-known/aetherplant.json</code> + <code>/mcp</code> so other nodes &amp; AIs connect directly to you:
+        and expose <code>/.well-known/harmony.json</code> + <code>/mcp</code> so other nodes &amp; AIs connect directly to you:
       </p>
-      <pre id="selfHostPre">git clone https://github.com/Leif-Rydenfalk/aetherplant.git
-cd aetherplant/web/ship
+      <pre id="selfHostPre">git clone https://github.com/Leif-Rydenfalk/harmony.git
+cd harmony/web/ship
 
 # Optional: compile the zero-dependency Pure-Rust Safe HTML Renderer
 (cd safe-html-rs && cargo build --release && mkdir -p ../bin && cp target/release/aether-safe-html ../bin/)
@@ -159,8 +159,8 @@ python3 server.py</pre>
     <section class="card" style="border-top:2px solid var(--violet)">
       <h3>🌍 Federated Music Domains &amp; Peer Nodes <span class="tag" id="peerCntBadge">LOADING…</span></h3>
       <p class="sub">
-        Connect ANY public <code>https://</code> domain (a forked Aetherplant node or external creator site). We strictly block
-        SSRF/private IPs, verify <code>/.well-known/aetherplant.json</code>, and sanitize any remote HTML via Rust.
+        Connect ANY public <code>https://</code> domain (a forked Harmony node or external creator site). We strictly block
+        SSRF/private IPs, verify <code>/.well-known/harmony.json</code>, and sanitize any remote HTML via Rust.
       </p>
       <div class="row">
         <input id="inpPeerUrl" placeholder="https://synth.yourdomain.com" style="flex:1" />
@@ -214,7 +214,7 @@ python3 server.py</pre>
 
   const mcpSnippet = JSON.stringify({
     mcpServers: {
-      'aetherplant-music': {
+      'harmony-music': {
         url: `${origin}/mcp`,
         transport: 'streamable-http',
       },
@@ -292,7 +292,7 @@ python3 server.py</pre>
       body: JSON.stringify({ origin: url, name: $('inpPeerName').value.trim() }),
     }).then((x) => x.json());
     if (!r.ok) return toast('❌ ' + (r.error || 'Validation failed'));
-    toast(r.verified ? `✅ Verified Aetherplant peer: ${r.peer.name}` : `🔗 Registered safe external domain: ${r.peer.name}`);
+    toast(r.verified ? `✅ Verified Harmony peer: ${r.peer.name}` : `🔗 Registered safe external domain: ${r.peer.name}`);
     $('inpPeerUrl').value = ''; $('inpPeerName').value = '';
     loadPeers();
   };

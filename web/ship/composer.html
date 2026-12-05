@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AETHERPLANT // COMPOSER — PURE ABLETON ARRANGEMENT (.CELL DAW)</title>
+<title>HARMONY // COMPOSER — PURE ABLETON ARRANGEMENT (.CELL DAW)</title>
 <style>
   :root {
     --bg: #07090f;
@@ -1323,7 +1323,7 @@
 
     // Save .cell Composition & .MID Import/Export
     $('btnSaveCell').onclick = async () => {
-      const name = prompt('Save full composition to ce-net .cell/:', 'Aetherplant Composition');
+      const name = prompt('Save full composition to ce-net .cell/:', 'Harmony Composition');
       if (!name) return;
       const r = await S.CellClient.save({
         kind: 'composition', name, bpm: state.bpm, bars: state.bars, rootKey: state.rootKey, scale: state.scale,

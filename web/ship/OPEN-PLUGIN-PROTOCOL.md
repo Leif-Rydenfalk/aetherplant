@@ -1,4 +1,4 @@
-# Aetherplant Open Music & WASM Plugin Protocol (`music.ce-net.com`)
+# Harmony Open Music & WASM Plugin Protocol (`music.ce-net.com`)
 
 **License:** MIT (100% Open Source — anyone can build, host, fork, and contribute instruments, effects, WASM plugins, and AI composition tools!)
 

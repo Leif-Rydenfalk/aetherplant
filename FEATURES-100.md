@@ -1,4 +1,4 @@
-# Aetherplant / `music.ce-net.com` — 100-Feature Upgrade Registry
+# Harmony / `music.ce-net.com` — 100-Feature Upgrade Registry
 
 Auto-verified from live module manifests (`aether-history.js`, `aether-dnb-dsp.js`, `aether-ai-mixer.js` + `daw-cell/ai_mix_ops.py`, `aether-voice-dock.js`, `aether-pro-ux.js`).
 

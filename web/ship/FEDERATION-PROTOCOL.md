@@ -1,9 +1,9 @@
-# Aetherplant Open Federation & MCP Protocol (`ce-dot/federation@1`)
+# Harmony Open Federation & MCP Protocol (`ce-dot/federation@1`)
 
-Aetherplant (`https://music.ce-net.com`) is 100% open source (MIT) and designed to run **federated across any domain** — anyone can fork the repository, self-host on their own domain, connect their AI systems via **MCP**, and safely exchange songs, instruments, presets, WASM plugins, and custom HTML pages.
+Harmony (`https://music.ce-net.com`) is 100% open source (MIT) and designed to run **federated across any domain** — anyone can fork the repository, self-host on their own domain, connect their AI systems via **MCP**, and safely exchange songs, instruments, presets, WASM plugins, and custom HTML pages.
 
 ## 1. Connect Any AI System over MCP (`/mcp`)
-Every Aetherplant node exposes a standard **Streamable HTTP MCP (JSON-RPC 2.0)** endpoint at:
+Every Harmony node exposes a standard **Streamable HTTP MCP (JSON-RPC 2.0)** endpoint at:
 ```
 https://<your-domain>/mcp
 ```
@@ -11,7 +11,7 @@ Canonical public hub:
 ```json
 {
   "mcpServers": {
-    "aetherplant-music": {
+    "harmony-music": {
       "url": "https://music.ce-net.com/mcp",
       "transport": "streamable-http"
     }
@@ -24,17 +24,17 @@ Exposed MCP tools (22):
 - **Marketplace & Open Plugins:** `list_marketplace`, `get_marketplace_item`, `list_plugins`, `publish_plugin`, `submit_for_review`
 - **Security & Multi-Domain Federation:** `node_manifest`, `render_safe_html`, `verify_remote_page`, `list_peers`, `register_peer`, `discover_federated`
 
-## 2. Node Discovery Manifest (`/.well-known/aetherplant.json`)
-Any self-hosted fork advertises itself at `GET https://<domain>/.well-known/aetherplant.json`:
+## 2. Node Discovery Manifest (`/.well-known/harmony.json`)
+Any self-hosted fork advertises itself at `GET https://<domain>/.well-known/harmony.json`:
 ```json
 {
   "ok": true,
-  "schema": "ce-dot/aetherplant-node@1",
+  "schema": "ce-dot/harmony-node@1",
   "protocol": "ce-dot/federation@1",
   "origin": "https://music.yourdomain.com",
   "mcp_url": "https://music.yourdomain.com/mcp",
   "ops_url": "https://music.yourdomain.com/ops",
-  "github_repo": "https://github.com/Leif-Rydenfalk/aetherplant",
+  "github_repo": "https://github.com/Leif-Rydenfalk/harmony",
   "safe_html_renderer": "rust:aether-safe-html"
 }
 ```

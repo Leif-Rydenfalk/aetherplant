@@ -27,8 +27,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-GITHUB_REPO = "https://github.com/Leif-Rydenfalk/aetherplant"
-FEDERATION_SCHEMA = "ce-dot/aetherplant-node@1"
+GITHUB_REPO = "https://github.com/Leif-Rydenfalk/harmony"
+FEDERATION_SCHEMA = "ce-dot/harmony-node@1"
+ACCEPTED_SCHEMAS = {"ce-dot/harmony-node@1", "ce-dot/aetherplant-node@1"}
 MAX_REMOTE_BYTES = 262_144  # 256 KB cap for remote manifests & HTML pages
 SAFE_HTML_BIN = Path(__file__).resolve().parent.parent / "bin" / "aether-safe-html"
 
@@ -162,8 +163,8 @@ def node_manifest(payload: dict, ctx) -> dict:
         "ok": True,
         "schema": FEDERATION_SCHEMA,
         "protocol": "ce-dot/federation@1",
-        "name": os.environ.get("AETHER_NODE_NAME", "Aetherplant · music.ce-net.com"),
-        "description": "Open-source distributed .cell/ DAW, Rust/WASM modular synth, AI Mixing Engine, and federated Creator Marketplace.",
+        "name": os.environ.get("HARMONY_NODE_NAME") or os.environ.get("AETHER_NODE_NAME") or "Harmony · music.ce-net.com",
+        "description": "Harmony: open-source distributed .cell/ DAW, Rust/WASM real-time audio synthesis & modular synth engine, AI Mixing Studio, and federated Creator Marketplace.",
         "origin": origin,
         "mcp_url": f"{origin}/mcp",
         "ops_url": f"{origin}/ops",
@@ -198,11 +199,11 @@ def _seed_default_peers_if_empty(ctx: Any) -> None:
     ctx.state.put("peer:music-ce-net-com", {
         "id": "music-ce-net-com",
         "schema": FEDERATION_SCHEMA,
-        "name": "music.ce-net.com (Canonical Hub)",
+        "name": "Harmony · music.ce-net.com (Canonical Hub)",
         "origin": "https://music.ce-net.com",
         "mcp_url": "https://music.ce-net.com/mcp",
         "github_repo": GITHUB_REPO,
-        "description": "Official ce-net open-source DAW, AI Mixing Studio, WASM Plugin Library & Creator Marketplace hub.",
+        "description": "Official Harmony open-source DAW, real-time audio synthesis engine, AI Mixing Studio, WASM Plugin Library & Creator Marketplace hub.",
         "verified": True,
         "mode": "full_node",
         "safe_html_renderer": "rust:aether-safe-html",
@@ -232,9 +233,10 @@ def register_peer(payload: dict, ctx) -> dict:
     pid = _slug(host, "peer")
     t0 = time.monotonic()
 
-    # Probe standard federation manifest `/.well-known/aetherplant.json`
-    manifest_url = f"{clean_origin}/.well-known/aetherplant.json"
-    fetched_ok, raw_bytes, fetch_err = _safe_https_get(manifest_url, timeout=8.0)
+    # Probe standard federation manifest `/.well-known/harmony.json` (fallback `/.well-known/aetherplant.json`)
+    fetched_ok, raw_bytes, fetch_err = _safe_https_get(f"{clean_origin}/.well-known/harmony.json", timeout=8.0)
+    if not fetched_ok:
+        fetched_ok, raw_bytes, fetch_err = _safe_https_get(f"{clean_origin}/.well-known/aetherplant.json", timeout=8.0)
     manifest: dict[str, Any] = {}
     verified = False
     mode = "external_link"
@@ -242,7 +244,7 @@ def register_peer(payload: dict, ctx) -> dict:
     if fetched_ok:
         try:
             parsed = json.loads(raw_bytes.decode("utf-8"))
-            if isinstance(parsed, dict) and parsed.get("schema") == FEDERATION_SCHEMA:
+            if isinstance(parsed, dict) and parsed.get("schema") in ACCEPTED_SCHEMAS:
                 manifest = parsed
                 verified = True
                 mode = "full_node"
@@ -951,17 +953,17 @@ def handle_mcp_jsonrpc(req: dict[str, Any], invoke_op: Callable[[str, dict], tup
                     "resources": {"subscribe": False, "listChanged": False},
                 },
                 "serverInfo": {
-                    "name": "aetherplant-music-mcp",
+                    "name": "harmony-music-mcp",
                     "version": "1.0.0",
                     "websiteUrl": "https://music.ce-net.com",
                     "repository": GITHUB_REPO,
                 },
                 "instructions": (
-                    "Aetherplant Distributed .cell/ DAW & AI Mixing MCP Server. "
-                    "Use get_composition / save_composition / add_track_to_composition to write music, "
+                    "Harmony (music.ce-net.com) Open-Source Distributed .cell/ DAW & AI Mixing MCP Server. "
+                    "Use ai_compose_song / ai_design_instrument / ai_create_preset / get_composition / save_composition to create music, "
                     "analyze_mix / ai_mix_project / ai_mix_command / verify_mix_safety to mix tracks cleanly, "
                     "list_marketplace / submit_for_review to publish, and register_peer / discover_federated "
-                    "to connect with any external self-hosted domain."
+                    "to connect with any external self-hosted Harmony domain."
                 ),
             },
         }
