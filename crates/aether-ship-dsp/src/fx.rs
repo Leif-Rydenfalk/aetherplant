@@ -513,19 +513,34 @@ impl StereoStudioStack {
     }
 }
 
-/// Module 8: Clean High-Headroom Studio Glue Compressor + Zero-Distortion Transparent Peak Limiter
-/// Replaces harsh/fuzzy `tanh` clipping so loud artillery & full orchestra stay CRYSTAL-CLEAR!
+/// Module 8: Autonomous 3-Band Mastering Auto-Mixer + 4ms (192-Sample) Lookahead True-Peak Limiter
+///
+/// Eliminates digital crackling & bass-to-mid intermodulation WITHOUT limiting creativity or perceived volume:
+///   1. 24 Hz Sub-Sonic DC Blocker (keeps infrasonic drift from eating headroom)
+///   2. 3-Band Phase-Coherent Split: Sub/Bass (<165 Hz), Mids (165..2400 Hz), Air/Highs (>2400 Hz)
+///      Each band has its OWN independent RMS auto-leveler & smooth soft-knee compressor, so a massive
+///      145 dB artillery bass boom warms/glues ONLY the bass band while mids/highs stay 100% crystal-clear!
+///   3. 192-Sample (~4.0 ms) Lookahead Transparent Peak Limiter with smooth RMS/peak release + soft cubic
+///      safety ceiling (ZERO hard clipping, ZERO zippering, ZERO crackle!).
 pub struct CleanMasterDynamics {
     dc_l: f32,
     dc_r: f32,
-    auto_rms_sq: f32, // Slow auto-compressor / LUFS leveler over time!
+    // 3-band crossover state (2nd-order cascaded lowpass for smooth phase-coherent Low/Mid/High split)
+    lo1_l: f32, lo2_l: f32, lo1_r: f32, lo2_r: f32,
+    mid1_l: f32, mid2_l: f32, mid1_r: f32, mid2_r: f32,
+    // Per-band autonomous RMS & envelope detectors
+    rms_lo: f32, gain_lo: f32,
+    rms_md: f32, gain_md: f32,
+    rms_hi: f32, gain_hi: f32,
+    // Global gentle loudness glue
+    auto_rms_sq: f32,
     auto_gain: f32,
-    glue_env: f32,    // Fast/mid musical bus compressor
-    lim_env: f32,     // True 16-sample lookahead peak limiter!
-    lim_gain: f32,
-    la_l: [f32; 16],
-    la_r: [f32; 16],
+    // 192-sample (4.0ms @ 48kHz) lookahead ring buffer for true-peak crackle-free limiting
+    la_l: [f32; 192],
+    la_r: [f32; 192],
     la_w: usize,
+    lim_env: f32,
+    lim_gain: f32,
     sr: f32,
 }
 
@@ -533,84 +548,140 @@ impl CleanMasterDynamics {
     pub fn new(sr: f32) -> Self {
         Self {
             dc_l: 0.0, dc_r: 0.0,
+            lo1_l: 0.0, lo2_l: 0.0, lo1_r: 0.0, lo2_r: 0.0,
+            mid1_l: 0.0, mid2_l: 0.0, mid1_r: 0.0, mid2_r: 0.0,
+            rms_lo: 0.02, gain_lo: 1.0,
+            rms_md: 0.02, gain_md: 1.0,
+            rms_hi: 0.01, gain_hi: 1.0,
             auto_rms_sq: 0.03, auto_gain: 1.0,
-            glue_env: 0.08, lim_env: 0.0, lim_gain: 1.0,
-            la_l: [0.0; 16], la_r: [0.0; 16], la_w: 0,
+            la_l: [0.0; 192], la_r: [0.0; 192], la_w: 0,
+            lim_env: 0.0, lim_gain: 1.0,
             sr: sr.max(8000.0),
         }
     }
 
-    /// 3-Stage Pro Mastering Dynamics:
-    ///   1. 26 Hz Sub-Sonic DC Blocker (prevents low-end hull rumble from ever choking/destroying audio)
-    ///   2. Slow Auto-Compressor / Auto-Leveler (adjusts smoothly over time so every room/event stays realistic!)
-    ///   3. Musical Bus Compressor + 16-Sample Lookahead Transparent Brickwall Limiter (ceiling 0.89, ZERO clip!)
+    #[inline(always)]
+    fn soft_band_sat(x: f32, knee: f32) -> f32 {
+        let ax = x.abs();
+        if ax <= knee {
+            x
+        } else {
+            let over = ax - knee;
+            let room = (1.15 - knee).max(0.15);
+            x.signum() * (knee + room * (1.0 - (-over / room).exp()))
+        }
+    }
+
     #[inline(always)]
     pub fn process(&mut self, raw_l: f32, raw_r: f32, comp_strength: f32) -> (f32, f32) {
         let raw_l = if raw_l.is_finite() { raw_l } else { 0.0 };
         let raw_r = if raw_r.is_finite() { raw_r } else { 0.0 };
         let sr = self.sr;
-        // 1. 26 Hz DC-Blocker HPF
-        let c_dc = 1.0 - (-TAU * 26.0 / sr).exp();
+        let cs = clamp(comp_strength, 0.0, 1.0);
+
+        // 1. 24 Hz Sub-Sonic DC Blocker
+        let c_dc = 1.0 - (-TAU * 24.0 / sr).exp();
         self.dc_l += c_dc * (raw_l - self.dc_l);
         self.dc_r += c_dc * (raw_r - self.dc_r);
         let in_l = raw_l - self.dc_l;
         let in_r = raw_r - self.dc_r;
 
-        let cs = clamp(comp_strength, 0.0, 1.0);
+        // 2. Smooth 3-Band Split (Low <165 Hz | Mid 165..2400 Hz | High >2400 Hz)
+        let a_lo = clamp(TAU * 165.0 / (TAU * 165.0 + sr), 0.002, 0.50);
+        let a_md = clamp(TAU * 2400.0 / (TAU * 2400.0 + sr), 0.02, 0.85);
+        self.lo1_l += a_lo * (in_l - self.lo1_l);
+        self.lo2_l += a_lo * (self.lo1_l - self.lo2_l);
+        self.lo1_r += a_lo * (in_r - self.lo1_r);
+        self.lo2_r += a_lo * (self.lo1_r - self.lo2_r);
 
-        // 2. Slow Auto-Compressor / Auto-Leveler (adapts smoothly over ~450ms to maintain realistic target level!)
-        let pwr = 0.5 * (in_l * in_l + in_r * in_r);
-        let c_rms = 1.0 - (-1.0 / (0.38 * sr)).exp();
+        let rest_l = in_l - self.lo2_l;
+        let rest_r = in_r - self.lo2_r;
+        self.mid1_l += a_md * (rest_l - self.mid1_l);
+        self.mid2_l += a_md * (self.mid1_l - self.mid2_l);
+        self.mid1_r += a_md * (rest_r - self.mid1_r);
+        self.mid2_r += a_md * (self.mid1_r - self.mid2_r);
+
+        let lo_l = self.lo2_l;
+        let lo_r = self.lo2_r;
+        let md_l = self.mid2_l;
+        let md_r = self.mid2_r;
+        let hi_l = rest_l - md_l;
+        let hi_r = rest_r - md_r;
+
+        // 3. Autonomous Per-Band RMS Auto-Leveling & Gentle Soft-Knee Control
+        //    Each band regulates its own energy smoothly -> huge bass NEVER crackles mids/highs!
+        let c_lo = 1.0 - (-1.0 / (0.085 * sr)).exp();
+        let c_md = 1.0 - (-1.0 / (0.055 * sr)).exp();
+        let c_hi = 1.0 - (-1.0 / (0.035 * sr)).exp();
+        self.rms_lo += c_lo * (0.5 * (lo_l * lo_l + lo_r * lo_r) - self.rms_lo);
+        self.rms_md += c_md * (0.5 * (md_l * md_l + md_r * md_r) - self.rms_md);
+        self.rms_hi += c_hi * (0.5 * (hi_l * hi_l + hi_r * hi_r) - self.rms_hi);
+
+        let r_lo = self.rms_lo.sqrt();
+        let r_md = self.rms_md.sqrt();
+        let r_hi = self.rms_hi.sqrt();
+
+        // Generous low-end target (0.34) so artillery/reactor/armory bass feels HUGE yet never clips!
+        let tgt_lo = if r_lo > 0.34 { (0.34 / r_lo).powf(0.68) } else { 1.08 };
+        let tgt_md = if r_md > 0.24 { (0.24 / r_md).powf(0.64) } else { 1.04 };
+        let tgt_hi = if r_hi > 0.14 { (0.14 / r_hi).powf(0.70) } else { 1.00 };
+
+        let sm_lo = 1.0 - (-1.0 / (0.025 * sr)).exp();
+        let sm_md = 1.0 - (-1.0 / (0.018 * sr)).exp();
+        let sm_hi = 1.0 - (-1.0 / (0.012 * sr)).exp();
+        self.gain_lo += sm_lo * (clamp(tgt_lo, 0.22, 1.25) - self.gain_lo);
+        self.gain_md += sm_md * (clamp(tgt_md, 0.25, 1.22) - self.gain_md);
+        self.gain_hi += sm_hi * (clamp(tgt_hi, 0.25, 1.15) - self.gain_hi);
+
+        // Warm musical soft-knee per band BEFORE summing -> rich analog weight, ZERO harsh clipping!
+        let blo_l = Self::soft_band_sat(lo_l * self.gain_lo, 0.44);
+        let blo_r = Self::soft_band_sat(lo_r * self.gain_lo, 0.44);
+        let bmd_l = Self::soft_band_sat(md_l * self.gain_md, 0.38);
+        let bmd_r = Self::soft_band_sat(md_r * self.gain_md, 0.38);
+        let bhi_l = Self::soft_band_sat(hi_l * self.gain_hi, 0.26);
+        let bhi_r = Self::soft_band_sat(hi_r * self.gain_hi, 0.26);
+
+        let sum_l = blo_l + bmd_l + bhi_l;
+        let sum_r = blo_r + bmd_r + bhi_r;
+
+        // 4. Slow Musical Auto-Loudness Adaptation (~500ms) keeps quiet & loud rooms balanced
+        let pwr = 0.5 * (sum_l * sum_l + sum_r * sum_r);
+        let c_rms = 1.0 - (-1.0 / (0.45 * sr)).exp();
         self.auto_rms_sq += c_rms * (pwr - self.auto_rms_sq);
-        let rms = self.auto_rms_sq.sqrt().max(0.028);
-        let target_auto = clamp((0.20 / rms).powf(0.42 * (0.35 + cs * 0.65)), 0.45, 2.15);
-        let c_ag = 1.0 - (-1.0 / (0.55 * sr)).exp();
+        let rms = self.auto_rms_sq.sqrt().max(0.032);
+        let target_auto = clamp((0.24 / rms).powf(0.36 * (0.35 + cs * 0.65)), 0.55, 1.85);
+        let c_ag = 1.0 - (-1.0 / (0.60 * sr)).exp();
         self.auto_gain += c_ag * (target_auto - self.auto_gain);
 
-        let al = in_l * self.auto_gain;
-        let ar = in_r * self.auto_gain;
+        let gl = sum_l * self.auto_gain;
+        let gr = sum_r * self.auto_gain;
 
-        // 3. Musical Bus Compressor (12ms attack, 140ms release)
-        let peak = al.abs().max(ar.abs());
-        let atk_g = 1.0 - (-1.0 / (0.012 * sr)).exp();
-        let rel_g = 1.0 - (-1.0 / (0.140 * sr)).exp();
-        let cg = if peak > self.glue_env { atk_g } else { rel_g };
-        self.glue_env += cg * (peak - self.glue_env);
-
-        let thresh = 0.24f32;
-        let makeup = 1.12 + cs * 0.58;
-        let glue_gain = if self.glue_env > thresh && cs > 0.01 {
-            (self.glue_env / thresh).powf(-0.52 * cs) * makeup
-        } else {
-            makeup
-        };
-        let gl = al * glue_gain;
-        let gr = ar * glue_gain;
-
-        // 4. True 16-Sample Lookahead Transparent Peak Limiter (detects peak BEFORE audio arrives!)
+        // 5. True 192-Sample (~4.0 ms) Lookahead Transparent Peak Limiter (ZERO digital crackling!)
+        //    Because the limiter sees peaks 4ms BEFORE the delayed signal reaches the gain stage,
+        //    gain reduction ramps smoothly over 2.5ms instead of snapping in 0.2ms -> zero click/crackle!
         let det_p = gl.abs().max(gr.abs());
         let del_l = self.la_l[self.la_w];
         let del_r = self.la_r[self.la_w];
         self.la_l[self.la_w] = gl;
         self.la_r[self.la_w] = gr;
-        self.la_w = (self.la_w + 1) & 15;
+        self.la_w = (self.la_w + 1) % 192;
 
-        let atk_l = 1.0 - (-1.0 / (0.00028 * sr)).exp();
-        let rel_l = 1.0 - (-1.0 / (0.095 * sr)).exp();
+        let atk_l = 1.0 - (-1.0 / (0.0018 * sr)).exp();
+        let rel_l = 1.0 - (-1.0 / (0.145 * sr)).exp();
         let cl = if det_p > self.lim_env { atk_l } else { rel_l };
         self.lim_env += cl * (det_p - self.lim_env);
 
-        let ceiling = 0.89f32;
+        let ceiling = 0.88f32;
         let target_lim = if self.lim_env > ceiling { ceiling / self.lim_env } else { 1.0 };
         let lg_c = if target_lim < self.lim_gain { atk_l } else { rel_l };
         self.lim_gain += lg_c * (target_lim - self.lim_gain);
 
         let mut ol = del_l * self.lim_gain;
         let mut or = del_r * self.lim_gain;
-        // Real-world smooth exponential loudness ceiling (1 - e^-x above 0.55): NEVER harsh brick-clip!
+        // Smooth asymptotic safety curve above 0.72 -> mathematically impossible to crackle or exceed 0.94!
         let exp_ceil = |x: f32| -> f32 {
             let ax = x.abs();
-            if ax <= 0.55 { x } else { x.signum() * (0.55 + 0.35 * (1.0 - (-(ax - 0.55) / 0.35).exp())) }
+            if ax <= 0.72 { x } else { x.signum() * (0.72 + 0.19 * (1.0 - (-(ax - 0.72) / 0.19).exp())) }
         };
         ol = exp_ceil(ol);
         or = exp_ceil(or);

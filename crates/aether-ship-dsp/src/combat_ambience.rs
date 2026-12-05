@@ -89,6 +89,9 @@ struct CombatVoice {
     ph3: f32,
     f1: f32,
     f2: f32,
+    sub_ph: f32,
+    sub_f: f32,
+    variant: u8,
     lp1: Lp1,
     lp2: Lp1,
     m1: ResModal,
@@ -101,6 +104,7 @@ impl CombatVoice {
         Self {
             active: false, kind: 0, age: 0.0, dur: 1.0, vel: 0.0,
             ph1: 0.0, ph2: 0.0, ph3: 0.0, f1: 200.0, f2: 400.0,
+            sub_ph: 0.0, sub_f: 52.0, variant: 0,
             lp1: Lp1::default(), lp2: Lp1::default(),
             m1: ResModal::new(100.0, 0.3, 48000.0),
             m2: ResModal::new(220.0, 0.2, 48000.0),
@@ -135,84 +139,104 @@ impl CombatBank {
         slot.kind = kind as u8;
         slot.vel = v;
 
+        slot.variant = (self.rng.u32() % 4) as u8;
         match kind {
-            0 => { // Shield Hit: resonant EM deflection chord + sizzling plasma ripple + deep overload thump
-                slot.dur = 2.1;
-                slot.f1 = self.rng.range(165.0, 215.0);
-                slot.f2 = slot.f1 * 1.498;
-                slot.m1 = ResModal::new(slot.f1 * 2.0, 0.65, sr);
-                slot.m2 = ResModal::new(slot.f1 * 3.17, 0.42, sr);
-                slot.m3 = ResModal::new(slot.f1 * 5.42, 0.26, sr);
+            0 => { // Shield Hit: EM deflection + plasma arc + varied deep capacitor bass tail!
+                slot.dur = self.rng.range(2.6, 3.4);
+                slot.f1 = self.rng.range(155.0, 225.0);
+                slot.f2 = slot.f1 * self.rng.range(1.42, 1.56);
+                slot.sub_f = self.rng.range(42.0, 66.0);
+                slot.m1 = ResModal::new(slot.f1 * 2.0, 0.72, sr);
+                slot.m2 = ResModal::new(slot.f1 * 3.17, 0.48, sr);
+                slot.m3 = ResModal::new(slot.sub_f * 1.4, 1.35, sr);
             }
-            1 => { // Armor Ricochet / Penetration: violent tungsten steel clang + scream
-                slot.dur = 1.65;
-                slot.f1 = self.rng.range(1450.0, 2400.0);
-                slot.f2 = self.rng.range(380.0, 620.0);
-                slot.m1 = ResModal::new(self.rng.range(420.0, 580.0), 0.55, sr);
-                slot.m2 = ResModal::new(self.rng.range(1180.0, 1620.0), 0.35, sr);
-                slot.m3 = ResModal::new(self.rng.range(2450.0, 3200.0), 0.20, sr);
+            1 => { // Armor Ricochet / Penetration: colliding tungsten clash + heavy armor-plate bass tail!
+                slot.dur = self.rng.range(2.3, 3.1);
+                slot.f1 = self.rng.range(1250.0, 2350.0);
+                slot.f2 = self.rng.range(340.0, 620.0);
+                slot.sub_f = self.rng.range(46.0, 76.0);
+                slot.m1 = ResModal::new(self.rng.range(380.0, 580.0), 0.65, sr);
+                slot.m2 = ResModal::new(self.rng.range(1080.0, 1620.0), 0.42, sr);
+                slot.m3 = ResModal::new(slot.sub_f * 1.35, 1.25, sr);
             }
-            2 => { // Point-Defense Flak Autocannon Burst (6 rapid heavy thumps through armored deck)
-                slot.dur = 1.05;
-                slot.f1 = self.rng.range(92.0, 118.0);
-                slot.m1 = ResModal::new(68.0, 0.22, sr);
-                slot.m2 = ResModal::new(185.0, 0.12, sr);
+            2 => { // Point-Defense Flak Autocannon Burst: rapid heavy thumps + rolling deck recoil bass tail!
+                slot.dur = self.rng.range(2.1, 2.7);
+                slot.f1 = self.rng.range(86.0, 122.0);
+                slot.sub_f = self.rng.range(38.0, 60.0);
+                slot.m1 = ResModal::new(slot.sub_f * 1.2, 0.55, sr);
+                slot.m2 = ResModal::new(175.0, 0.22, sr);
+                slot.m3 = ResModal::new(slot.sub_f * 2.1, 0.85, sr);
             }
-            3 => { // Railgun Hypervelocity Slug (crisp magnetic crack + seismic punch)
-                slot.dur = 2.2;
-                slot.f1 = 145.0;
-                slot.f2 = 2200.0;
-                slot.m1 = ResModal::new(56.0, 0.85, sr);
-                slot.m2 = ResModal::new(310.0, 0.28, sr);
-                slot.m3 = ResModal::new(980.0, 0.14, sr);
+            3 => { // Railgun Hypervelocity Slug: magnetic crack + massive varied sub-sonic keel punch!
+                slot.dur = self.rng.range(3.1, 4.0);
+                slot.f1 = self.rng.range(120.0, 175.0);
+                slot.f2 = self.rng.range(28.0, 44.0);
+                slot.sub_f = self.rng.range(32.0, 54.0);
+                slot.m1 = ResModal::new(slot.sub_f * 1.15, 1.55, sr);
+                slot.m2 = ResModal::new(165.0, 0.52, sr);
+                slot.m3 = ResModal::new(slot.sub_f * 2.2, 0.95, sr);
             }
-            4 => { // Torpedo / Missile Hull Shockwave (huge vacuum thud + sustained deck shake)
-                slot.dur = 3.4;
-                slot.f1 = 76.0;
-                slot.f2 = 22.0;
-                slot.m1 = ResModal::new(38.0, 1.35, sr);
-                slot.m2 = ResModal::new(79.0, 0.85, sr);
-                slot.m3 = ResModal::new(148.0, 0.45, sr);
+            4 => { // Torpedo / Missile Hull Shockwave: 4 DISTINCT varied warhead bass profiles + delayed hull-flex!
+                slot.dur = self.rng.range(4.6, 5.8);
+                match slot.variant {
+                    0 => { slot.f1 = 92.0;  slot.f2 = 22.0; slot.sub_f = 34.0; } // Deep keel-breaker seismic charge
+                    1 => { slot.f1 = 128.0; slot.f2 = 30.0; slot.sub_f = 46.0; } // Heavy armor-piercing warhead
+                    2 => { slot.f1 = 76.0;  slot.f2 = 19.0; slot.sub_f = 28.0; } // Sub-sonic abyssal torpedo
+                    _ => { slot.f1 = 112.0; slot.f2 = 26.0; slot.sub_f = 40.0; } // Dual-stage plasma shock
+                }
+                slot.m1 = ResModal::new(slot.sub_f, 2.20, sr);
+                slot.m2 = ResModal::new(slot.sub_f * 2.08, 1.45, sr);
+                slot.m3 = ResModal::new(slot.sub_f * 3.15, 0.90, sr);
             }
-            5 => { // EMP / Ion Surge Discharge (downward EM power-drain + arc crackle + grid sag)
-                slot.dur = 2.5;
-                slot.f1 = 420.0;
-                slot.f2 = 42.0;
-                slot.m1 = ResModal::new(120.0, 0.90, sr);
-                slot.m2 = ResModal::new(640.0, 0.25, sr);
+            5 => { // EMP / Ion Surge Discharge: power-grid sag + deep transformer magnetic groan tail!
+                slot.dur = self.rng.range(2.8, 3.6);
+                slot.f1 = self.rng.range(620.0, 880.0);
+                slot.f2 = self.rng.range(46.0, 68.0);
+                slot.sub_f = self.rng.range(36.0, 56.0);
+                slot.m1 = ResModal::new(slot.sub_f * 1.4, 1.30, sr);
+                slot.m2 = ResModal::new(195.0, 0.55, sr);
+                slot.m3 = ResModal::new(420.0, 0.35, sr);
             }
-            6 => { // Micro-Meteoroid / Shrapnel Hail (metallic pings across hull)
-                slot.dur = 1.9;
-                slot.f1 = self.rng.range(1100.0, 1750.0);
-                slot.m1 = ResModal::new(self.rng.range(840.0, 1280.0), 0.18, sr);
-                slot.m2 = ResModal::new(self.rng.range(1850.0, 2600.0), 0.12, sr);
-                slot.m3 = ResModal::new(self.rng.range(320.0, 480.0), 0.26, sr);
+            6 => { // Micro-Meteoroid / Debris Hail: shrapnel pings + continuous low hull-plate thrum tail!
+                slot.dur = self.rng.range(2.5, 3.2);
+                slot.f1 = self.rng.range(1600.0, 2600.0);
+                slot.sub_f = self.rng.range(50.0, 82.0);
+                slot.m1 = ResModal::new(self.rng.range(1400.0, 2200.0), 0.16, sr);
+                slot.m2 = ResModal::new(self.rng.range(2800.0, 4200.0), 0.12, sr);
+                slot.m3 = ResModal::new(slot.sub_f, 1.15, sr);
             }
-            7 => { // Hull Breach / Emergency Venting + Slamming Bulkhead Seal
-                slot.dur = 2.8;
-                slot.f1 = 115.0;
-                slot.m1 = ResModal::new(58.0, 0.55, sr);
-                slot.m2 = ResModal::new(260.0, 0.25, sr);
+            7 => { // Hull Breach / Emergency Venting: air rush + heavy bulkhead slam & bass shudder!
+                slot.dur = self.rng.range(3.0, 3.8);
+                slot.f1 = self.rng.range(360.0, 540.0);
+                slot.sub_f = self.rng.range(38.0, 62.0);
+                slot.m1 = ResModal::new(slot.sub_f * 1.15, 1.45, sr);
+                slot.m2 = ResModal::new(165.0, 0.55, sr);
+                slot.m3 = ResModal::new(480.0, 0.30, sr);
             }
-            8 => { // Damaged Thruster / Core Sputter (strained mechanical groan + cough)
-                slot.dur = 2.7;
-                slot.f1 = self.rng.range(64.0, 88.0);
-                slot.m1 = ResModal::new(52.0, 0.65, sr);
-                slot.m2 = ResModal::new(142.0, 0.35, sr);
+            8 => { // Varied Thruster / RCS Burst (4 distinct propulsion & attitude-jet characters!)
+                slot.dur = self.rng.range(2.8, 3.9);
+                match slot.variant {
+                    0 => { slot.f1 = 58.0;  slot.sub_f = 34.0; } // Deep main fusion surge
+                    1 => { slot.f1 = 88.0;  slot.sub_f = 48.0; } // Twin lateral RCS shudder
+                    2 => { slot.f1 = 115.0; slot.sub_f = 58.0; } // Retro-thruster braking cough
+                    _ => { slot.f1 = 72.0;  slot.sub_f = 40.0; } // Strained core-manifold sputter
+                }
+                slot.m1 = ResModal::new(slot.sub_f, 1.40, sr);
+                slot.m2 = ResModal::new(slot.f1 * 1.9, 0.72, sr);
+                slot.m3 = ResModal::new(slot.f1 * 3.1, 0.42, sr);
             }
-            _ => { // 9: Cinematic Dark Sci-Fi Dread Wave (Blade Runner / Arrival bowed brass + haunting metallic harmonics!)
+            _ => { // 9: Cinematic Dark Sci-Fi Dread Wave (audible 147-900 Hz bowed-brass + deep sub foundation!)
                 slot.dur = 4.8;
-                slot.f1 = self.rng.range(73.42, 87.31); // D2..F2 dark brass fundamental (rich harmonics at 147, 220, 294, 440, 587 Hz!)
-                slot.f2 = slot.f1 * 1.4142;             // Eerie tritone overtone (~110..123 Hz -> harmonics at 220, 330, 440, 660 Hz!)
+                slot.f1 = self.rng.range(73.42, 87.31);
+                slot.f2 = slot.f1 * 1.4142;
+                slot.sub_f = slot.f1 * 0.5;
                 slot.m1 = ResModal::new(146.8, 1.65, sr);
-                slot.m2 = ResModal::new(311.1, 1.25, sr); // Eb4 haunting minor/dissonant metallic overtone!
-                slot.m3 = ResModal::new(587.3, 0.85, sr); // D5 airy ghostly bowed-metal resonance!
+                slot.m2 = ResModal::new(311.1, 1.25, sr);
+                slot.m3 = ResModal::new(587.3, 0.85, sr);
             }
         }
     }
 
-    /// Tick 1 sample, filling `out[0..10]` cleanly (one channel per movable 3D combat dot!).
-    #[inline(always)]
     pub fn tick_all(&mut self, out: &mut [f32; NUM_COMBAT_SLOTS]) {
         out.fill(0.0);
         let sr = self.sr;
@@ -367,7 +391,25 @@ impl CombatBank {
                     (filtered * 0.85 + res * 0.65) * env * 1.25
                 }
             };
-            out[k] += s * v.vel;
+            // Universal deep varied bass tail for ALL heavy combat events + smooth anti-click fade-out!
+            let bass_decay = match k {
+                4 => 0.52, // Torpedo longest rolling sub-bass tail
+                3 | 8 | 9 => 0.72,
+                _ => 0.95,
+            };
+            let sub_env = (t / 0.018).min(1.0) * (-t * bass_decay).exp();
+            let sub_glide = v.sub_f * (0.64 + 0.58 * (-t * 2.2).exp());
+            v.sub_ph += TAU * sub_glide * dt;
+            // Subtle variant-dependent second harmonic & warm saturation so bass translates cleanly on ALL speakers!
+            let var_h = 0.24 + (v.variant as f32) * 0.06;
+            let bass_tail = (v.sub_ph.sin() * 0.78 + (v.sub_ph * 1.995).sin() * var_h) * sub_env * 0.62;
+            // Secondary delayed hull-flex echo on Torpedoes & Railguns
+            let sec_echo = if (k == 4 || k == 3) && t > 0.34 {
+                let te = t - 0.34;
+                ((v.sub_ph * 0.82).sin() * 0.52) * (te / 0.08).min(1.0) * (-te * 0.68).exp() * 0.45
+            } else { 0.0 };
+            let click_free = ((v.dur - t) / 0.14).clamp(0.0, 1.0);
+            out[k] += (s + bass_tail + sec_echo) * v.vel * click_free;
         }
     }
 }
@@ -436,7 +478,7 @@ impl HullShakeEngine {
 
         // 3. 8-Tap Prime-Spaced Far Hull Delay & Exponential Dark Metallic Reverb (zero sinewave blowup!)
         // True exponential feedback decay bounded strictly <= 0.76 for clean realistic metallic decay!
-        let fb = clamp(0.76 + (scale_decay - 0.5) * 0.10 - iso_damp * 0.14, 0.55, 0.88);
+        let fb = clamp(0.82 + (scale_decay - 0.5) * 0.09 - iso_damp * 0.12, 0.62, 0.91);
         let damp_c = clamp(0.16 + (1.0 - iso_damp) * 0.14, 0.10, 0.32); // Dark air & steel HF absorption!
 
         let mut sum_l = 0.0f32;
@@ -466,14 +508,14 @@ impl HullShakeEngine {
         }
 
         // 5. Dark distant hull lowpass (1350 Hz) + 28 Hz DC Blocker + Dedicated Far-Bus Exponential Limiter!
-        let fl = self.out_lp_l.tick(sum_l * 0.52 + res_l * (1.0 - iso_damp * 0.40), 340.0, sr);
-        let fr = self.out_lp_r.tick(sum_r * 0.52 + res_r * (1.0 - iso_damp * 0.40), 340.0, sr);
+        let fl = self.out_lp_l.tick(sum_l * 0.78 + res_l * 1.18 * (1.0 - iso_damp * 0.32), 380.0, sr);
+        let fr = self.out_lp_r.tick(sum_r * 0.78 + res_r * 1.18 * (1.0 - iso_damp * 0.32), 380.0, sr);
         let dl = fl - self.dc_l.tick(fl, 28.0, sr);
         let dr = fr - self.dc_r.tick(fr, 28.0, sr);
 
         // Smooth far-bus compression + exponential ceiling at 0.52 (ALWAYS rich, NEVER clipped!)
         let comp = 1.0 / (1.0 + self.bus_env * 0.85);
-        (Self::exp_limit(dl * comp, 0.52), Self::exp_limit(dr * comp, 0.52))
+        (Self::exp_limit(dl * comp * 1.38, 0.74), Self::exp_limit(dr * comp * 1.38, 0.74))
     }
 }
 
@@ -691,5 +733,253 @@ impl ContrastPost {
         let floor_tuck = if self.fast_env < 0.06 { 1.0 - 0.22 * clamp(contrast, 0.0, 1.0) } else { 1.0 };
         let g = (boost * floor_tuck).clamp(0.72, 1.85);
         (l * g, r * g)
+    }
+}
+
+/// Continuous Heavy Industrial Munitions & Bullet Manufacturing Line (Room 4: Armory Factory!)
+/// Produces warm-distorted, continuous, heavy reverberant factory machinery:
+///   - Primary hydraulic bullet-stamping press (~1.85 Hz rhythmic smash + deep anvil shock)
+///   - Secondary shell-casing forge hammer (~0.92 Hz offset heavy clunk)
+///   - Continuous brass-casing hopper rattle & CNC rifling lathe motor hum + pneumatic ejectors!
+pub struct ArmoryFactoryEngine {
+    press_t: f32,
+    press_period: f32,
+    forge_t: f32,
+    forge_period: f32,
+    motor_ph: f32,
+    lathe_ph: f32,
+    hopper_t: f32,
+    anvil_m: ResModal,
+    die_m: ResModal,
+    brass_m: ResModal,
+    lp_motor: Lp1,
+    lp_air: Lp1,
+    rng: RngC,
+    sr: f32,
+}
+
+impl ArmoryFactoryEngine {
+    pub fn new(sr: f32) -> Self {
+        let s = sr.max(8000.0);
+        Self {
+            press_t: 0.0, press_period: 0.54,
+            forge_t: 0.25, forge_period: 1.12,
+            motor_ph: 0.0, lathe_ph: 0.0, hopper_t: 0.0,
+            anvil_m: ResModal::new(62.0, 0.42, s),
+            die_m: ResModal::new(285.0, 0.16, s),
+            brass_m: ResModal::new(1480.0, 0.045, s),
+            lp_motor: Lp1::default(), lp_air: Lp1::default(),
+            rng: RngC::new(0xA404_8811), sr: s,
+        }
+    }
+
+    #[inline(always)]
+    pub fn tick(&mut self, level: f32) -> f32 {
+        if level < 0.005 { return 0.0; }
+        let sr = self.sr;
+        let dt = 1.0 / sr;
+
+        // 1. Primary Hydraulic Bullet-Stamping Press (continuous rhythmic heavy steel smash!)
+        self.press_t += dt;
+        if self.press_t >= self.press_period {
+            self.press_t = 0.0;
+            self.press_period = self.rng.range(0.49, 0.58);
+            self.anvil_m = ResModal::new(self.rng.range(54.0, 72.0), 0.46, sr);
+            self.die_m = ResModal::new(self.rng.range(240.0, 340.0), 0.17, sr);
+        }
+        let pt = self.press_t;
+        let press_hit = (-pt * 24.0).exp() * (0.65 + 0.35 * self.rng.s());
+        // Pneumatic return hiss after each bullet stamp
+        let air_burst = if pt > 0.14 && pt < 0.32 {
+            let u = (pt - 0.14) / 0.18;
+            self.lp_air.tick(self.rng.s(), 950.0, sr) * (u * PI).sin().max(0.0) * 0.28
+        } else { 0.0 };
+
+        // 2. Secondary Heavy Shell-Casing Forge Hammer (deep offset industrial thud!)
+        self.forge_t += dt;
+        if self.forge_t >= self.forge_period {
+            self.forge_t = 0.0;
+            self.forge_period = self.rng.range(1.02, 1.24);
+        }
+        let ft = self.forge_t;
+        let forge_sub = (TAU * (46.0 + 38.0 * (-ft * 9.0).exp()) * ft).sin() * (-ft * 4.2).exp() * 0.72;
+        let forge_hit = (-ft * 16.0).exp() * self.rng.s() * 0.55;
+
+        // 3. Continuous Brass-Casing Hopper Cascade (dense metallic chattering!)
+        self.hopper_t += dt;
+        let hop_exc = if self.rng.f() < 0.0014 { self.rng.s() * 0.55 } else { 0.0 };
+        let brass = self.brass_m.tick(hop_exc) * 0.42;
+
+        // 4. Continuous Heavy Industrial Conveyor & CNC Rifling Lathe Drone (warm saturated harmonics!)
+        self.motor_ph += TAU * 56.0 * dt;
+        self.lathe_ph += TAU * (112.0 + 4.5 * (self.motor_ph * 0.04).sin()) * dt;
+        let raw_motor = self.motor_ph.sin() * 0.55 + (self.motor_ph * 2.0).sin() * 0.35 + self.lathe_ph.sin() * 0.28;
+        let motor = self.lp_motor.tick(raw_motor + self.rng.s() * 0.12, 360.0, sr) * 0.58;
+
+        let anvil = self.anvil_m.tick(press_hit * 1.15 + forge_hit * 0.95) * 1.35;
+        let die = self.die_m.tick(press_hit * 0.95 + forge_hit * 0.55) * 0.65;
+
+        // Warm mechanical distortion (loud = rich saturated machinery, NEVER harsh earrape!)
+        let raw = motor + anvil + die + forge_sub + brass + air_burst;
+        material_clash(raw * 1.15, 1.55) * 0.92 * level
+    }
+}
+
+/// Continuous Organic Command Bridge Life (Room 0) so the Bridge NEVER feels dead or silent!
+/// Soft gyro-stabilizer drone, avionics rack cooling, randomized distant sonar/lidar sweeps & subtle relays.
+pub struct BridgeAmbienceEngine {
+    ph1: f32,
+    ph2: f32,
+    sweep_t: f32,
+    sweep_period: f32,
+    sweep_f: f32,
+    sweep_ph: f32,
+    relay_m: ResModal,
+    lp: Lp1,
+    rng: RngC,
+    sr: f32,
+}
+
+impl BridgeAmbienceEngine {
+    pub fn new(sr: f32) -> Self {
+        let s = sr.max(8000.0);
+        Self {
+            ph1: 0.0, ph2: 0.7,
+            sweep_t: 0.0, sweep_period: 3.4, sweep_f: 520.0, sweep_ph: 0.0,
+            relay_m: ResModal::new(1180.0, 0.04, s),
+            lp: Lp1::default(),
+            rng: RngC::new(0xB81D_6E01), sr: s,
+        }
+    }
+
+    #[inline(always)]
+    pub fn tick(&mut self, level: f32) -> f32 {
+        if level < 0.005 { return 0.0; }
+        let sr = self.sr;
+        let dt = 1.0 / sr;
+
+        // Warm continuous avionics & inertial-gyro bed
+        self.ph1 += TAU * 92.5 * dt;
+        self.ph2 += TAU * 185.2 * dt;
+        let rack = self.lp.tick(self.ph1.sin() * 0.35 + self.ph2.sin() * 0.16 + self.rng.s() * 0.18, 420.0, sr) * 0.42;
+
+        // Organic randomized soft lidar/sensor harmonic swell every 2.4..5.2s
+        self.sweep_t += dt;
+        if self.sweep_t >= self.sweep_period {
+            self.sweep_t = 0.0;
+            self.sweep_period = self.rng.range(2.2, 4.8);
+            self.sweep_f = self.rng.range(360.0, 780.0);
+            self.sweep_ph = 0.0;
+        }
+        let st = self.sweep_t;
+        let sweep = if st < 1.15 {
+            let u = st / 1.15;
+            self.sweep_ph += TAU * (self.sweep_f * (1.0 - 0.08 * u)) * dt;
+            self.sweep_ph.sin() * (u * PI).sin().max(0.0).powf(1.4) * 0.24
+        } else { 0.0 };
+
+        // Occasional subtle electromechanical panel relay click
+        let rel_exc = if self.rng.f() < 0.00018 { self.rng.s() * 0.42 } else { 0.0 };
+        let relay = self.relay_m.tick(rel_exc) * 0.45;
+
+        (rack + sweep + relay) * 0.85 * level
+    }
+}
+
+pub const NUM_THRUSTERS: usize = 6;
+
+/// 6-Nozzle Controllable Outside-Hull Ship Thruster Array!
+///   0: Aft Main Port       (deep 35 Hz twin-fusion burn)
+///   1: Aft Main Starboard  (deep 39 Hz detuned twin-fusion burn)
+///   2: Port Mid RCS        (punchy 64 Hz lateral plasma jet + valve flutter)
+///   3: Starboard Mid RCS   (punchy 70 Hz lateral plasma jet + valve flutter)
+///   4: Port Bow Retro      (heavy 52 Hz forward braking burn)
+///   5: Starboard Bow Retro (heavy 57 Hz forward braking burn)
+pub struct ShipThrusterArray {
+    level: [f32; NUM_THRUSTERS],
+    ph1: [f32; NUM_THRUSTERS],
+    ph2: [f32; NUM_THRUSTERS],
+    base_hz: [f32; NUM_THRUSTERS],
+    turb_ph: [f32; NUM_THRUSTERS],
+    lp1: [Lp1; NUM_THRUSTERS],
+    lp2: [Lp1; NUM_THRUSTERS],
+    body_m: [ResModal; NUM_THRUSTERS],
+    rng: RngC,
+    sr: f32,
+}
+
+impl ShipThrusterArray {
+    pub fn new(sr: f32) -> Self {
+        let s = sr.max(8000.0);
+        let base_hz = [35.5, 39.2, 64.0, 70.5, 51.0, 56.5];
+        Self {
+            level: [0.14, 0.14, 0.04, 0.04, 0.04, 0.04],
+            ph1: [0.0, 1.3, 2.1, 0.5, 3.4, 1.9],
+            ph2: [0.4, 2.2, 0.8, 1.7, 2.9, 0.2],
+            base_hz,
+            turb_ph: [0.0, 0.9, 1.8, 2.7, 3.6, 4.5],
+            lp1: [Lp1::default(); NUM_THRUSTERS],
+            lp2: [Lp1::default(); NUM_THRUSTERS],
+            body_m: [
+                ResModal::new(42.0, 0.65, s), ResModal::new(46.5, 0.65, s),
+                ResModal::new(78.0, 0.35, s), ResModal::new(84.0, 0.35, s),
+                ResModal::new(62.0, 0.45, s), ResModal::new(68.0, 0.45, s),
+            ],
+            rng: RngC::new(0x7480_5701),
+            sr: s,
+        }
+    }
+
+    /// Tick all 6 outside-hull ship thrusters!
+    /// `throttle`: 0.0..1.0 master thruster command
+    /// `mode`: 0=Cruise/Idle, 1=Main Aft Burn, 2=Retro Bow Brake, 3=Strafe Port, 4=Strafe Stbd, 5=Full All-Axis Burn
+    #[inline(always)]
+    pub fn tick_all(&mut self, throttle: f32, mode: u32, out: &mut [f32; NUM_THRUSTERS]) {
+        let sr = self.sr;
+        let dt = 1.0 / sr;
+        let th = clamp(throttle, 0.0, 1.0);
+        // Smooth turbine spool-up / spool-down inertia (~280ms -> ZERO clicks!)
+        let spool = 1.0 - (-1.0 / (0.28 * sr)).exp();
+
+        let weights: [f32; NUM_THRUSTERS] = match mode {
+            1 => [1.00, 1.00, 0.18, 0.18, 0.10, 0.10], // Main Aft Burn
+            2 => [0.22, 0.22, 0.32, 0.32, 1.00, 1.00], // Retro Bow Brake
+            3 => [0.35, 0.35, 0.12, 1.00, 0.25, 0.60], // Strafe Port (fire Starboard RCS!)
+            4 => [0.35, 0.35, 1.00, 0.12, 0.60, 0.25], // Strafe Starboard (fire Port RCS!)
+            5 => [1.00, 1.00, 0.92, 0.92, 0.96, 0.96], // Full All-Axis Emergency Burn
+            _ => [0.38, 0.38, 0.20, 0.20, 0.22, 0.22], // Cruise / Balanced All-Ship Control
+        };
+
+        for k in 0..NUM_THRUSTERS {
+            // Subtle idle thermal standby floor (0.08 on main aft engines) + smooth commanded thrust!
+            let idle = if k < 2 { 0.10 } else { 0.0 };
+            let target = clamp(idle + th * weights[k], 0.0, 1.15);
+            self.level[k] += spool * (target - self.level[k]);
+            let lv = self.level[k];
+            if lv < 0.004 {
+                out[k] = 0.0;
+                continue;
+            }
+
+            // Rich procedural pitch-rise + turbulent combustion flutter unique to EACH nozzle!
+            self.turb_ph[k] += TAU * (0.9 + (k as f32) * 0.37 + lv * 3.8) * dt;
+            let flutter = 0.82 + 0.18 * self.turb_ph[k].sin() + 0.08 * (self.turb_ph[k] * 2.71).sin();
+            let f1 = self.base_hz[k] * (0.78 + 0.48 * lv) * (1.0 + 0.03 * (self.turb_ph[k] * 1.4).sin());
+            let f2 = f1 * (1.498 + (k as f32) * 0.02);
+            self.ph1[k] += TAU * f1 * dt;
+            self.ph2[k] += TAU * f2 * dt;
+
+            // Turbulent exhaust roar + warm sub-harmonic plasma core
+            let raw_n = self.rng.s();
+            let roar_cut = 110.0 + 280.0 * lv * flutter;
+            let exhaust = self.lp1[k].tick(raw_n, roar_cut, sr);
+            let sub_roar = self.lp2[k].tick(exhaust, 165.0 + 95.0 * lv, sr);
+            let core = self.ph1[k].sin() * 0.58 + self.ph2[k].sin() * 0.28 + (self.ph1[k] * 3.0).sin() * 0.14;
+            let body = self.body_m[k].tick(exhaust * 0.55 + core * 0.25) * 0.85;
+
+            let sig = (core * 0.52 + sub_roar * 1.35 + body * 0.65) * flutter;
+            // Warm physical exhaust saturation -> huge visceral bass rumble without digital crackle!
+            out[k] = material_clash(sig * (0.85 + 0.85 * lv), 1.45) * lv * 0.88;
+        }
     }
 }

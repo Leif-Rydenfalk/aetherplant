@@ -142,6 +142,23 @@
   }
   .live-toast { color: #e2b872; border-color: rgba(229,148,41,0.32); }
 
+  /* Floating Click-to-Select Ship Thruster Control HUD */
+  .thruster-hud {
+    position: absolute; right: 12px; bottom: 42px; z-index: 4; width: 278px;
+    background: rgba(8,12,18,0.94); backdrop-filter: blur(10px);
+    border: 1px solid rgba(229,148,41,0.65); border-radius: 7px; padding: 10px 11px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.75); display: none; flex-direction: column; gap: 7px;
+  }
+  .thruster-hud.open { display: flex; }
+  .thruster-hud-hdr {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--amber); letter-spacing: 0.08em;
+  }
+  .thruster-hud-hdr button { padding: 1px 6px; font-size: 11px; }
+  .thruster-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .thruster-modes button { font-family: var(--mono); font-size: 9.5px; padding: 5px 4px; }
+  .thruster-modes button.active { background: rgba(229,148,41,0.22); border-color: var(--amber); color: #fde68a; }
+
   /* Event Trigger Strip */
   .events-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -268,9 +285,11 @@
           <button class="room-btn" data-room="1">02 Spine</button>
           <button class="room-btn" data-room="2">03 Quarters</button>
           <button class="room-btn" data-room="3">04 Gun Deck</button>
-          <button class="room-btn" data-room="4">05 Reactor</button>
+          <button class="room-btn" data-room="4">05 Armory</button>
+          <button class="room-btn" data-room="5">06 Reactor</button>
         </div>
         <div class="btn-row">
+          <button id="btnThrusters">🔥 Thrusters</button>
           <button id="btnDoors">Bulkheads: Open</button>
           <button id="btnRainQuick">🌧 Rain: OFF</button>
           <button id="btnRays" class="active">Rays: ON</button>
@@ -293,8 +312,31 @@
           </div>
         </div>
         <div class="hud-bottom-bar">
-          <div class="hud-hint">WASD / DRAG 🧑‍🚀 TO WALK · VENTILATION EVERYWHERE · KEYS 1–5 TEST OUTSIDE HULL &amp; FAR REVERB</div>
+          <div class="hud-hint">WASD / DRAG 🧑‍🚀 (EVEN OUTSIDE HULL!) · CLICK ANY 🔥 THRUSTER TO CONTROL SHIP PROPULSION · KEYS 1–5 COMBAT</div>
           <div class="live-toast" id="panelToast">BRIDGE TELEMETRY · 20 PANELS STANDBY</div>
+        </div>
+        <div class="thruster-hud" id="thrusterHud">
+          <div class="thruster-hud-hdr">
+            <span>🔥 SHIP THRUSTER ARRAY (6 NOZZLES)</span>
+            <button id="btnCloseThruster">×</button>
+          </div>
+          <div class="row" style="grid-template-columns: 78px 1fr 38px; margin-bottom:2px">
+            <label>THROTTLE</label>
+            <input id="hudThrottle" type="range" min="0" max="1" step="0.01" value="0.24" style="accent-color:#e59429" />
+            <span class="val" id="hudThrottleVal">24%</span>
+          </div>
+          <div class="thruster-modes" id="thrusterModes">
+            <button data-tmode="0" class="active">CRUISE</button>
+            <button data-tmode="1">MAIN AFT</button>
+            <button data-tmode="2">RETRO BOW</button>
+            <button data-tmode="3">STRAFE L</button>
+            <button data-tmode="4">STRAFE R</button>
+            <button data-tmode="5">FULL BURN</button>
+          </div>
+          <div style="display:flex;gap:5px">
+            <button id="btnThrustPulse" style="flex:1;font-family:var(--mono);font-size:10px;border-color:rgba(229,148,41,0.55);color:#fbd38d">⚡ RCS BURST</button>
+            <button id="btnThrustCut" style="font-family:var(--mono);font-size:10px">IDLE 0%</button>
+          </div>
         </div>
       </div>
 
@@ -359,13 +401,13 @@
           <h3>Near Studio (0.22s) vs Far Hull Reverb <span>3× FFT UPOLS</span></h3>
           <div style="margin-bottom:8px">
             <select id="selIrMode">
-              <option value="0">Auto-Morph 5 Ship Rooms in 3D (Seamless FFT)</option>
+              <option value="0">Auto-Morph 6 Ship Rooms in 3D (Seamless FFT)</option>
               <option value="1">Lock IR: Command Bridge (Tight Glass/Panels)</option>
               <option value="2">Lock IR: Armored Spine Steel Shaft</option>
               <option value="3">Lock IR: Crew Quarters (Damped Velvet)</option>
               <option value="4">Lock IR: Armored Gun Deck (Steel)</option>
-              <option value="5">Lock IR: Reactor Turbine Cavern</option>
-              <option value="6">Lock IR: Deep-Space Cathedral</option>
+              <option value="5">Lock IR: Armory Munitions Factory (Steel Hall)</option>
+              <option value="6">Lock IR: Reactor &amp; Engine Cavern</option>
             </select>
           </div>
           <div class="row"><label>Room Size Scale (×)</label><input type="range" data-p="48" min="0.45" max="2.50" step="0.05" value="1.00" /><span class="val" data-v="48">1.00</span></div>
@@ -392,7 +434,7 @@
             <button class="fx-pill" data-bit="7">3D ITD</button>
           </div>
           <div class="row"><label>Dynamic Contrast Post</label><input type="range" data-p="51" min="0" max="1.0" step="0.01" value="0.78" /><span class="val" data-v="51">0.78</span></div>
-          <div class="row"><label>AAA Bus Compressor</label><input type="range" data-p="53" min="0" max="1.0" step="0.01" value="0.56" /><span class="val" data-v="53">0.56</span></div>
+          <div class="row"><label>3-Band Auto-Mixer</label><input type="range" data-p="53" min="0" max="1.0" step="0.01" value="0.62" /><span class="val" data-v="53">0.62</span></div>
           <div class="row"><label>Console Tape (OFF=0)</label><input type="range" data-p="38" min="0" max="1.0" step="0.01" value="0.00" /><span class="val" data-v="38">0.00</span></div>
           <div class="row"><label>3D Binaural ITD &amp; Elev</label><input type="range" data-p="43" min="0" max="1.0" step="0.01" value="0.88" /><span class="val" data-v="43">0.88</span></div>
           <div class="row"><label>360° Air Chorus</label><input type="range" data-p="39" min="0" max="1.0" step="0.01" value="0.34" /><span class="val" data-v="39">0.34</span></div>
@@ -422,11 +464,13 @@
           <div class="row"><label>Thermal Hull Creaks</label><input type="range" data-p="44" min="0" max="1.3" step="0.01" value="0.68" /><span class="val" data-v="44">0.68</span></div>
         </div>
         <div class="card">
-          <h3>Ceiling &amp; Floor Ventilation Sockets <span>above/below, never in ear</span></h3>
-          <div class="row"><label>Ceiling/Floor Vents</label><input type="range" data-p="3" min="0" max="1.2" step="0.01" value="0.36" /><span class="val" data-v="3">0.36</span></div>
+          <h3>Industrial Rooms, Vents &amp; Ship Thrusters <span>emergent SPL physics</span></h3>
+          <div class="row"><label>🏭 Armory Bullet Factory</label><input type="range" data-p="54" min="0" max="1.5" step="0.01" value="1.08" /><span class="val" data-v="54">1.08</span></div>
+          <div class="row"><label>⚛️ Reactor &amp; Engine Hum</label><input type="range" data-p="5" min="0" max="1.6" step="0.01" value="1.25" /><span class="val" data-v="5">1.25</span></div>
+          <div class="row"><label>🔥 Ship Thruster Throttle</label><input type="range" data-p="55" min="0" max="1.0" step="0.01" value="0.24" /><span class="val" data-v="55">0.24</span></div>
+          <div class="row"><label>💨 Distinct Ship Vents</label><input type="range" data-p="3" min="0" max="1.4" step="0.01" value="0.62" /><span class="val" data-v="3">0.62</span></div>
           <div class="row"><label>Duct Fan Blade Hz</label><input type="range" data-p="4" min="8" max="48" step="1" value="21" /><span class="val" data-v="4">21</span></div>
           <div class="row"><label>Sub-Floor Hull Bed</label><input type="range" data-p="11" min="0" max="1.2" step="0.01" value="0.38" /><span class="val" data-v="11">0.38</span></div>
-          <div class="row"><label>Reactor &amp; Coolant</label><input type="range" data-p="5" min="0" max="1.4" step="0.01" value="0.68" /><span class="val" data-v="5">0.68</span></div>
           <div class="row"><label>Coolant Pump Hz</label><input type="range" data-p="6" min="0.2" max="1.8" step="0.02" value="0.58" /><span class="val" data-v="6">0.58</span></div>
         </div>
 
@@ -499,13 +543,14 @@
 <script>
 (() => {
   const ROOMS = [
-    { id: 0, name: 'COMMAND BRIDGE',   short: 'BRIDGE',   x0: 0.25, z0: 0.04, x1: 0.75, z1: 0.30, color: '#5ec2e6', h: 0.38, vent: [0.33, 0.14] },
-    { id: 1, name: 'SPINE CORRIDOR',   short: 'SPINE',    x0: 0.36, z0: 0.30, x1: 0.64, z1: 0.68, color: '#78899c', h: 0.34, vent: [0.50, 0.49] },
-    { id: 2, name: 'CREW QUARTERS',    short: 'QUARTERS', x0: 0.04, z0: 0.32, x1: 0.36, z1: 0.68, color: '#e59429', h: 0.30, vent: [0.14, 0.42] },
-    { id: 3, name: 'ARMORED GUN DECK', short: 'GUN DECK', x0: 0.64, z0: 0.32, x1: 0.96, z1: 0.68, color: '#d95d67', h: 0.40, vent: [0.78, 0.44] },
-    { id: 4, name: 'REACTOR BAY',      short: 'REACTOR',  x0: 0.14, z0: 0.68, x1: 0.86, z1: 0.96, color: '#38b288', h: 0.48, vent: [0.30, 0.82] },
+    { id: 0, name: 'COMMAND BRIDGE',     short: 'BRIDGE',   x0: 0.26, z0: 0.08, x1: 0.74, z1: 0.28, color: '#5ec2e6', h: 0.38, vent: [0.33, 0.15] },
+    { id: 1, name: 'SPINE CORRIDOR',     short: 'SPINE',    x0: 0.38, z0: 0.28, x1: 0.62, z1: 0.68, color: '#78899c', h: 0.34, vent: [0.50, 0.48] },
+    { id: 2, name: 'CREW QUARTERS',      short: 'QUARTERS', x0: 0.10, z0: 0.30, x1: 0.38, z1: 0.68, color: '#e59429', h: 0.30, vent: [0.18, 0.42] },
+    { id: 3, name: 'ARMORED GUN DECK',   short: 'GUN DECK', x0: 0.62, z0: 0.30, x1: 0.90, z1: 0.50, color: '#d95d67', h: 0.40, vent: [0.78, 0.38] },
+    { id: 4, name: 'ARMORY FACTORY',     short: 'ARMORY',   x0: 0.62, z0: 0.50, x1: 0.90, z1: 0.68, color: '#f97316', h: 0.42, vent: [0.80, 0.60] },
+    { id: 5, name: 'REACTOR & ENGINES',  short: 'REACTOR',  x0: 0.16, z0: 0.68, x1: 0.84, z1: 0.90, color: '#38b288', h: 0.48, vent: [0.26, 0.80] },
   ];
-  const IR_NAMES = ['BRIDGE', 'SPINE', 'QUARTERS', 'GUN DECK', 'REACTOR', 'CATHEDRAL'];
+  const IR_NAMES = ['BRIDGE', 'SPINE', 'QUARTERS', 'GUN DECK', 'ARMORY', 'REACTOR'];
 
   const PANELS = [
     { code: 'NAV-01',  name: 'Astrogation',     role: 'Stellar lock ping',       col: '#5ec2e6' },
@@ -531,36 +576,47 @@
   ];
 
   const DOORS = [
-    { x1: 0.43, z1: 0.30, x2: 0.57, z2: 0.30, label: 'BRIDGE' },
-    { x1: 0.36, z1: 0.44, x2: 0.36, z2: 0.56, label: 'QUARTERS' },
-    { x1: 0.64, z1: 0.44, x2: 0.64, z2: 0.56, label: 'GUN DECK' },
-    { x1: 0.42, z1: 0.68, x2: 0.58, z2: 0.68, label: 'REACTOR' },
-    { x1: 0.18, z1: 0.68, x2: 0.25, z2: 0.68, label: 'HATCH' },
+    { x1: 0.44, z1: 0.28, x2: 0.56, z2: 0.28, label: 'BRIDGE' },
+    { x1: 0.38, z1: 0.43, x2: 0.38, z2: 0.55, label: 'QUARTERS' },
+    { x1: 0.62, z1: 0.36, x2: 0.62, z2: 0.44, label: 'GUN DECK' },
+    { x1: 0.62, z1: 0.55, x2: 0.62, z2: 0.63, label: 'ARMORY' },
+    { x1: 0.72, z1: 0.50, x2: 0.80, z2: 0.50, label: 'AMMO FEED' },
+    { x1: 0.44, z1: 0.68, x2: 0.56, z2: 0.68, label: 'REACTOR' },
+    { x1: 0.20, z1: 0.68, x2: 0.28, z2: 0.68, label: 'HATCH' },
   ];
 
   const OBJS = [
-    { idx: 0,  icon: '🖥', label: 'BRIDGE',       x: 0.50, y: 0.45, z: 0.17, r: 0.12, col: '#5ec2e6' },
-    { idx: 1,  icon: '💨', label: 'MAIN DUCTS',   x: 0.45, y: 0.82, z: 0.46, r: 0.18, col: '#6aa4d9' },
-    { idx: 2,  icon: '⚛️', label: 'REACTOR',      x: 0.50, y: 0.40, z: 0.84, r: 0.22, col: '#38b288' },
-    { idx: 3,  icon: '💥', label: 'ARTILLERY',    x: 0.90, y: 0.50, z: 0.48, r: 0.34, col: '#d95d67', trig: 1,  role: 'Seismic recoil cannon' },
-    { idx: 4,  icon: '🔔', label: 'INTERLOCK',    x: 0.84, y: 0.62, z: 0.54, r: 0.12, col: '#5ec2e6' },
-    { idx: 5,  icon: '🔔', label: 'PA CHIME',     x: 0.54, y: 0.78, z: 0.34, r: 0.10, col: '#e59429' },
-    { idx: 6,  icon: '🎹', label: 'RHODES',       x: 0.19, y: 0.42, z: 0.48, r: 0.11, col: '#e59429' },
+    { idx: 0,  icon: '🖥', label: 'BRIDGE',       x: 0.50, y: 0.45, z: 0.17, r: 0.10, col: '#5ec2e6' },
+    { idx: 1,  icon: '💨', label: 'SPINE BLOWER', x: 0.50, y: 0.84, z: 0.48, r: 0.15, col: '#6aa4d9' },
+    { idx: 2,  icon: '⚛️', label: 'REACTOR CORE', x: 0.50, y: 0.42, z: 0.80, r: 0.26, col: '#38b288' },
+    { idx: 3,  icon: '💥', label: 'ARTILLERY',    x: 0.97, y: 0.50, z: 0.42, r: 0.30, col: '#d95d67', trig: 1,  role: 'Outside starboard cannon' },
+    { idx: 4,  icon: '🔔', label: 'INTERLOCK',    x: 0.76, y: 0.62, z: 0.40, r: 0.10, col: '#5ec2e6' },
+    { idx: 5,  icon: '🔔', label: 'PA CHIME',     x: 0.50, y: 0.78, z: 0.30, r: 0.09, col: '#e59429' },
+    { idx: 6,  icon: '🎹', label: 'RHODES',       x: 0.20, y: 0.42, z: 0.48, r: 0.11, col: '#e59429' },
     { idx: 7,  icon: '🎻', label: 'BASS',         x: 0.24, y: 0.30, z: 0.54, r: 0.13, col: '#c77d20' },
-    { idx: 8,  icon: '🎷', label: 'ENSEMBLE',     x: 0.17, y: 0.48, z: 0.56, r: 0.12, col: '#8fa4d6' },
-    // 10 NEW MOVABLE 3D COMBAT & DARK SCI-FI DOTS (idx 9..18 -> triggers 10..19!)
-    { idx: 9,  icon: '🛡', label: 'SHIELD HIT',   x: 0.76, y: 0.58, z: 0.12, r: 0.22, col: '#38bdf8', trig: 10, role: 'EM deflection + arc' },
-    { idx: 10, icon: '🔩', label: 'RICOCHET',     x: 0.88, y: 0.44, z: 0.36, r: 0.18, col: '#f59e0b', trig: 11, role: 'Tungsten armor clang' },
-    { idx: 11, icon: '🚀', label: 'PD FLAK',      x: 0.74, y: 0.66, z: 0.62, r: 0.18, col: '#fb7185', trig: 12, role: 'Rotary deck thumps' },
-    { idx: 12, icon: '☄️', label: 'RAILGUN',      x: 0.86, y: 0.50, z: 0.58, r: 0.22, col: '#c084fc', trig: 13, role: 'EM crack + punch' },
-    { idx: 13, icon: '💣', label: 'TORPEDO',      x: 0.22, y: 0.40, z: 0.88, r: 0.28, col: '#ef4444', trig: 14, role: 'Hull shockwave shake' },
-    { idx: 14, icon: '⚡', label: 'EMP SURGE',    x: 0.32, y: 0.55, z: 0.12, r: 0.20, col: '#60a5fa', trig: 15, role: 'Power sag + arc' },
-    { idx: 15, icon: '🔥', label: 'DEBRIS HAIL',  x: 0.62, y: 0.82, z: 0.07, r: 0.18, col: '#fb923c', trig: 16, role: 'Hull shrapnel pings' },
-    { idx: 16, icon: '💨', label: 'BREACH VENT',  x: 0.10, y: 0.48, z: 0.40, r: 0.18, col: '#94a3b8', trig: 17, role: 'Air rush + door slam' },
-    { idx: 17, icon: '⚙️', label: 'THRUSTER',     x: 0.76, y: 0.36, z: 0.88, r: 0.18, col: '#eab308', trig: 18, role: 'Core groan + sputter' },
-    { idx: 18, icon: '🌀', label: 'DREAD WAVE',   x: 0.50, y: 0.50, z: 0.50, r: 0.26, col: '#818cf8', trig: 19, role: 'Dark sub-space pulse' },
-    // 19: Movable Rain-on-Canopy / Hull Player Dot!
-    { idx: 19, icon: '🌧', label: 'RAIN CANOPY',  x: 0.50, y: 0.88, z: 0.08, r: 0.22, col: '#67e8f9' },
+    { idx: 8,  icon: '🎷', label: 'ENSEMBLE',     x: 0.18, y: 0.48, z: 0.56, r: 0.12, col: '#8fa4d6' },
+    // 10 MOVABLE 3D COMBAT & DARK SCI-FI DOTS (EXTERIOR WEAPONS OUTSIDE THE HULL WHERE THEY BELONG!)
+    { idx: 9,  icon: '🛡', label: 'SHIELD HIT',   x: 0.82, y: 0.58, z: 0.03, r: 0.20, col: '#38bdf8', trig: 10, role: 'Outside bow shield arc' },
+    { idx: 10, icon: '🔩', label: 'RICOCHET',     x: 0.96, y: 0.44, z: 0.28, r: 0.18, col: '#f59e0b', trig: 11, role: 'Outside tungsten clang' },
+    { idx: 11, icon: '🚀', label: 'PD FLAK',      x: 0.96, y: 0.66, z: 0.62, r: 0.18, col: '#fb7185', trig: 12, role: 'Outside dorsal turret' },
+    { idx: 12, icon: '☄️', label: 'RAILGUN',      x: 0.03, y: 0.50, z: 0.26, r: 0.22, col: '#c084fc', trig: 13, role: 'Outside port spine gun' },
+    { idx: 13, icon: '💣', label: 'TORPEDO',      x: 0.04, y: 0.40, z: 0.84, r: 0.28, col: '#ef4444', trig: 14, role: 'Outside aft hull shock' },
+    { idx: 14, icon: '⚡', label: 'EMP SURGE',    x: 0.36, y: 0.55, z: 0.03, r: 0.18, col: '#60a5fa', trig: 15, role: 'Outside bow EM surge' },
+    { idx: 15, icon: '🔥', label: 'DEBRIS HAIL',  x: 0.62, y: 0.82, z: 0.03, r: 0.16, col: '#fb923c', trig: 16, role: 'Outside canopy shrapnel' },
+    { idx: 16, icon: '💨', label: 'BREACH VENT',  x: 0.11, y: 0.48, z: 0.40, r: 0.16, col: '#94a3b8', trig: 17, role: 'Port seam venting' },
+    { idx: 17, icon: '⚙️', label: 'RCS BURST',    x: 0.72, y: 0.36, z: 0.96, r: 0.18, col: '#eab308', trig: 18, role: 'Varied thruster burst', hiddenDot: true },
+    { idx: 18, icon: '🌀', label: 'DREAD WAVE',   x: 0.50, y: 0.50, z: 0.50, r: 0.24, col: '#818cf8', trig: 19, role: 'Dark bowed-brass pulse' },
+    { idx: 19, icon: '🌧', label: 'RAIN CANOPY',  x: 0.50, y: 0.88, z: 0.07, r: 0.18, col: '#67e8f9' },
+    // NEW INDUSTRIAL & VENTILATION SOURCES
+    { idx: 20, icon: '🏭', label: 'ARMORY LINE',  x: 0.76, y: 0.46, z: 0.59, r: 0.24, col: '#f97316' },
+    { idx: 23, icon: '💨', label: 'EXHAUST VENT', x: 0.26, y: 0.80, z: 0.80, r: 0.16, col: '#38b288' },
+    // 6 CONTROLLABLE OUTSIDE-HULL SHIP THRUSTERS ALONG THE ENTIRE SHIP! (Click ANY to control ALL!)
+    { idx: 24, icon: '🔥', label: 'AFT PORT',     x: 0.28, y: 0.42, z: 0.96, r: 0.20, col: '#f59e0b', thruster: 0, dx: 0,  dz: 1  },
+    { idx: 25, icon: '🔥', label: 'AFT STBD',     x: 0.72, y: 0.42, z: 0.96, r: 0.20, col: '#f59e0b', thruster: 1, dx: 0,  dz: 1  },
+    { idx: 26, icon: '🔥', label: 'PORT RCS',     x: 0.03, y: 0.50, z: 0.48, r: 0.15, col: '#fb923c', thruster: 2, dx: -1, dz: 0  },
+    { idx: 27, icon: '🔥', label: 'STBD RCS',     x: 0.97, y: 0.50, z: 0.48, r: 0.15, col: '#fb923c', thruster: 3, dx: 1,  dz: 0  },
+    { idx: 28, icon: '🔥', label: 'BOW PORT',     x: 0.20, y: 0.48, z: 0.03, r: 0.16, col: '#fbbf24', thruster: 4, dx: 0,  dz: -1 },
+    { idx: 29, icon: '🔥', label: 'BOW STBD',     x: 0.80, y: 0.48, z: 0.03, r: 0.16, col: '#fbbf24', thruster: 5, dx: 0,  dz: -1 },
   ];
 
   let termX = new Float32Array(20), termY = new Float32Array(20), termZ = new Float32Array(20);
@@ -579,6 +635,9 @@
     musicOn: false,
     termCount: 20,
     bypassMask: 0,
+    thrustersSelected: false,
+    thrustThrottle: 0.24,
+    thrustMode: 0,
     player: { x: 0.50, y: 0.48, z: 0.18, yaw: 0 },
     telem: {
       agcGain: 1.0, curRoom: 0, activeTerminals: 0, curRt60: 0.68,
@@ -695,6 +754,19 @@
     if (idx === 29) state.doorsSealed = v >= 0.5;
     if (idx === 30) state.mode3D = v >= 0.5;
     if (idx === 34) document.getElementById('selIrMode').value = String(Math.round(v));
+    if (idx === 55) {
+      state.thrustThrottle = v;
+      const ht = document.getElementById('hudThrottle');
+      const hv = document.getElementById('hudThrottleVal');
+      if (ht) ht.value = v;
+      if (hv) hv.textContent = Math.round(v * 100) + '%';
+    }
+    if (idx === 56) {
+      state.thrustMode = Math.round(v);
+      document.querySelectorAll('#thrusterModes button').forEach((b) => {
+        b.classList.toggle('active', parseInt(b.dataset.tmode, 10) === state.thrustMode);
+      });
+    }
     sendWorklet({ type: 'param', idx, val: v });
     if (updateUi) {
       const inp = document.querySelector(`input[data-p="${idx}"]`);
@@ -719,6 +791,7 @@
     list.push([30, state.mode3D ? 1 : 0]);
     list.push([34, parseFloat(document.getElementById('selIrMode').value)]);
     list.push([45, state.bypassMask]);
+    list.push([56, state.thrustMode]);
     sendWorklet({ type: 'params', list });
     sendWorklet({ type: 'player', ...state.player });
     sendWorklet({ type: 'layout', mode: state.musicLayout });
@@ -755,8 +828,8 @@
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       const ts = Date.now();
       const [wasmResp] = await Promise.all([
-        fetch('aether_ship.wasm?v=63_' + ts),
-        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=63_' + ts),
+        fetch('aether_ship.wasm?v=64_' + ts),
+        audioCtx.audioWorklet.addModule('aether-ship-worklet.js?v=64_' + ts),
       ]);
       if (!wasmResp.ok) throw new Error('WASM HTTP ' + wasmResp.status);
       const wasmBytes = await wasmResp.arrayBuffer();
@@ -914,6 +987,32 @@
     setParam(49, rainOn ? 0.85 : 0.0, true);
   });
 
+  function selectThrusters(open) {
+    state.thrustersSelected = open;
+    document.getElementById('thrusterHud').classList.toggle('open', open);
+    document.getElementById('btnThrusters').classList.toggle('active', open);
+    if (open) {
+      if (!state.running) startEngine();
+      document.getElementById('panelToast').textContent = '🔥 ALL 6 SHIP THRUSTERS SELECTED — ADJUST THROTTLE & BURN MODE';
+    }
+  }
+  document.getElementById('btnThrusters').addEventListener('click', () => selectThrusters(!state.thrustersSelected));
+  document.getElementById('btnCloseThruster').addEventListener('click', () => selectThrusters(false));
+  document.getElementById('hudThrottle').addEventListener('input', (e) => {
+    if (!state.running) startEngine();
+    setParam(55, parseFloat(e.target.value), true);
+  });
+  document.querySelectorAll('#thrusterModes button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.running) startEngine();
+      const mode = parseInt(btn.dataset.tmode, 10);
+      setParam(56, mode, false);
+      if (state.thrustThrottle < 0.35 && mode > 0) setParam(55, 0.78, true);
+    });
+  });
+  document.getElementById('btnThrustPulse').addEventListener('click', () => fireTrigger(18));
+  document.getElementById('btnThrustCut').addEventListener('click', () => setParam(55, 0.0, true));
+
   document.getElementById('btnDoors').addEventListener('click', (e) => {
     state.doorsSealed = !state.doorsSealed;
     e.target.classList.toggle('active', state.doorsSealed);
@@ -1010,7 +1109,7 @@
     orch360:   { room: 0, layout: 1, p: { 0: 0.24, 1: 0.20, 3: 0.46, 5: 0.40, 7: 0.00, 11: 0.50, 12: 1, 13: 0.95, 14: 2, 15: 78, 17: 0.95, 18: 0.96, 19: 0.64, 20: 0.86, 21: 1.00, 22: 1.24, 23: 0.85, 24: 0.72, 32: 0.80, 34: 0, 37: 0.18, 38: 0.06, 40: 1.50, 44: 0.25, 46: 1.15, 47: 1.12 } },
     deepVent:  { room: 1, layout: 0, p: { 0: 0.42, 1: 0.28, 3: 1.32, 4: 26, 5: 0.84, 7: 0.05, 11: 1.08, 12: 0, 22: 1.08, 23: 1.05, 24: 0.96, 32: 0.72, 33: 0.50, 34: 0, 37: 0.04, 38: 0.08, 40: 1.44, 44: 0.64, 46: 1.18, 47: 1.14 } },
     artillery: { room: 1, layout: 0, p: { 0: 0.48, 1: 0.40, 3: 0.88, 5: 0.76, 7: 0.92, 8: 1.20, 9: 0.35, 11: 0.96, 12: 0, 22: 0.98, 23: 1.28, 24: 1.30, 25: 0.30, 32: 0.74, 34: 0, 37: 0.10, 38: 0.08, 40: 1.42, 44: 0.82, 46: 1.50, 47: 1.18 } },
-    reactor:   { room: 4, layout: 0, p: { 0: 0.35, 1: 0.25, 3: 1.04, 5: 1.22, 6: 0.62, 7: 0.14, 11: 1.18, 12: 0, 22: 0.92, 23: 1.24, 24: 1.32, 25: 0.24, 32: 0.88, 34: 0, 37: 0.12, 38: 0.08, 40: 1.45, 44: 0.95, 46: 1.55, 47: 1.22 } },
+    reactor:   { room: 5, layout: 0, p: { 0: 0.35, 1: 0.25, 3: 0.85, 5: 1.45, 6: 0.62, 7: 0.14, 11: 1.18, 12: 0, 22: 0.92, 23: 1.24, 24: 1.32, 25: 0.24, 32: 0.34, 34: 0, 37: 0.08, 38: 0.0, 40: 1.45, 44: 0.95, 46: 1.55, 47: 1.22, 54: 1.15 } },
     jazzDark:  { room: 1, layout: 0, p: { 0: 0.26, 1: 0.24, 3: 0.64, 5: 0.54, 7: 0.04, 11: 0.74, 12: 1, 13: 0.88, 14: 1, 15: 76, 22: 1.12, 23: 0.94, 24: 0.76, 32: 0.72, 34: 0, 37: 0.12, 38: 0.08, 40: 1.44, 44: 0.45, 46: 1.12, 47: 1.08 } },
   };
   document.querySelectorAll('[data-preset]').forEach((btn) => {
@@ -1080,8 +1179,8 @@
       const pad = Math.min(w, h) * 0.08;
       const side = Math.min(w - pad * 2, h - pad * 2);
       return {
-        x: Math.min(0.96, Math.max(0.04, (sx - (w - side) * 0.5) / side)),
-        z: Math.min(0.96, Math.max(0.04, (sy - (h - side) * 0.5) / side)),
+        x: Math.min(0.98, Math.max(0.02, (sx - (w - side) * 0.5) / side)),
+        z: Math.min(0.98, Math.max(0.02, (sy - (h - side) * 0.5) / side)),
       };
     }
     const scale = Math.min(w * 0.68, h * 0.88);
@@ -1089,8 +1188,8 @@
     const dy = (sy - h * 0.55 + yConst * scale * 0.24) / (scale * 0.78);
     const det = 0.62 + 0.72 * 0.34;
     return {
-      x: Math.min(0.96, Math.max(0.04, (dx * 0.62 + 0.72 * dy) / det + 0.5)),
-      z: Math.min(0.96, Math.max(0.04, (-0.34 * dx + dy) / det + 0.5)),
+      x: Math.min(0.98, Math.max(0.02, (dx * 0.62 + 0.72 * dy) / det + 0.5)),
+      z: Math.min(0.98, Math.max(0.02, (-0.34 * dx + dy) / det + 0.5)),
     };
   }
 
@@ -1119,10 +1218,16 @@
       }
     }
     for (const o of OBJS) {
-      if (o.idx === 0 || o.idx === 4 || o.idx === 5) continue;
+      if (o.idx === 0 || o.idx === 4 || o.idx === 5 || o.hiddenDot) continue;
       if ((o.idx >= 6 && o.idx <= 8) && !state.musicOn) continue;
       const op = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
       if (Math.hypot(mx - op.sx, my - op.sy) < 22) {
+        if (o.thruster != null) {
+          selectThrusters(true);
+          state.dragging = { kind: 'obj', obj: o };
+          canvas.setPointerCapture(ev.pointerId);
+          return;
+        }
         state.dragging = { kind: 'obj', obj: o };
         if (o.trig != null) fireTrigger(o.trig);
         canvas.setPointerCapture(ev.pointerId);
@@ -1229,8 +1334,8 @@
     if (state.keys['d'] || state.keys['arrowright']) dx += 1;
     if (dx !== 0 || dz !== 0) {
       const len = Math.hypot(dx, dz), spd = 0.28 * dt;
-      state.player.x = Math.min(0.96, Math.max(0.04, state.player.x + (dx / len) * spd));
-      state.player.z = Math.min(0.96, Math.max(0.04, state.player.z + (dz / len) * spd));
+      state.player.x = Math.min(0.98, Math.max(0.02, state.player.x + (dx / len) * spd));
+      state.player.z = Math.min(0.98, Math.max(0.02, state.player.z + (dz / len) * spd));
       sendWorklet({ type: 'player', ...state.player });
     }
 
@@ -1365,9 +1470,18 @@
       ctx.globalAlpha = 1;
     }
 
-    // Spatial objects (ALL 11 movable combat dots + Rain + Ship Systems + Music!)
+    // Spatial objects (Exterior Weapons, Armory Factory, Distinct Vents, 6 Controllable Thrusters with LIVE Exhaust Plumes!)
+    const tWeights = [
+      [0.38, 0.38, 0.20, 0.20, 0.22, 0.22],
+      [1.00, 1.00, 0.18, 0.18, 0.10, 0.10],
+      [0.22, 0.22, 0.32, 0.32, 1.00, 1.00],
+      [0.35, 0.35, 0.12, 1.00, 0.25, 0.60],
+      [0.35, 0.35, 1.00, 0.12, 0.60, 0.25],
+      [1.00, 1.00, 0.92, 0.92, 0.96, 0.96],
+    ][state.thrustMode] || [0.38, 0.38, 0.20, 0.20, 0.22, 0.22];
+
     for (const o of OBJS) {
-      if (o.idx === 0 || o.idx === 4 || o.idx === 5) continue;
+      if (o.idx === 0 || o.idx === 4 || o.idx === 5 || o.hiddenDot) continue;
       if ((o.idx >= 6 && o.idx <= 8) && !state.musicOn) continue;
       const p = project(o.x, state.mode3D ? o.y * 0.45 : 0, o.z, w, h);
       if (state.mode3D) {
@@ -1377,13 +1491,39 @@
         ctx.beginPath(); ctx.moveTo(floor.sx, floor.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
         ctx.setLineDash([]);
       }
-      ctx.beginPath(); ctx.arc(p.sx, p.sy, 13, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(6,9,13,0.92)'; ctx.fill();
-      ctx.strokeStyle = o.col; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      // Animated plasma exhaust plume firing OUTWARD from every active outside-hull thruster!
+      if (o.thruster != null) {
+        const thrustLv = Math.min(1.15, (o.thruster < 2 ? 0.10 : 0.0) + state.thrustThrottle * tWeights[o.thruster]);
+        if (thrustLv > 0.04) {
+          const flick = 0.82 + 0.26 * Math.sin(tSec * (28 + o.thruster * 7));
+          const len = (0.04 + thrustLv * 0.095) * flick;
+          const tip = project(o.x + o.dx * len, state.mode3D ? o.y * 0.45 : 0, o.z + o.dz * len, w, h);
+          const grad = ctx.createLinearGradient(p.sx, p.sy, tip.sx, tip.sy);
+          grad.addColorStop(0, 'rgba(254,243,199,0.95)');
+          grad.addColorStop(0.45, 'rgba(245,158,11,0.75)');
+          grad.addColorStop(1, 'rgba(239,68,68,0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 4 + thrustLv * 7;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(p.sx, p.sy); ctx.lineTo(tip.sx, tip.sy); ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+        if (state.thrustersSelected) {
+          ctx.beginPath(); ctx.arc(p.sx, p.sy, 17, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(251,191,36,0.75)';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([3, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.beginPath(); ctx.arc(p.sx, p.sy, 12.5, 0, Math.PI * 2);
+      ctx.fillStyle = (o.thruster != null && state.thrustersSelected) ? 'rgba(42,26,8,0.95)' : 'rgba(6,9,13,0.92)'; ctx.fill();
+      ctx.strokeStyle = o.col; ctx.lineWidth = (o.thruster != null && state.thrustersSelected) ? 2.3 : 1.6; ctx.stroke();
+      ctx.font = '12.5px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(o.icon, p.sx, p.sy + 1);
-      ctx.font = '600 9px ui-monospace, Menlo, monospace'; ctx.fillStyle = '#9aaec2';
-      ctx.fillText(o.label, p.sx, p.sy + 21);
+      ctx.font = '600 8.5px ui-monospace, Menlo, monospace'; ctx.fillStyle = '#9aaec2';
+      ctx.fillText(o.label, p.sx, p.sy + 20);
     }
 
     // Walkable listener 🧑‍🚀

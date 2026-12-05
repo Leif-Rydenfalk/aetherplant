@@ -15,12 +15,12 @@ pub mod combat_ambience;
 use conv::{CONV_BLOCK, BODY_PARTS, BOOTH_PARTS, ROOM_PARTS, NUM_SPACE_BANKS, StereoIrBank, StereoUpols, synth_physical_ir};
 use fx::{Binaural3D, CinemaEqWidth, CleanMasterDynamics, HullLife, ShimmerHalo, SpaceChorus, StereoStudioStack, warm_tape_sat};
 use raytrace::{ListenerRayField, trace_listener_space, trace_source_to_listener};
-use combat_ambience::{CombatBank, ContrastPost, DarkDreadEngine, HullShakeEngine, NUM_COMBAT_SLOTS, RainPlayer};
+use combat_ambience::{ArmoryFactoryEngine, BridgeAmbienceEngine, CombatBank, ContrastPost, DarkDreadEngine, HullShakeEngine, NUM_COMBAT_SLOTS, NUM_THRUSTERS, RainPlayer, ShipThrusterArray};
 
 const TAU: f32 = 2.0 * PI;
 const MAX_BLOCK: usize = 512;
 pub const NUM_TERMINALS: usize = 20;
-pub const NUM_OBJECTS: usize = 20; // 0:TerminalsBulk, 1:Vent, 2:Reactor, 3:Battle, 4:Lasers, 5:Chime, 6:Rhodes, 7:Bass, 8:Ensemble
+pub const NUM_OBJECTS: usize = 30; // 0:Terminals, 1:MainVent, 2:Reactor, 3:Artillery, 4:Interlock, 5:Chime, 6..8:Music, 9..18:Combat, 19:Rain, 20:ArmoryFactory, 21:BridgeAmb, 22:BridgeVent, 23:ReactorVent, 24..29:6 Outside Thrusters
 
 #[inline(always)]
 fn clamp(x: f32, lo: f32, hi: f32) -> f32 {
@@ -459,28 +459,31 @@ struct RoomDef {
     rt60: f32, steel: f32, stowage: f32, lp_hz: f32,
 }
 
-const ROOMS: [RoomDef; 5] = [
-    // 0: Command Bridge (100-Terminal Room)
-    RoomDef { x0: 0.25, z0: 0.04, x1: 0.75, z1: 0.30, rt60: 0.72, steel: 0.40, stowage: 0.60, lp_hz: 8600.0 },
+const ROOMS: [RoomDef; 6] = [
+    // 0: Command Bridge
+    RoomDef { x0: 0.26, z0: 0.08, x1: 0.74, z1: 0.28, rt60: 0.76, steel: 0.40, stowage: 0.58, lp_hz: 8600.0 },
     // 1: Armored Spine Corridor
-    RoomDef { x0: 0.36, z0: 0.30, x1: 0.64, z1: 0.68, rt60: 1.18, steel: 0.76, stowage: 0.42, lp_hz: 7000.0 },
+    RoomDef { x0: 0.38, z0: 0.28, x1: 0.62, z1: 0.68, rt60: 1.24, steel: 0.76, stowage: 0.40, lp_hz: 7000.0 },
     // 2: Crew Quarters & Hi-Fi
-    RoomDef { x0: 0.04, z0: 0.32, x1: 0.36, z1: 0.68, rt60: 0.42, steel: 0.18, stowage: 0.80, lp_hz: 5200.0 },
+    RoomDef { x0: 0.10, z0: 0.30, x1: 0.38, z1: 0.68, rt60: 0.48, steel: 0.18, stowage: 0.78, lp_hz: 5200.0 },
     // 3: Armored Gun Deck
-    RoomDef { x0: 0.64, z0: 0.32, x1: 0.96, z1: 0.68, rt60: 1.48, steel: 0.88, stowage: 0.36, lp_hz: 6400.0 },
-    // 4: Reactor & Pump Bay
-    RoomDef { x0: 0.14, z0: 0.68, x1: 0.86, z1: 0.96, rt60: 1.85, steel: 0.74, stowage: 0.44, lp_hz: 5800.0 },
+    RoomDef { x0: 0.62, z0: 0.30, x1: 0.90, z1: 0.50, rt60: 1.48, steel: 0.88, stowage: 0.34, lp_hz: 6400.0 },
+    // 4: Armory & Munitions Factory (Continuous Industrial Bullet Manufacturing Hall!)
+    RoomDef { x0: 0.62, z0: 0.50, x1: 0.90, z1: 0.68, rt60: 1.82, steel: 0.92, stowage: 0.26, lp_hz: 6000.0 },
+    // 5: Reactor & Engine Room Cavern
+    RoomDef { x0: 0.16, z0: 0.68, x1: 0.84, z1: 0.90, rt60: 2.18, steel: 0.80, stowage: 0.38, lp_hz: 5600.0 },
 ];
 
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
 struct ObjSpatial {
     x: f32, y: f32, z: f32,
-    radius_m: f32,
-    min_wet: f32,
+    size_m: f32,
+    spl_db: f32,
+    bass_weight: f32,
     metal_couple: f32,
-    // Smoothed live spatial mix
-    direct_g: f32, booth_g: f32, space_g: f32, far_g: f32, metal_g: f32, pan: f32, occ_hz: f32, stereo_close: f32,
+    direct_g: f32, booth_g: f32, space_g: f32, far_g: f32, metal_g: f32, pan: f32, occ_hz: f32, stereo_close: f32, ear_overload: f32,
+    t_direct_g: f32, t_booth_g: f32, t_space_g: f32, t_far_g: f32, t_metal_g: f32, t_pan: f32, t_occ_hz: f32, t_stereo_close: f32, t_ear_overload: f32,
     occ_flt: OnePole,
     occ_flt2: OnePole,
     hs_flt: OnePole,
@@ -488,15 +491,29 @@ struct ObjSpatial {
 }
 
 impl ObjSpatial {
-    fn new(x: f32, y: f32, z: f32, radius_m: f32, min_wet: f32, metal_couple: f32) -> Self {
+    fn new(x: f32, y: f32, z: f32, size_m: f32, spl_db: f32, bass_weight: f32, metal_couple: f32) -> Self {
         Self {
-            x, y, z, radius_m, min_wet, metal_couple,
-            direct_g: 0.4, booth_g: 0.6, space_g: 0.25, far_g: 0.3, metal_g: 0.5, pan: 0.0, occ_hz: 8000.0, stereo_close: 0.75,
+            x, y, z, size_m, spl_db, bass_weight, metal_couple,
+            direct_g: 0.08, booth_g: 0.6, space_g: 0.5, far_g: 0.3, metal_g: 0.4, pan: 0.0, occ_hz: 4000.0, stereo_close: 0.65, ear_overload: 0.0,
+            t_direct_g: 0.08, t_booth_g: 0.6, t_space_g: 0.5, t_far_g: 0.3, t_metal_g: 0.4, t_pan: 0.0, t_occ_hz: 4000.0, t_stereo_close: 0.65, t_ear_overload: 0.0,
             occ_flt: OnePole::default(),
             occ_flt2: OnePole::default(),
             hs_flt: OnePole::default(),
             front_dot: 1.0,
         }
+    }
+
+    #[inline(always)]
+    fn smooth_step(&mut self, alpha: f32) {
+        self.direct_g     += alpha * (self.t_direct_g     - self.direct_g);
+        self.booth_g      += alpha * (self.t_booth_g      - self.booth_g);
+        self.space_g      += alpha * (self.t_space_g      - self.space_g);
+        self.far_g        += alpha * (self.t_far_g        - self.far_g);
+        self.metal_g      += alpha * (self.t_metal_g      - self.metal_g);
+        self.pan          += alpha * (self.t_pan          - self.pan);
+        self.occ_hz       += alpha * (self.t_occ_hz       - self.occ_hz);
+        self.stereo_close += alpha * (self.t_stereo_close - self.stereo_close);
+        self.ear_overload += alpha * (self.t_ear_overload - self.ear_overload);
     }
 }
 
@@ -591,8 +608,11 @@ pub const P_RAIN_LEVEL: usize = 49;        // Procedural Rain-on-Hull/Glass Play
 pub const P_DREAD_LEVEL: usize = 50;       // Deep-Space Dark Sci-Fi Dread Atmosphere
 pub const P_CONTRAST: usize = 51;          // Human-Ear Dynamic Contrast Post-Processor
 pub const P_COMBAT_LEVEL: usize = 52;      // 10-Dot Combat & Dark Event Master Level
-pub const P_COMP_AMOUNT: usize = 53;       // Optional Gentle Glue Compression (low by default!)
-pub const NUM_PARAMS: usize = 54;
+pub const P_COMP_AMOUNT: usize = 53;       // Autonomous 3-Band Auto-Mixer Strength
+pub const P_ARMORY_LEVEL: usize = 54;      // Armory Munitions Factory Continuous Machinery
+pub const P_THRUST_THROTTLE: usize = 55;   // Ship Thruster Array Master Throttle (0..1)
+pub const P_THRUST_MODE: usize = 56;       // 0=All-Cruise, 1=Main Aft, 2=Retro Bow, 3=Strafe Port, 4=Strafe Stbd, 5=Full All-Axis
+pub const NUM_PARAMS: usize = 57;
 
 pub struct AetherShipEngine {
     sr: f32,
@@ -713,6 +733,13 @@ pub struct AetherShipEngine {
     rain_player: RainPlayer,
     dread_engine: DarkDreadEngine,
     contrast_post: ContrastPost,
+    armory_factory: ArmoryFactoryEngine,
+    bridge_amb: BridgeAmbienceEngine,
+    thrusters: ShipThrusterArray,
+    cn_vent_br: ColoredNoise,
+    svf_vent_br: Svf,
+    cn_vent_re: ColoredNoise,
+    svf_vent_re: Svf,
 
     // Scratch buffers (flat WASM memory -> zero alloc!)
     pub out_l: [f32; MAX_BLOCK],
@@ -746,9 +773,9 @@ impl AetherShipEngine {
         p[P_TERM_LEVEL] = 0.96;
         p[P_TERM_DENSITY] = 0.34;
         p[P_TERM_COUNT] = 20.0;
-        p[P_VENT_LEVEL] = 0.36;
+        p[P_VENT_LEVEL] = 0.62;
         p[P_VENT_RPM] = 21.0;
-        p[P_REACTOR_LEVEL] = 0.68;
+        p[P_REACTOR_LEVEL] = 1.25;
         p[P_PUMP_RATE] = 0.58;
         p[P_BATTLE_RATE] = 0.14;
         p[P_CANNON_LEVEL] = 1.25;
@@ -797,7 +824,10 @@ impl AetherShipEngine {
         p[P_DREAD_LEVEL] = 0.58;
         p[P_CONTRAST] = 0.78;
         p[P_COMBAT_LEVEL] = 1.28;
-        p[P_COMP_AMOUNT] = 0.56;
+        p[P_COMP_AMOUNT] = 0.62;
+        p[P_ARMORY_LEVEL] = 1.08;
+        p[P_THRUST_THROTTLE] = 0.24;
+        p[P_THRUST_MODE] = 0.0;
 
         let empty_b = BattleVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, heavy: false, sub_ph: 0.0, flex_ph: 0.0, sub_s: 150.0, sub_e: 30.0, lp1: OnePole::default(), lp2: OnePole::default(), m1: Modal::new(60.0, 0.6, s), m2: Modal::new(130.0, 0.4, s) };
         let empty_l = LaserVoice { active: false, age: 0.0, dur: 1.0, vel: 0.0, base: 600.0, c_ph: 0.0, m_ph: 0.0, sub_ph: 0.0, lp: OnePole::default(), hull_m: Modal::new(82.0, 0.6, s) };
@@ -806,37 +836,50 @@ impl AetherShipEngine {
         let empty_d = DrumVoice { active: false, kind: 0, age: 0.0, dur: 0.3, vel: 0.0, ph: 0.0, m1: Modal::new(3400.0, 0.2, s), m2: Modal::new(6200.0, 0.14, s) };
 
         let objs = [
-            // 0: 100-Terminal Bridge Array (volumetric 6m room-filling array!)
-            ObjSpatial::new(0.50, 0.45, 0.17, 6.0, 0.48, 0.30),
-            // 1: Spine HVAC Ducts & Fans (volumetric 7m ceiling run!)
-            ObjSpatial::new(0.45, 0.82, 0.46, 7.0, 0.72, 0.45),
-            // 2: Reactor & Coolant Pump Bay (volumetric 8m hall!)
-            ObjSpatial::new(0.50, 0.40, 0.84, 8.0, 0.75, 1.05),
-            // 3: External Space Battle Broadsides (HUGE 18m whole-hull volumetric — ALWAYS 92% wet!)
-            ObjSpatial::new(0.90, 0.50, 0.48, 18.0, 0.92, 1.45),
-            // 4: External Naval Lasers / Turrets (HUGE 16m whole-hull volumetric — ALWAYS 90% wet!)
-            ObjSpatial::new(0.84, 0.62, 0.54, 16.0, 0.90, 1.20),
-            // 5: NASA Caution Chime (gentle recessed bridge/corridor PA)
-            ObjSpatial::new(0.54, 0.78, 0.34, 5.0, 0.68, 0.15),
-            // 6: Music — Rhodes Felt Piano (Crew Quarters Hi-Fi / draggable!)
-            ObjSpatial::new(0.19, 0.42, 0.48, 3.5, 0.48, 0.30),
-            // 7: Music — Upright Acoustic Bass (vibrates floor & hull!)
-            ObjSpatial::new(0.24, 0.30, 0.54, 4.5, 0.54, 0.95),
-            // 8: Music — Brush Drums, Muted Horn & Symphonic Strings
-            ObjSpatial::new(0.17, 0.48, 0.56, 4.0, 0.52, 0.40),
-            // 9..18: 10 Movable 3D Combat & Dark Sci-Fi Event Sources!
-            ObjSpatial::new(0.76, 0.58, 0.12, 12.0, 0.65, 1.35), // 9:  Energy Shield Impact (Forward Starboard)
-            ObjSpatial::new(0.88, 0.44, 0.36, 10.0, 0.60, 1.30), // 10: Armor Hull Ricochet / Penetration
-            ObjSpatial::new(0.74, 0.66, 0.62, 10.0, 0.55, 1.15), // 11: Point-Defense Flak Autocannon Burst
-            ObjSpatial::new(0.86, 0.50, 0.58, 12.0, 0.65, 1.40), // 12: Railgun Hypervelocity Slug
-            ObjSpatial::new(0.22, 0.40, 0.88, 16.0, 0.75, 1.55), // 13: Torpedo / Missile Hull Shockwave (Aft)
-            ObjSpatial::new(0.32, 0.55, 0.12, 10.0, 0.50, 0.90), // 14: EMP / Ion Surge Discharge
-            ObjSpatial::new(0.62, 0.82, 0.07, 9.0,  0.55, 0.95), // 15: Micro-Meteoroid / Debris Hail (Overhead)
-            ObjSpatial::new(0.10, 0.48, 0.40, 8.0,  0.50, 0.85), // 16: Hull Breach / Emergency Venting
-            ObjSpatial::new(0.76, 0.36, 0.88, 10.0, 0.60, 1.25), // 17: Damaged Thruster / Core Sputter
-            ObjSpatial::new(0.50, 0.50, 0.50, 14.0, 0.70, 1.45), // 18: Sub-Space Dread / Gravity Wave
-            // 19: Movable Rain-on-Canopy / Hull Effect Player!
-            ObjSpatial::new(0.50, 0.88, 0.08, 8.0,  0.50, 0.25),
+            // 0: Bridge 20-Panel Console Array (quiet 65 dB local electronics -> naturally fades out outside Bridge!)
+            ObjSpatial::new(0.50, 0.45, 0.17, 4.0,  65.0, 0.06, 0.18),
+            // 1: Spine Main Ventilation Blower (distinct LOUDER central duct!)
+            ObjSpatial::new(0.50, 0.84, 0.48, 4.5,  82.0, 0.46, 0.42),
+            // 2: Reactor Core & Engine Room Constant Hum (LOUD 108 dB cavernous powerplant!)
+            ObjSpatial::new(0.50, 0.42, 0.80, 10.0, 108.0, 0.96, 1.25),
+            // 3: External Broadside Artillery Cannon (OUTSIDE starboard hull — 144 dB!)
+            ObjSpatial::new(0.97, 0.50, 0.42, 14.0, 144.0, 0.98, 1.55),
+            // 4: Optical Interlock Chime (quiet tactical console inside Gun Deck)
+            ObjSpatial::new(0.76, 0.62, 0.40, 2.5,  70.0, 0.12, 0.20),
+            // 5: NASA Caution PA Chime (Spine overhead PA)
+            ObjSpatial::new(0.50, 0.78, 0.30, 4.0,  75.0, 0.15, 0.22),
+            // 6..8: Optional Music Instruments (Crew Quarters Hi-Fi / 360° Orchestra — loud enough to carry!)
+            ObjSpatial::new(0.20, 0.42, 0.48, 3.0,  91.0, 0.38, 0.35),
+            ObjSpatial::new(0.24, 0.30, 0.54, 4.5,  96.0, 0.88, 0.95),
+            ObjSpatial::new(0.18, 0.48, 0.56, 4.0,  93.0, 0.50, 0.45),
+            // 9..18: 10 Movable 3D Combat & Dark Sci-Fi Sources (ALL exterior combat OUTSIDE hull where it belongs!)
+            ObjSpatial::new(0.82, 0.58, 0.03, 10.0, 138.0, 0.78, 1.35), // 9:  Energy Shield Impact (Outside Bow Stbd)
+            ObjSpatial::new(0.96, 0.44, 0.28, 8.0,  136.0, 0.70, 1.35), // 10: Armor Hull Ricochet (Outside Stbd Armor!)
+            ObjSpatial::new(0.96, 0.66, 0.62, 10.0, 138.0, 0.88, 1.30), // 11: Point-Defense Flak (Outside Stbd Dorsal)
+            ObjSpatial::new(0.03, 0.50, 0.26, 12.0, 142.0, 0.92, 1.45), // 12: Railgun Battery (Outside Port Forward)
+            ObjSpatial::new(0.04, 0.40, 0.84, 16.0, 146.0, 1.00, 1.65), // 13: Torpedo Shockwave (Outside Port Aft)
+            ObjSpatial::new(0.36, 0.55, 0.03, 9.0,  132.0, 0.78, 1.15), // 14: EMP Surge (Outside Forward Bow)
+            ObjSpatial::new(0.62, 0.82, 0.03, 8.0,  130.0, 0.72, 1.10), // 15: Debris Hail (Outside Forward Canopy)
+            ObjSpatial::new(0.11, 0.48, 0.40, 6.0,  112.0, 0.75, 0.95), // 16: Hull Breach Seam (Port Interior Wall)
+            ObjSpatial::new(0.72, 0.36, 0.96, 12.0, 136.0, 0.96, 1.40), // 17: Thruster Burst Event (Outside Aft Stern)
+            ObjSpatial::new(0.50, 0.50, 0.50, 14.0, 116.0, 0.78, 1.35), // 18: Sub-Space Dread Wave (Ship Core Interior)
+            // 19: Movable Rain-on-Canopy Player
+            ObjSpatial::new(0.50, 0.88, 0.07, 7.0,  82.0, 0.25, 0.30),
+            // 20: NEW Armory & Munitions Factory (Room 4 — continuous LOUD 107 dB bullet manufacturing!)
+            ObjSpatial::new(0.76, 0.46, 0.59, 9.0,  107.0, 0.90, 1.25),
+            // 21: NEW Continuous Organic Command Bridge Ambience (Room 0 — quiet 67 dB local avionics/gyro!)
+            ObjSpatial::new(0.50, 0.52, 0.16, 5.0,  67.0, 0.16, 0.20),
+            // 22: Distinct Quiet Ventilation Intake (Bridge Ceiling)
+            ObjSpatial::new(0.33, 0.86, 0.15, 3.0,  73.0, 0.36, 0.25),
+            // 23: Distinct Heavy Exhaust Vent (Reactor Bay — LOUDER!)
+            ObjSpatial::new(0.26, 0.80, 0.80, 5.0,  85.0, 0.62, 0.55),
+            // 24..29: 6 CONTROLLABLE OUTSIDE-HULL SHIP THRUSTERS ALONG THE ENTIRE SHIP!
+            ObjSpatial::new(0.28, 0.42, 0.96, 12.0, 134.0, 0.98, 1.45), // 24: Aft Main Port Engine (Outside Stern)
+            ObjSpatial::new(0.72, 0.42, 0.96, 12.0, 134.0, 0.98, 1.45), // 25: Aft Main Stbd Engine (Outside Stern)
+            ObjSpatial::new(0.03, 0.50, 0.48, 7.0,  126.0, 0.88, 1.20), // 26: Port Mid Lateral RCS (Outside Port)
+            ObjSpatial::new(0.97, 0.50, 0.48, 7.0,  126.0, 0.88, 1.20), // 27: Stbd Mid Lateral RCS (Outside Stbd)
+            ObjSpatial::new(0.20, 0.48, 0.03, 8.0,  128.0, 0.92, 1.25), // 28: Port Bow Retro-Thruster (Outside Bow)
+            ObjSpatial::new(0.80, 0.48, 0.03, 8.0,  128.0, 0.92, 1.25), // 29: Stbd Bow Retro-Thruster (Outside Bow)
         ];
 
         let mut eng = Self {
@@ -888,8 +931,8 @@ impl AetherShipEngine {
                 synth_physical_ir(s, ROOM_PARTS, 1.18, 0.75, 6800.0, 0.78, 1.40, 0xA002_0020),
                 synth_physical_ir(s, ROOM_PARTS, 0.44, 0.98, 4900.0, 0.12, 0.80, 0xA003_0030),
                 synth_physical_ir(s, ROOM_PARTS, 1.48, 0.70, 6200.0, 0.92, 1.55, 0xA004_0040),
-                synth_physical_ir(s, ROOM_PARTS, 1.92, 0.64, 5400.0, 0.80, 1.85, 0xA005_0050),
-                synth_physical_ir(s, ROOM_PARTS, 2.85, 0.85, 7600.0, 0.55, 2.20, 0xA006_0060),
+                synth_physical_ir(s, ROOM_PARTS, 1.85, 0.68, 6000.0, 0.92, 1.75, 0xA005_0050),
+                synth_physical_ir(s, ROOM_PARTS, 2.35, 0.62, 5200.0, 0.84, 2.05, 0xA006_0060),
             ],
             body_conv:  StereoUpols::new(BODY_PARTS, 256),
             booth_conv: StereoUpols::new(BOOTH_PARTS, 512),
@@ -909,6 +952,13 @@ impl AetherShipEngine {
             rain_player: RainPlayer::new(s),
             dread_engine: DarkDreadEngine::new(s),
             contrast_post: ContrastPost::new(s),
+            armory_factory: ArmoryFactoryEngine::new(s),
+            bridge_amb: BridgeAmbienceEngine::new(s),
+            thrusters: ShipThrusterArray::new(s),
+            cn_vent_br: ColoredNoise::default(),
+            svf_vent_br: Svf::default(),
+            cn_vent_re: ColoredNoise::default(),
+            svf_vent_re: Svf::default(),
             out_l: [0.0; MAX_BLOCK], out_r: [0.0; MAX_BLOCK],
             term_l: [0.0; MAX_BLOCK], term_r: [0.0; MAX_BLOCK],
             dry_buf_l: [0.0; CONV_BLOCK], dry_buf_r: [0.0; CONV_BLOCK],
@@ -922,6 +972,7 @@ impl AetherShipEngine {
             room_out_l: [0.0; CONV_BLOCK], room_out_r: [0.0; CONV_BLOCK],
         };
         eng.update_spatial();
+        for o in &mut eng.objs { o.smooth_step(1.0); }
         eng
     }
 
@@ -981,7 +1032,7 @@ impl AetherShipEngine {
     pub fn update_spatial(&mut self) {
         // Determine nearest room + smoothly blend room acoustics by inverse distance weights!
         let mut w_sum = 0.0f32;
-        let mut raw_w = [0.0f32; 5];
+        let mut raw_w = [0.0f32; 6];
         let mut rt_acc = 0.0f32;
         let mut st_acc = 0.0f32;
         let mut lp_acc = 0.0f32;
@@ -1008,13 +1059,7 @@ impl AetherShipEngine {
         if ovr >= 1 && ovr <= NUM_SPACE_BANKS as i32 {
             self.room_weights[(ovr - 1) as usize] = 1.0;
         } else {
-            for idx in 0..5 { self.room_weights[idx] = raw_w[idx] / w_sum; }
-            let shim_w = clamp(self.params[P_FX_SHIMMER] * 0.35, 0.0, 0.35);
-            if shim_w > 0.01 {
-                let k = 1.0 - shim_w;
-                for idx in 0..5 { self.room_weights[idx] *= k; }
-                self.room_weights[5] = shim_w;
-            }
+            for idx in 0..6 { self.room_weights[idx] = raw_w[idx] / w_sum; }
         }
         // Update live 64-bin morphed IR envelope for real-time visualization in ship.html?v=2!
         let d_scale = clamp(self.params[P_CONV_DECAY_SCALE], 0.4, 1.8);
@@ -1041,41 +1086,28 @@ impl AetherShipEngine {
 
         for i in 0..NUM_OBJECTS {
             let o = &mut self.objs[i];
-            let is_outside_hull = i == 3 || i == 13 || i == 15;
-            let src_loud = match i {
-                3 | 13 => 1.55,
-                9 | 10 | 11 | 12 | 15 => 1.25,
-                14 | 16 | 17 | 18 => 1.05,
-                6 | 7 | 8 => 0.85,
-                2 => 0.90,
-                _ => 0.60,
-            };
-            let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, is_outside_hull, room_scale, src_loud);
+            let rp = trace_source_to_listener(o.x, o.z, self.px, self.pz, sealed, room_scale, o.spl_db, o.bass_weight, o.size_m);
 
             let dx = (rp.eff_x - self.px) * 28.0 * room_scale;
             let dz = (rp.eff_z - self.pz) * 22.0 * room_scale;
             let _dy = if mode_3d { (o.y - self.py) * 3.8 * room_scale } else { 0.0 };
             let eff_dist = rp.path_dist_m.max(0.45);
 
-            // UNIFIED PHYSICAL DISTANCE / LOUDNESS / THROUGH-WALL LAW:
-            //   - `direct_g` = 0.0 for distant (>7.5m), behind walls, OR outside-hull sounds!
-            //   - `booth_g` + `space_g` deliver REAL LUSH ROOM SPACE (never too dry!) with big position contrast!
-            //   - `stereo_close` = 1.0 (very stereo) when close -> 0.12 (mono collapse) when far/behind walls!
-            o.stereo_close = rp.stereo_width;
-            o.direct_g = rp.dry_g;
-            o.booth_g  = rp.wet_space_g * (0.58 + 0.52 * rp.stereo_width);
-            o.space_g  = rp.wet_space_g * (0.78 + 0.48 * (1.0 - rp.stereo_width));
-            o.far_g    = rp.far_hull_g;
-            o.metal_g  = o.metal_couple * rp.far_hull_g * 0.85;
-            o.occ_hz   = rp.occ_hz;
+            o.t_stereo_close = rp.stereo_width;
+            o.t_direct_g     = rp.dry_g;
+            o.t_booth_g      = rp.wet_space_g * (0.55 + 0.50 * rp.stereo_width);
+            o.t_space_g      = rp.wet_space_g * (0.85 + 0.45 * (1.0 - rp.stereo_width));
+            o.t_far_g        = rp.far_hull_g;
+            o.t_metal_g      = o.metal_couple * rp.far_hull_g * 0.85;
+            o.t_ear_overload = rp.ear_overload;
 
             let rx = dx * cy - dz * sy;
             let rz = -(dx * sy + dz * cy);
             o.front_dot = clamp(rz / (eff_dist + 0.8), -1.0, 1.0);
             let back_darken = if o.front_dot < 0.0 { 1.0 + o.front_dot * 0.42 } else { 1.0 };
-            o.occ_hz = clamp(o.occ_hz * back_darken, 160.0, 16500.0);
+            o.t_occ_hz = clamp(rp.occ_hz * back_darken, 155.0, 15500.0);
             let raw_pan = clamp(rx / (eff_dist + 1.1), -0.88, 0.88);
-            o.pan = raw_pan * (0.35 + 0.65 * rp.stereo_width);
+            o.t_pan = raw_pan * (0.35 + 0.65 * rp.stereo_width);
         }
 
         self.terminals.update_spatial_bulk(
@@ -1087,18 +1119,28 @@ impl AetherShipEngine {
     pub fn trigger(&mut self, kind: u32, vel: f32) {
         let sr = self.sr;
         match kind {
-            1 | 2 => { // 1=Heavy Deck Artillery Cannon, 2=Siege Naval Howitzer Battery (DEEP BASSY ARTILLERY!)
+            1 | 2 => { // 1=Heavy Deck Artillery Cannon, 2=Siege Naval Howitzer (4 VARIED DEEP BASS PROFILES!)
                 let heavy = kind == 2;
+                let var = (self.rng.u32() % 4) as u32;
+                let (s_start, s_end, m1f, m2f, dur) = match (heavy, var) {
+                    (true, 0)  => (78.0, 20.0, 34.0, 72.0, 6.2),
+                    (true, 1)  => (96.0, 24.0, 44.0, 92.0, 5.6),
+                    (true, 2)  => (68.0, 18.0, 29.0, 62.0, 6.5),
+                    (true, _)  => (88.0, 23.0, 40.0, 84.0, 5.8),
+                    (false, 0) => (104.0, 26.0, 48.0, 102.0, 4.8),
+                    (false, 1) => (86.0, 22.0, 38.0, 82.0, 5.2),
+                    (false, 2) => (118.0, 30.0, 56.0, 118.0, 4.4),
+                    (false, _) => (94.0, 24.0, 42.0, 90.0, 5.0),
+                };
                 if let Some(slot) = self.battles.iter_mut().find(|v| !v.active) {
                     *slot = BattleVoice {
-                        active: true, age: 0.0, dur: if heavy { 5.8 } else { 4.6 },
-                        vel: vel * if heavy { 1.28 } else { 1.08 }, heavy,
+                        active: true, age: 0.0, dur,
+                        vel: vel * if heavy { 1.32 } else { 1.15 }, heavy,
                         sub_ph: 0.0, flex_ph: 0.0,
-                        sub_s: if heavy { 88.0 } else { 108.0 },
-                        sub_e: if heavy { 22.0 } else { 28.0 },
+                        sub_s: s_start, sub_e: s_end,
                         lp1: OnePole::default(), lp2: OnePole::default(),
-                        m1: Modal::new(if heavy { 42.0 } else { 54.0 }, 1.15, sr),
-                        m2: Modal::new(if heavy { 86.0 } else { 112.0 }, 0.72, sr),
+                        m1: Modal::new(m1f, 1.45, sr),
+                        m2: Modal::new(m2f, 0.92, sr),
                     };
                 }
             }
@@ -1279,7 +1321,13 @@ impl AetherShipEngine {
             self.react_ph2 += TAU * (f_core * 1.502) * dt;
             if self.react_ph > TAU * 64.0 { self.react_ph -= TAU * 64.0; }
             if self.react_ph2 > TAU * 64.0 { self.react_ph2 -= TAU * 64.0; }
-            let core = self.react_ph.sin() * 0.55 + (self.react_ph * 2.0).sin() * 0.22 + self.react_ph2.sin() * 0.16;
+            // Constant LOUD warm-saturated Reactor & Engine Room Magnetic Containment Hum + Plasma Turbine Throb!
+            let core = self.react_ph.sin() * 0.72
+                + (self.react_ph * 1.5).sin() * 0.34
+                + (self.react_ph * 2.0).sin() * 0.44
+                + self.react_ph2.sin() * 0.30
+                + (self.react_ph * 3.0).sin() * 0.16;
+            let turbine_throb = 0.86 + 0.14 * (TAU * 1.65 * self.t).sin();
             let prev_p = self.pump_ph;
             self.pump_ph += clamp(self.params[P_PUMP_RATE], 0.2, 2.4) * dt;
             if self.pump_ph >= 1.0 { self.pump_ph -= 1.0; }
@@ -1287,14 +1335,14 @@ impl AetherShipEngine {
             let mut valve = 0.0f32;
             if self.pump_ph < 0.38 {
                 let e = (PI * (self.pump_ph / 0.38)).sin();
-                surge = self.svf_pump.tick(self.cn_pump.brown_tick(self.rng.signed()) * 1.2, 135.0 + 380.0 * e, 1.7, sr, 0) * e;
+                surge = self.svf_pump.tick(self.cn_pump.brown_tick(self.rng.signed()) * 1.6, 145.0 + 340.0 * e, 1.7, sr, 0) * e;
             } else if self.pump_ph > 0.48 && self.pump_ph < 0.85 {
                 let e = (PI * ((self.pump_ph - 0.48) / 0.37)).sin();
-                surge = self.svf_pump.tick(self.cn_pump.pink(self.rng.signed()) * 0.5, 620.0 + 320.0 * e, 1.4, sr, 1) * e * 0.35;
+                surge = self.svf_pump.tick(self.cn_pump.pink(self.rng.signed()) * 0.55, 580.0 + 280.0 * e, 1.4, sr, 1) * e * 0.35;
             }
             if prev_p < 0.38 && self.pump_ph >= 0.38 { valve = 1.3; }
             let pipe = self.pipe_m.tick(surge + valve * 0.3) * 1.15 + self.valve_m.tick(valve) * 0.65;
-            let s_react = fast_tanh((core * 0.62 + surge * 0.62 + pipe * 0.65) * 1.05) * self.params[P_REACTOR_LEVEL];
+            let s_react = fast_tanh((core * 1.12 * turbine_throb + surge * 0.72 + pipe * 0.68) * 1.38) * self.params[P_REACTOR_LEVEL] * 1.20;
 
             // Obj 3: EARTH-SHATTERING HEAVY ARTILLERY BATTERY CANNON (AAA Dead Space / Alien: Isolation Spec!)
             // Massive ballistic crack + PARALLEL CRUSHED INDUSTRIAL GRIT + seismic mono sub bomb + whole-hull steel roar!
@@ -1306,7 +1354,7 @@ impl AetherShipEngine {
                 let t = v.age;
                 // OUTSIDE-SHIP ARTILLERY: DEEP BASS-ONLY (<180 Hz), MASSIVELY DRAGGED OUT, ZERO DRY/BRIGHT CRACK!
                 let atk = (t / 0.040).min(1.0); // Soft rolling hull-transmitted onset (NOT a dry close crack!)
-                let sub_f = 22.0 + (if v.heavy { 56.0 } else { 68.0 }) * (-t * 2.2).exp();
+                let sub_f = v.sub_e + (v.sub_s - v.sub_e) * (-t * 2.0).exp();
                 v.sub_ph += TAU * sub_f * dt;
                 let sub_env = atk * (-t * if v.heavy { 0.42 } else { 0.56 }).exp();
                 let sub = (v.sub_ph.sin() * 1.15 + (v.sub_ph * 0.5).sin() * 0.65) * sub_env;
@@ -1321,7 +1369,8 @@ impl AetherShipEngine {
 
                 let body = sub * 0.95 + blast * 1.05 + hull * 0.75;
                 let sat = body.signum() * (1.0 - (-body.abs() * 1.35).exp());
-                s_battle += sat * v.vel;
+                let tail_fade = ((v.dur - t) / 0.18).clamp(0.0, 1.0);
+                s_battle += sat * v.vel * tail_fade;
             }
             s_battle = s_battle.signum() * (1.0 - (-s_battle.abs() * 1.2).exp()) * self.params[P_CANNON_LEVEL] * 0.95;
 
@@ -1449,98 +1498,127 @@ impl AetherShipEngine {
             let mut bed_l = 0.0f32;
             let mut bed_r = 0.0f32;
 
-            // 0: 100-Terminal Stereo Swarm (already binaurally spatialized per-terminal!)
+            // Smooth per-sample spatial slew (~18ms -> ZERO zipper crackling when walking or dragging!)
+            let slew = 1.0 - (-1.0 / (0.018 * sr)).exp();
+
+            // 0: Bridge 20-Panel Console Array (governed by the EXACT SAME emergent 65 dB acoustic law!)
             {
-                let o = &self.objs[0];
+                let o = &mut self.objs[0];
+                o.smooth_step(slew);
                 let tl = self.term_l[i];
                 let tr = self.term_r[i];
-                dry_l += tl * o.direct_g; dry_r += tr * o.direct_g;
-                booth_l += tl * o.booth_g; booth_r += tr * o.booth_g;
-                space_l += tl * o.space_g; space_r += tr * o.space_g;
-                far_l   += tl * o.far_g;   far_r   += tr * o.far_g;
-                bed_l += tl * (o.direct_g + o.space_g * 0.5);
-                bed_r += tr * (o.direct_g + o.space_g * 0.5);
+                dry_l   += tl * o.direct_g;
+                dry_r   += tr * o.direct_g;
+                booth_l += tl * o.booth_g;
+                booth_r += tr * o.booth_g;
+                space_l += tl * o.space_g;
+                space_r += tr * o.space_g;
+                far_l   += tl * o.far_g * 0.35;
+                far_r   += tr * o.far_g * 0.35;
+                bed_l   += tl * (o.direct_g + o.booth_g * 0.4);
+                bed_r   += tr * (o.direct_g + o.booth_g * 0.4);
             }
 
-            // Tick all 10 movable 3D combat & dark sci-fi event sources + Rain Player!
+            // Tick all 10 combat/dread sources, Rain, Armory Factory, Bridge Ambience, Distinct Vents & 6 Outside Thrusters!
             let mut c_sigs = [0.0f32; NUM_COMBAT_SLOTS];
             self.combat_bank.tick_all(&mut c_sigs);
             let clvl = self.params[P_COMBAT_LEVEL];
             let (rain_l, rain_r) = self.rain_player.process(self.params[P_RAIN_LEVEL]);
             let rain_mono = 0.5 * (rain_l + rain_r);
+            let s_armory = self.armory_factory.tick(self.params[P_ARMORY_LEVEL]);
+            let s_bridge_amb = self.bridge_amb.tick(0.85);
+            let mut thr_sigs = [0.0f32; NUM_THRUSTERS];
+            self.thrusters.tick_all(self.params[P_THRUST_THROTTLE], self.params[P_THRUST_MODE].round() as u32, &mut thr_sigs);
 
-            // 1..19: All 19 Movable Raytraced 3D Sources (Ship Systems + Music + 10 Combat Dots + Rain!)
+            let s_vent_br = self.svf_vent_br.tick(self.cn_vent_br.pink(self.rng.signed()) * 0.68, 920.0, 0.85, sr, 1) * self.params[P_VENT_LEVEL] * 0.72;
+            let s_vent_re = self.svf_vent_re.tick(self.cn_vent_re.brown_tick(self.rng.signed()) * 0.95 + self.cn_vent_re.pink(self.rng.signed()) * 0.38, 340.0 + 70.0 * (self.t * 0.6).sin(), 1.1, sr, 0) * self.params[P_VENT_LEVEL] * 1.15;
+
             let mono_sigs: [f32; NUM_OBJECTS] = [
                 0.0,
-                s_vent * 0.24,  // Keep constant duct noise naturally subtle so real events pop with contrast!
-                s_react * 0.62,
-                s_battle * 1.65,
-                s_laser,
-                s_chime,
-                s_rhodes * 1.15,
-                s_bass * 1.15,
-                s_ens * 1.15,
-                c_sigs[0] * clvl * 2.1, c_sigs[1] * clvl * 2.1, c_sigs[2] * clvl * 2.2, c_sigs[3] * clvl * 2.2, c_sigs[4] * clvl * 2.3,
-                c_sigs[5] * clvl * 2.1, c_sigs[6] * clvl * 2.1, c_sigs[7] * clvl * 2.1, c_sigs[8] * clvl * 2.0, c_sigs[9] * clvl * 2.2,
-                rain_mono,
+                s_vent * 0.58,          // 1: Spine Main Blower (distinct louder vent!)
+                s_react * 1.18,         // 2: Reactor & Engine Room Constant Hum (LOUD!)
+                s_battle * 1.85,        // 3: External Broadside Artillery
+                s_laser,                // 4: Silent Laser Optical Interlock
+                s_chime,                // 5: PA Caution Chime
+                s_rhodes * 1.15,        // 6: Rhodes
+                s_bass * 1.20,          // 7: Upright Bass
+                s_ens * 1.15,           // 8: Ensemble
+                c_sigs[0] * clvl * 2.1, // 9:  Shield Hit
+                c_sigs[1] * clvl * 2.1, // 10: Armor Ricochet
+                c_sigs[2] * clvl * 2.2, // 11: PD Flak
+                c_sigs[3] * clvl * 2.3, // 12: Railgun
+                c_sigs[4] * clvl * 2.4, // 13: Torpedo
+                c_sigs[5] * clvl * 2.1, // 14: EMP
+                c_sigs[6] * clvl * 2.1, // 15: Debris Hail
+                c_sigs[7] * clvl * 2.1, // 16: Breach Vent
+                c_sigs[8] * clvl * 2.1, // 17: Thruster Burst Event
+                c_sigs[9] * clvl * 2.2, // 18: Dread Wave
+                rain_mono,              // 19: Rain Canopy
+                s_armory * 1.35,        // 20: Armory Munitions Factory (continuous loud bullet manufacturing!)
+                s_bridge_amb * 0.85,    // 21: Continuous Command Bridge Ambience
+                s_vent_br,              // 22: Bridge Ceiling Intake Vent (quieter local vent)
+                s_vent_re,              // 23: Reactor Exhaust Louver Vent (heavier louder vent!)
+                thr_sigs[0] * 1.55,     // 24: Aft Main Port Thruster (outside)
+                thr_sigs[1] * 1.55,     // 25: Aft Main Starboard Thruster (outside)
+                thr_sigs[2] * 1.35,     // 26: Port Mid RCS Thruster (outside)
+                thr_sigs[3] * 1.35,     // 27: Starboard Mid RCS Thruster (outside)
+                thr_sigs[4] * 1.40,     // 28: Port Bow Retro Thruster (outside)
+                thr_sigs[5] * 1.40,     // 29: Starboard Bow Retro Thruster (outside)
             ];
+
+            // 100% UNIVERSAL, NON-HARDCODED PROCEDURAL ROUTING FOR EVERY SINGLE SOURCE ON OR OUTSIDE THE SHIP!
             for idx in 1..NUM_OBJECTS {
+                let o = &mut self.objs[idx];
+                o.smooth_step(slew);
                 let raw = mono_sigs[idx];
                 if raw == 0.0 { continue; }
-                let o = &mut self.objs[idx];
-                // 2nd-order steep physical air-absorption & bulkhead lowpass (distant sounds truly lose highs!)
+
                 let f1 = o.occ_flt.lp(raw, o.occ_hz, sr);
-                let filt = o.occ_flt2.lp(f1, (o.occ_hz * 1.12).min(17000.0), sr);
-                // Head-shadow opposite-ear LPF (skull blocks >1.9kHz to the far ear for instant left/right realism!)
-                let hs_shadow = o.hs_flt.lp(filt, 1950.0, sr);
-                // PSYCHOACOUSTIC DISTANCE LAW: CLOSE = WIDE STEREO, FAR = COLLAPSED MONO!
+                let filt = o.occ_flt2.lp(f1, (o.occ_hz * 1.10).min(16500.0), sr);
+
+                let shaped = if o.ear_overload > 0.02 {
+                    let drv = 1.0 + o.ear_overload * 3.2;
+                    fast_tanh(filt * drv) * (1.0 - o.ear_overload * 0.25)
+                } else {
+                    filt
+                };
+
+                let hs_shadow = o.hs_flt.lp(shaped, 1900.0, sr);
                 let sc = o.stereo_close;
-                let eff_pan = o.pan * (0.22 + 0.78 * sc);
+                let eff_pan = o.pan * (0.20 + 0.80 * sc);
                 let a = (eff_pan + 1.0) * 0.25 * PI;
                 let pl = a.cos();
                 let pr = a.sin();
+                let b_m = 0.5 * (pl + pr);
+                let b_pl = b_m + (pl - b_m) * sc;
+                let b_pr = b_m + (pr - b_m) * sc;
+
                 let (sl, sr_s) = if idx == 19 {
                     let rm = 0.5 * (rain_l + rain_r);
                     let rl = rm + (rain_l - rm) * sc;
                     let rr = rm + (rain_r - rm) * sc;
                     (rl * o.direct_g, rr * o.direct_g)
                 } else {
-                    // Apply skull head-shadow LPF to whichever ear is farther from the source!
                     let sh_amt = eff_pan.abs() * 0.65;
-                    let sig_l = if eff_pan > 0.0 { filt * (1.0 - sh_amt) + hs_shadow * sh_amt } else { filt };
-                    let sig_r = if eff_pan < 0.0 { filt * (1.0 - sh_amt) + hs_shadow * sh_amt } else { filt };
+                    let sig_l = if eff_pan > 0.0 { shaped * (1.0 - sh_amt) + hs_shadow * sh_amt } else { shaped };
+                    let sig_r = if eff_pan < 0.0 { shaped * (1.0 - sh_amt) + hs_shadow * sh_amt } else { shaped };
                     (sig_l * o.direct_g * pl, sig_r * o.direct_g * pr)
                 };
-                // Heavy exterior/hull weapons (Artillery=3, Torpedo=13, Shield=9, Ricochet=10, Flak=11, Railgun=12, Debris=15)
-                // NEVER sound dry! They travel ONLY through the ship's Far Hull Delay/Reverb & structural hull resonance!
-                let is_heavy_hull_weapon = idx == 3 || (idx >= 9 && idx <= 15);
-                let b_m = 0.5 * (pl + pr);
-                let b_pl = b_m + (pl - b_m) * sc;
-                let b_pr = b_m + (pr - b_m) * sc;
 
-                if is_heavy_hull_weapon {
-                    // 100% WET ONLY! Zero dry, zero close booth — deep bass-filtered Far Hull Delay + Long Dark Space ONLY!
-                    let w_exp = filt.signum() * (1.0 - (-filt.abs() * 1.5).exp());
-                    far_l   += w_exp * o.far_g * 1.45 * b_pl;
-                    far_r   += w_exp * o.far_g * 1.45 * b_pr;
-                    space_l += filt * o.space_g * 1.15 * b_pl;
-                    space_r += filt * o.space_g * 1.15 * b_pr;
-                    metal_in += w_exp * o.metal_g * 0.65;
-                } else {
-                    // Interior objects (panels, vents, reactor, music, rain, breach, dread): natural direct + lush reverb!
-                    dry_l += sl;
-                    dry_r += sr_s;
-                    booth_l += filt * o.booth_g * b_pl;
-                    booth_r += filt * o.booth_g * b_pr;
-                    space_l += filt * o.space_g * b_pl;
-                    space_r += filt * o.space_g * b_pr;
-                    far_l   += filt * o.far_g * 0.55 * b_pl;
-                    far_r   += filt * o.far_g * 0.55 * b_pr;
-                    metal_in += raw * o.metal_g * 0.45;
-                }
-                if idx == 1 || idx == 2 || (idx >= 6 && idx <= 8) || idx == 19 {
-                    bed_l += sl + filt * o.booth_g * 0.35 * pl;
-                    bed_r += sr_s + filt * o.booth_g * 0.35 * pr;
+                let wet_exp = shaped.signum() * (1.0 - (-shaped.abs() * 1.45).exp());
+                dry_l    += sl;
+                dry_r    += sr_s;
+                booth_l  += shaped * o.booth_g * b_pl;
+                booth_r  += shaped * o.booth_g * b_pr;
+                space_l  += shaped * o.space_g * b_pl;
+                space_r  += shaped * o.space_g * b_pr;
+                far_l    += wet_exp * o.far_g * 1.32 * b_pl;
+                far_r    += wet_exp * o.far_g * 1.32 * b_pr;
+                metal_in += wet_exp * o.metal_g * 0.62;
+
+                if idx == 1 || idx == 2 || (idx >= 6 && idx <= 8) || idx >= 19 {
+                    bed_l += sl + shaped * o.booth_g * 0.30 * b_pl;
+                    bed_r += sr_s + shaped * o.booth_g * 0.30 * b_pr;
                 }
             }
 
@@ -1566,8 +1644,8 @@ impl AetherShipEngine {
             let fan_fr = 0.85 + 0.15 * (self.amb_fan_ph + 1.15).sin();
             // OVERHEAD CEILING VENTILATION SOCKETS & SUB-FLOOR GRATES — NEVER DIRECTLY IN YOUR EAR!
             // Ceiling air (high-passed laminar airflow) + under-floor deck hum (low-passed <240Hz) routed ONLY through room space & ceiling/floor bounce!
-            let ceil_l = self.svf_vent_sp_l.tick(self.cn_vent_sp_l.pink(wa_l) * 0.55, room_air_hz, 0.9, sr, 1) * fan_fl * vent_lvl * 0.10;
-            let ceil_r = self.svf_vent_sp_r.tick(self.cn_vent_sp_r.pink(wa_r) * 0.55, room_air_hz * 1.06, 0.9, sr, 1) * fan_fr * vent_lvl * 0.10;
+            let ceil_l = self.svf_vent_sp_l.tick(self.cn_vent_sp_l.pink(wa_l) * 0.55, room_air_hz, 0.9, sr, 1) * fan_fl * vent_lvl * 0.16;
+            let ceil_r = self.svf_vent_sp_r.tick(self.cn_vent_sp_r.pink(wa_r) * 0.55, room_air_hz * 1.06, 0.9, sr, 1) * fan_fr * vent_lvl * 0.16;
             let floor_hum = (hull_l + hull_r) * 0.14 + (self.amb_sub_ph.sin() * 0.50 + (self.amb_sub_ph * 1.498).sin() * 0.20) * self.params[P_HULL_BED] * 0.048;
             let (dread_l, dread_r) = self.dread_engine.process(self.params[P_DREAD_LEVEL]);
             let (creak_l, creak_r) = self.hull_life.process(self.params[P_HULL_CREAK]);
@@ -1575,12 +1653,10 @@ impl AetherShipEngine {
             // ZERO ear-pasted ventilation dry noise! Ceiling vents & under-floor grates enter strictly via Room/Booth space!
             let vent_sp_l = ceil_l + floor_hum * 0.75;
             let vent_sp_r = ceil_r + floor_hum * 0.75;
-            dry_l   += dread_l * 0.55 + creak_l * 0.22;
-            dry_r   += dread_r * 0.55 + creak_r * 0.22;
-            booth_l += vent_sp_l * 0.65 + dread_l * 0.45;
-            booth_r += vent_sp_r * 0.65 + dread_r * 0.45;
-            space_l += vent_sp_l * 0.75 + dread_l * 0.55;
-            space_r += vent_sp_r * 0.75 + dread_r * 0.55;
+            booth_l += vent_sp_l * 0.75 + dread_l * 0.72 + creak_l * 0.22;
+            booth_r += vent_sp_r * 0.75 + dread_r * 0.72 + creak_r * 0.22;
+            space_l += vent_sp_l * 0.85 + dread_l * 0.85 + creak_l * 0.48;
+            space_r += vent_sp_r * 0.85 + dread_r * 0.85 + creak_r * 0.48;
             // Outer-hull creaks & distant shafts feed into LONG FAR REVERB!
             far_l   += creak_l * 1.35 + vent_sp_l * 0.20;
             far_r   += creak_r * 1.35 + vent_sp_r * 0.20;
@@ -1596,10 +1672,9 @@ impl AetherShipEngine {
             let sat_vb_l = warm_tape_sat(booth_l, drive * 0.7);
             let sat_vb_r = warm_tape_sat(booth_r, drive * 0.7);
 
-            // Feed Chassis/Steel-Plate FFT Body Convolver: terminals, instruments AND ALL combat/artillery/ricochet impacts!
-            let combat_sum = s_battle * 0.45 + (c_sigs[0] + c_sigs[1] + c_sigs[2] + c_sigs[3] + c_sigs[4] + c_sigs[5] + c_sigs[6] + c_sigs[7] + c_sigs[8] + c_sigs[9]) * clvl * 0.65;
-            let body_src_l = self.term_l[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38 + combat_sum;
-            let body_src_r = self.term_r[i] * 0.65 + (s_rhodes + s_bass * 0.7 + s_ens) * 0.38 + combat_sum;
+            // Feed Chassis/Steel-Plate FFT Body Convolver ONLY from ALREADY-RAYTRACED & LPF-FILTERED signals!
+            let body_src_l = booth_l * 0.42 + space_l * 0.25;
+            let body_src_r = booth_r * 0.42 + space_r * 0.25;
 
             if i < CONV_BLOCK {
                 self.dry_buf_l[i] = dry_l;
@@ -1945,5 +2020,50 @@ mod tests {
         e.set_player(0.50, 0.48, 0.18, 0.0);
         println!("FIXED EYRING RAYTRACED RT60 (Bridge): {:.2}s (MFP {:.1}m)", e.cur_rt60, e.ray_field.mfp_m);
         assert!(e.cur_rt60 > 0.45, "RT60 still stuck low: {}", e.cur_rt60);
+    }
+
+    #[test]
+    fn emergent_physics_no_dry_outside_and_quiet_console_isolation() {
+        let mut e = AetherShipEngine::new(48000.0);
+        // Listener in Bridge (Room 0)
+        e.set_player(0.50, 0.48, 0.18, 0.0);
+        for o in &mut e.objs { o.smooth_step(1.0); }
+        let term_bridge_wet = e.objs[0].booth_g + e.objs[0].space_g;
+        let term_bridge_hz = e.objs[0].occ_hz;
+        // Outside Artillery (idx 3) and Outside Ricochet (idx 10) MUST BOTH have strictly 0.0 dry!
+        assert_eq!(e.objs[3].direct_g, 0.0, "Outside artillery leaked dry!");
+        assert_eq!(e.objs[10].direct_g, 0.0, "Outside ricochet leaked dry!");
+        assert!(e.objs[3].far_g > 0.65, "Outside artillery needs strong wet bass tail: {}", e.objs[3].far_g);
+        assert!(e.objs[10].far_g > 0.55, "Outside ricochet needs strong wet tail: {}", e.objs[10].far_g);
+
+        // Walk to Reactor Bay (Room 5): quiet Bridge consoles must drop sharply & lowpass, while Reactor & Armory roar!
+        e.set_player(0.50, 0.48, 0.80, 0.0);
+        for o in &mut e.objs { o.smooth_step(1.0); }
+        let term_reactor_wet = e.objs[0].booth_g + e.objs[0].space_g;
+        let term_reactor_hz = e.objs[0].occ_hz;
+        assert_eq!(e.objs[0].direct_g, 0.0, "Bridge console in another room must have 0.0 dry!");
+        assert!(term_reactor_wet < term_bridge_wet * 0.30, "Quiet console spread too far! bridge={term_bridge_wet:.3} reactor={term_reactor_wet:.3}");
+        assert!(term_reactor_hz < term_bridge_hz * 0.40, "Quiet console LPF did not darken! bridge={term_bridge_hz:.0} reactor={term_reactor_hz:.0}");
+        assert!(e.objs[2].space_g > 0.70, "Reactor must be loud & reverberant in Reactor Bay: {}", e.objs[2].space_g);
+
+        // Fire all 6 ship thrusters at 100% Full Burn + Armory Factory + rapid movement -> ZERO crackle/clip!
+        e.params[P_THRUST_THROTTLE] = 1.0;
+        e.params[P_THRUST_MODE] = 5.0;
+        e.params[P_ARMORY_LEVEL] = 1.2;
+        let mut prev_l = 0.0f32;
+        let mut max_step = 0.0f32;
+        for b in 0..160 {
+            e.set_player(0.18 + (b as f32 / 160.0) * 0.68, 0.48, 0.14 + (b as f32 / 160.0) * 0.72, 0.0);
+            e.process(128);
+            for i in 0..128 {
+                let l = e.out_l[i];
+                let d = (l - prev_l).abs();
+                if b > 10 && d > max_step { max_step = d; }
+                prev_l = l;
+                assert!(l.is_finite() && l.abs() <= 0.94);
+            }
+        }
+        println!("EMERGENT LAW TEST OK | console wet: Bridge {term_bridge_wet:.2} ({term_bridge_hz:.0}Hz) -> Reactor {term_reactor_wet:.2} ({term_reactor_hz:.0}Hz) | max_sample_step={max_step:.3}");
+        assert!(max_step < 0.35, "Zipper click/crackle detected: max_sample_step={max_step:.3}");
     }
 }

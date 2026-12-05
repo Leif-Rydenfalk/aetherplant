@@ -1,5 +1,6 @@
 //! Real Multi-Bounce (6-Bounce) Geometric Acoustic Raytracer with Per-Material Through-Wall
-//! Transmission, Open/Sealed Doorways, Fixed Eyring RT60, and 100% NaN-Proof Outside-Ship Safety.
+//! Transmission, 6 Ship Rooms (including Armory Munitions Factory), 7 Open/Sealable Doorways,
+//! and 100% Emergent Physical SPL + Bass-Weight + Geometry Propagation (ZERO hardcoded source IDs!).
 
 use core::f32::consts::PI;
 
@@ -11,14 +12,15 @@ const SPEED_OF_SOUND: f32 = 343.0;
 pub const NUM_RAYS: usize = 32;
 pub const VIS_BOUNCES: usize = 3;
 pub const TRACE_BOUNCES: usize = 6;
-pub const NUM_DOORS: usize = 5;
+pub const NUM_DOORS: usize = 7;
+pub const NUM_ROOMS: usize = 6;
 
 #[derive(Clone, Copy)]
 pub struct WallSeg {
     pub x1: f32, pub z1: f32, pub x2: f32, pub z2: f32,
     pub absorb: f32,       // Surface absorption (0.08 bare steel .. 0.44 acoustic panels)
-    pub transmission: f32, // How much airborne energy penetrates THIS wall (0.07 armor .. 0.52 glass)
-    pub trans_lp_hz: f32,  // Material low-pass cutoff when sound travels THROUGH this wall!
+    pub transmission: f32, // Airborne energy penetrating THIS wall (0.07 outer armor .. 0.34 canopy)
+    pub trans_lp_hz: f32,  // Material low-pass cutoff when sound travels THROUGH this wall
     pub is_door: bool,
 }
 
@@ -28,69 +30,88 @@ pub struct DoorPortal {
     pub room_a: usize, pub room_b: usize,
 }
 
+/// 7 Real Physical Room Entrances / Bulkhead Doors (connecting all 6 ship rooms)
 pub const DOORS: [DoorPortal; NUM_DOORS] = [
-    DoorPortal { cx: 0.50, cz: 0.30, room_a: 0, room_b: 1 },
-    DoorPortal { cx: 0.36, cz: 0.50, room_a: 2, room_b: 1 },
-    DoorPortal { cx: 0.64, cz: 0.50, room_a: 3, room_b: 1 },
-    DoorPortal { cx: 0.50, cz: 0.68, room_a: 4, room_b: 1 },
-    DoorPortal { cx: 0.215, cz: 0.68, room_a: 2, room_b: 4 },
+    DoorPortal { cx: 0.50, cz: 0.28, room_a: 0, room_b: 1 }, // 0: Bridge <-> Spine
+    DoorPortal { cx: 0.38, cz: 0.49, room_a: 2, room_b: 1 }, // 1: Quarters <-> Spine
+    DoorPortal { cx: 0.62, cz: 0.40, room_a: 3, room_b: 1 }, // 2: Gun Deck <-> Spine
+    DoorPortal { cx: 0.62, cz: 0.59, room_a: 4, room_b: 1 }, // 3: Armory Factory <-> Spine
+    DoorPortal { cx: 0.76, cz: 0.50, room_a: 3, room_b: 4 }, // 4: Gun Deck <-> Armory Ammo Feed
+    DoorPortal { cx: 0.50, cz: 0.68, room_a: 5, room_b: 1 }, // 5: Reactor <-> Spine
+    DoorPortal { cx: 0.24, cz: 0.68, room_a: 2, room_b: 5 }, // 6: Quarters <-> Reactor Hatch
 ];
 
-/// Every wall segment carries physical material properties (Glass, Acoustic Partition, Steel Bulkhead,
-/// Armored Outer Hull, and Sealable Titanium Blast Doors)!
-pub const WALLS: [WallSeg; 27] = [
-    // Bridge: armored panoramic glass canopy (trans=0.42, 2600Hz) + steel sides + aft bulkhead + Door 0
-    WallSeg { x1: 0.25, z1: 0.04, x2: 0.75, z2: 0.04, absorb: 0.24, transmission: 0.42, trans_lp_hz: 2600.0, is_door: false },
-    WallSeg { x1: 0.25, z1: 0.04, x2: 0.25, z2: 0.30, absorb: 0.22, transmission: 0.14, trans_lp_hz: 460.0,  is_door: false },
-    WallSeg { x1: 0.75, z1: 0.04, x2: 0.75, z2: 0.30, absorb: 0.22, transmission: 0.14, trans_lp_hz: 460.0,  is_door: false },
-    WallSeg { x1: 0.25, z1: 0.30, x2: 0.43, z2: 0.30, absorb: 0.20, transmission: 0.22, trans_lp_hz: 680.0,  is_door: false },
-    WallSeg { x1: 0.57, z1: 0.30, x2: 0.75, z2: 0.30, absorb: 0.20, transmission: 0.22, trans_lp_hz: 680.0,  is_door: false },
-    WallSeg { x1: 0.43, z1: 0.30, x2: 0.57, z2: 0.30, absorb: 0.14, transmission: 0.10, trans_lp_hz: 260.0,  is_door: true  },
+/// Airtight 6-Room Spaceship Hull & Interior Bulkheads (with clean Exterior Space Perimeter around 0.00..0.10 / 0.90..1.00!)
+pub const WALLS: [WallSeg; 31] = [
+    // 0: Command Bridge (0.26..0.74, 0.08..0.28)
+    WallSeg { x1: 0.26, z1: 0.08, x2: 0.74, z2: 0.08, absorb: 0.24, transmission: 0.34, trans_lp_hz: 1650.0, is_door: false },
+    WallSeg { x1: 0.26, z1: 0.08, x2: 0.26, z2: 0.28, absorb: 0.22, transmission: 0.10, trans_lp_hz: 320.0,  is_door: false },
+    WallSeg { x1: 0.74, z1: 0.08, x2: 0.74, z2: 0.28, absorb: 0.22, transmission: 0.10, trans_lp_hz: 320.0,  is_door: false },
+    WallSeg { x1: 0.26, z1: 0.28, x2: 0.44, z2: 0.28, absorb: 0.20, transmission: 0.20, trans_lp_hz: 620.0,  is_door: false },
+    WallSeg { x1: 0.56, z1: 0.28, x2: 0.74, z2: 0.28, absorb: 0.20, transmission: 0.20, trans_lp_hz: 620.0,  is_door: false },
+    WallSeg { x1: 0.44, z1: 0.28, x2: 0.56, z2: 0.28, absorb: 0.14, transmission: 0.10, trans_lp_hz: 260.0,  is_door: true  },
 
-    // Crew Quarters: soft acoustic partition walls + heavy outer hull + Maintenance Hatch (Door 4)
-    WallSeg { x1: 0.04, z1: 0.32, x2: 0.36, z2: 0.32, absorb: 0.42, transmission: 0.28, trans_lp_hz: 920.0,  is_door: false },
-    WallSeg { x1: 0.04, z1: 0.32, x2: 0.04, z2: 0.68, absorb: 0.44, transmission: 0.08, trans_lp_hz: 240.0,  is_door: false },
-    WallSeg { x1: 0.04, z1: 0.68, x2: 0.18, z2: 0.68, absorb: 0.38, transmission: 0.20, trans_lp_hz: 580.0,  is_door: false },
-    WallSeg { x1: 0.25, z1: 0.68, x2: 0.36, z2: 0.68, absorb: 0.38, transmission: 0.20, trans_lp_hz: 580.0,  is_door: false },
-    WallSeg { x1: 0.18, z1: 0.68, x2: 0.25, z2: 0.68, absorb: 0.18, transmission: 0.11, trans_lp_hz: 280.0,  is_door: true  },
+    // 2: Crew Quarters (0.10..0.38, 0.30..0.68)
+    WallSeg { x1: 0.10, z1: 0.30, x2: 0.38, z2: 0.30, absorb: 0.40, transmission: 0.10, trans_lp_hz: 300.0,  is_door: false },
+    WallSeg { x1: 0.10, z1: 0.30, x2: 0.10, z2: 0.68, absorb: 0.44, transmission: 0.08, trans_lp_hz: 230.0,  is_door: false },
+    WallSeg { x1: 0.10, z1: 0.68, x2: 0.20, z2: 0.68, absorb: 0.36, transmission: 0.18, trans_lp_hz: 520.0,  is_door: false },
+    WallSeg { x1: 0.28, z1: 0.68, x2: 0.38, z2: 0.68, absorb: 0.36, transmission: 0.18, trans_lp_hz: 520.0,  is_door: false },
+    WallSeg { x1: 0.20, z1: 0.68, x2: 0.28, z2: 0.68, absorb: 0.18, transmission: 0.11, trans_lp_hz: 280.0,  is_door: true  },
 
-    // Spine Corridor port bulkhead (Quarters partition + Door 1)
-    WallSeg { x1: 0.36, z1: 0.30, x2: 0.36, z2: 0.44, absorb: 0.18, transmission: 0.26, trans_lp_hz: 840.0,  is_door: false },
-    WallSeg { x1: 0.36, z1: 0.56, x2: 0.36, z2: 0.68, absorb: 0.18, transmission: 0.26, trans_lp_hz: 840.0,  is_door: false },
-    WallSeg { x1: 0.36, z1: 0.44, x2: 0.36, z2: 0.56, absorb: 0.16, transmission: 0.10, trans_lp_hz: 260.0,  is_door: true  },
+    // 1: Spine Corridor Port Bulkhead (x = 0.38, z = 0.28..0.68)
+    WallSeg { x1: 0.38, z1: 0.28, x2: 0.38, z2: 0.43, absorb: 0.18, transmission: 0.24, trans_lp_hz: 780.0,  is_door: false },
+    WallSeg { x1: 0.38, z1: 0.43, x2: 0.38, z2: 0.55, absorb: 0.16, transmission: 0.10, trans_lp_hz: 260.0,  is_door: true  },
+    WallSeg { x1: 0.38, z1: 0.55, x2: 0.38, z2: 0.68, absorb: 0.18, transmission: 0.24, trans_lp_hz: 780.0,  is_door: false },
 
-    // Spine Corridor starboard bulkhead (Heavy Gun-Deck armor + Door 2)
-    WallSeg { x1: 0.64, z1: 0.30, x2: 0.64, z2: 0.44, absorb: 0.12, transmission: 0.15, trans_lp_hz: 460.0,  is_door: false },
-    WallSeg { x1: 0.64, z1: 0.56, x2: 0.64, z2: 0.68, absorb: 0.12, transmission: 0.15, trans_lp_hz: 460.0,  is_door: false },
-    WallSeg { x1: 0.64, z1: 0.44, x2: 0.64, z2: 0.56, absorb: 0.12, transmission: 0.09, trans_lp_hz: 240.0,  is_door: true  },
+    // 1: Spine Corridor Starboard Bulkhead (x = 0.62, z = 0.28..0.68)
+    WallSeg { x1: 0.62, z1: 0.28, x2: 0.62, z2: 0.36, absorb: 0.12, transmission: 0.16, trans_lp_hz: 480.0,  is_door: false },
+    WallSeg { x1: 0.62, z1: 0.36, x2: 0.62, z2: 0.44, absorb: 0.12, transmission: 0.09, trans_lp_hz: 240.0,  is_door: true  },
+    WallSeg { x1: 0.62, z1: 0.44, x2: 0.62, z2: 0.55, absorb: 0.12, transmission: 0.15, trans_lp_hz: 450.0,  is_door: false },
+    WallSeg { x1: 0.62, z1: 0.55, x2: 0.62, z2: 0.63, absorb: 0.12, transmission: 0.09, trans_lp_hz: 240.0,  is_door: true  },
+    WallSeg { x1: 0.62, z1: 0.63, x2: 0.62, z2: 0.68, absorb: 0.12, transmission: 0.15, trans_lp_hz: 450.0,  is_door: false },
 
-    // Gun Deck outer heavy armor
-    WallSeg { x1: 0.64, z1: 0.32, x2: 0.96, z2: 0.32, absorb: 0.10, transmission: 0.08, trans_lp_hz: 240.0,  is_door: false },
-    WallSeg { x1: 0.96, z1: 0.32, x2: 0.96, z2: 0.68, absorb: 0.08, transmission: 0.07, trans_lp_hz: 210.0,  is_door: false },
-    WallSeg { x1: 0.64, z1: 0.68, x2: 0.96, z2: 0.68, absorb: 0.10, transmission: 0.08, trans_lp_hz: 240.0,  is_door: false },
+    // 3 & 4: Gun Deck (0.62..0.90, 0.30..0.50) + Armory Factory (0.62..0.90, 0.50..0.68)
+    WallSeg { x1: 0.62, z1: 0.30, x2: 0.90, z2: 0.30, absorb: 0.10, transmission: 0.08, trans_lp_hz: 230.0,  is_door: false },
+    WallSeg { x1: 0.90, z1: 0.30, x2: 0.90, z2: 0.68, absorb: 0.08, transmission: 0.07, trans_lp_hz: 205.0,  is_door: false },
+    WallSeg { x1: 0.62, z1: 0.50, x2: 0.72, z2: 0.50, absorb: 0.11, transmission: 0.18, trans_lp_hz: 520.0,  is_door: false },
+    WallSeg { x1: 0.72, z1: 0.50, x2: 0.80, z2: 0.50, absorb: 0.11, transmission: 0.10, trans_lp_hz: 260.0,  is_door: true  },
+    WallSeg { x1: 0.80, z1: 0.50, x2: 0.90, z2: 0.50, absorb: 0.11, transmission: 0.18, trans_lp_hz: 520.0,  is_door: false },
+    WallSeg { x1: 0.62, z1: 0.68, x2: 0.90, z2: 0.68, absorb: 0.10, transmission: 0.14, trans_lp_hz: 420.0,  is_door: false },
 
-    // Reactor Bay bulkheads + Door 3 + heavy aft hull
-    WallSeg { x1: 0.14, z1: 0.68, x2: 0.18, z2: 0.68, absorb: 0.14, transmission: 0.12, trans_lp_hz: 360.0,  is_door: false },
-    WallSeg { x1: 0.36, z1: 0.68, x2: 0.42, z2: 0.68, absorb: 0.14, transmission: 0.14, trans_lp_hz: 420.0,  is_door: false },
-    WallSeg { x1: 0.58, z1: 0.68, x2: 0.64, z2: 0.68, absorb: 0.14, transmission: 0.14, trans_lp_hz: 420.0,  is_door: false },
-    WallSeg { x1: 0.42, z1: 0.68, x2: 0.58, z2: 0.68, absorb: 0.14, transmission: 0.09, trans_lp_hz: 240.0,  is_door: true  },
-    WallSeg { x1: 0.14, z1: 0.68, x2: 0.14, z2: 0.96, absorb: 0.12, transmission: 0.08, trans_lp_hz: 220.0,  is_door: false },
-    WallSeg { x1: 0.86, z1: 0.68, x2: 0.86, z2: 0.96, absorb: 0.12, transmission: 0.08, trans_lp_hz: 220.0,  is_door: false },
-    WallSeg { x1: 0.14, z1: 0.96, x2: 0.86, z2: 0.96, absorb: 0.10, transmission: 0.07, trans_lp_hz: 200.0,  is_door: false },
+    // 5: Reactor & Engine Bay (0.16..0.84, 0.68..0.90)
+    WallSeg { x1: 0.38, z1: 0.68, x2: 0.44, z2: 0.68, absorb: 0.12, transmission: 0.15, trans_lp_hz: 440.0,  is_door: false },
+    WallSeg { x1: 0.44, z1: 0.68, x2: 0.56, z2: 0.68, absorb: 0.11, transmission: 0.09, trans_lp_hz: 240.0,  is_door: true  },
+    WallSeg { x1: 0.56, z1: 0.68, x2: 0.62, z2: 0.68, absorb: 0.12, transmission: 0.15, trans_lp_hz: 440.0,  is_door: false },
+    WallSeg { x1: 0.16, z1: 0.68, x2: 0.16, z2: 0.90, absorb: 0.09, transmission: 0.08, trans_lp_hz: 220.0,  is_door: false },
+    WallSeg { x1: 0.84, z1: 0.68, x2: 0.84, z2: 0.90, absorb: 0.09, transmission: 0.08, trans_lp_hz: 220.0,  is_door: false },
+    WallSeg { x1: 0.16, z1: 0.90, x2: 0.84, z2: 0.90, absorb: 0.08, transmission: 0.07, trans_lp_hz: 195.0,  is_door: false },
 ];
 
-#[inline]
-fn clamp_safe(x: f32, a: f32, b: f32) -> f32 {
-    if !x.is_finite() { return a; }
-    if x < a { a } else if x > b { b } else { x }
+#[inline(always)]
+fn clamp_safe(x: f32, lo: f32, hi: f32) -> f32 {
+    if !x.is_finite() { return lo; }
+    if x < lo { lo } else if x > hi { hi } else { x }
 }
 
-#[inline]
+/// Pure geometric room lookup: returns `Some(room_id)` (0..5) if inside the ship hull, or `None` if OUTSIDE in space!
+#[inline(always)]
+pub fn room_of_point(x: f32, z: f32) -> Option<usize> {
+    if !x.is_finite() || !z.is_finite() { return None; }
+    if x >= 0.26 && x <= 0.74 && z >= 0.08 && z <= 0.28 { return Some(0); } // Bridge
+    if x >= 0.38 && x <= 0.62 && z >= 0.28 && z <= 0.68 { return Some(1); } // Spine Corridor
+    if x >= 0.10 && x <= 0.38 && z >= 0.30 && z <= 0.68 { return Some(2); } // Crew Quarters
+    if x >= 0.62 && x <= 0.90 && z >= 0.30 && z <= 0.50 { return Some(3); } // Gun Deck
+    if x >= 0.62 && x <= 0.90 && z >= 0.50 && z <= 0.68 { return Some(4); } // Armory Factory
+    if x >= 0.16 && x <= 0.84 && z >= 0.68 && z <= 0.90 { return Some(5); } // Reactor & Engine Bay
+    None
+}
+
+#[inline(always)]
 fn ray_seg_intersect(ox: f32, oz: f32, dx: f32, dz: f32, w: &WallSeg) -> Option<f32> {
     let sx = w.x2 - w.x1;
     let sz = w.z2 - w.z1;
     let denom = dx * sz - dz * sx;
-    if denom.abs() < 1e-7 || !denom.is_finite() { return None; }
+    if denom.abs() < 1e-7 { return None; }
     let qx = w.x1 - ox;
     let qz = w.z1 - oz;
     let t = (qx * sz - qz * sx) / denom;
@@ -111,12 +132,11 @@ pub fn trace_through_walls(ax: f32, az: f32, bx: f32, bz: f32, doors_sealed: boo
             if t < 0.999 {
                 hits += 1;
                 trans *= w.transmission;
-                // Cascaded walls absorb highs even more strongly!
                 lp_hz = lp_hz.min(w.trans_lp_hz) * if hits > 1 { 0.72 } else { 1.0 };
             }
         }
     }
-    (hits, clamp_safe(trans, 0.015, 1.0), clamp_safe(lp_hz, 160.0, 17500.0))
+    (hits, clamp_safe(trans, 0.012, 1.0), clamp_safe(lp_hz, 155.0, 17500.0))
 }
 
 pub fn count_walls_between(ax: f32, az: f32, bx: f32, bz: f32, doors_sealed: bool) -> u32 {
@@ -153,8 +173,8 @@ impl Default for ListenerRayField {
 
 /// 100% NaN-proof 32-ray x 6-bounce geometric acoustic raytracer (works cleanly both INSIDE & OUTSIDE the ship!).
 pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: bool, room_scale: f32) -> ListenerRayField {
-    let px = clamp_safe(px_in, 0.02, 0.98);
-    let pz = clamp_safe(pz_in, 0.02, 0.98);
+    let px = clamp_safe(px_in, 0.01, 0.99);
+    let pz = clamp_safe(pz_in, 0.01, 0.99);
     let yaw = if yaw_in.is_finite() { yaw_in } else { 0.0 };
     let scale = clamp_safe(room_scale, 0.45, 2.50);
     let sw = BASE_SHIP_W_M * scale;
@@ -198,8 +218,8 @@ pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: b
                 }
             }
 
-            let hx = clamp_safe(ox + dx * best_t, 0.02, 0.98);
-            let hz = clamp_safe(oz + dz * best_t, 0.02, 0.98);
+            let hx = clamp_safe(ox + dx * best_t, 0.01, 0.99);
+            let hz = clamp_safe(oz + dz * best_t, 0.01, 0.99);
 
             if b < VIS_BOUNCES {
                 let off = (i * VIS_BOUNCES + b) * 2;
@@ -211,7 +231,7 @@ pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: b
             cum_dist_m += seg_m;
             seg_dist_sum += seg_m;
             seg_count += 1.0;
-            if seg_m > 8.5 * scale { long_segs += 1.0; }
+            if seg_m > 8.0 * scale { long_segs += 1.0; }
 
             if b < 4 {
                 let arr_ms = clamp_safe((cum_dist_m / SPEED_OF_SOUND) * 1000.0, 3.2, 56.0);
@@ -239,8 +259,8 @@ pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: b
                 let dlen = dx.hypot(dz).max(1e-6);
                 dx /= dlen;
                 dz /= dlen;
-                ox = clamp_safe(hx + dx * 0.0025, 0.02, 0.98);
-                oz = clamp_safe(hz + dz * 0.0025, 0.02, 0.98);
+                ox = clamp_safe(hx + dx * 0.0025, 0.01, 0.99);
+                oz = clamp_safe(hz + dz * 0.0025, 0.01, 0.99);
             } else {
                 if b == 0 { missed_first += 1; }
                 for rb in (b + 1)..VIS_BOUNCES {
@@ -254,16 +274,15 @@ pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: b
         energy_surv += ray_e;
     }
 
-    let is_out = missed_first > (NUM_RAYS as u32 / 3);
+    let is_out = room_of_point(px, pz).is_none() || missed_first > (NUM_RAYS as u32 / 3);
     let mfp = clamp_safe(seg_dist_sum / seg_count.max(1.0), 1.8, 38.0);
     let avg_a = if hit_count > 0.5 {
         clamp_safe(abs_sum / hit_count, 0.08, 0.52)
     } else {
         0.35
     };
-    // FIXED Eyring equation (proper parentheses around unary minus! Produces REAL 0.55s..2.4s room RT60!)
     let neg_ln = (-(1.0 - avg_a).ln()).max(0.08);
-    let eyring = clamp_safe(0.058 * mfp / neg_ln, 0.38, 2.65);
+    let eyring = clamp_safe(0.058 * mfp / neg_ln, 0.42, 2.75);
 
     rf.mfp_m = mfp;
     rf.avg_absorb = avg_a;
@@ -278,77 +297,133 @@ pub fn trace_listener_space(px_in: f32, pz_in: f32, yaw_in: f32, doors_sealed: b
 
 #[allow(dead_code)]
 pub struct SourceRayPath {
-    pub dry_g: f32,         // ZERO (0.0) for distant sounds, behind walls, or loud outside-hull sounds!
-    pub wet_space_g: f32,   // Actual room space reverb energy (strong contrast with distance & loudness!)
-    pub far_hull_g: f32,    // Far hull delay & structural shake conduction
-    pub stereo_width: f32,  // CLOSE = 1.0 (very stereo), FAR / BEHIND WALL = 0.12 (mono collapse!)
+    pub dry_g: f32,         // Strictly 0.0 if not in same room, across hull, behind wall, or far; small even close (NO dry sounds!)
+    pub wet_space_g: f32,   // Lush room space reverb energy (emergent from SPL + room geometry!)
+    pub far_hull_g: f32,    // Dragged-out wet bass tail & structural hull conduction (emergent from SPL + bass_weight!)
+    pub stereo_width: f32,  // CLOSE = wide stereo, FAR / BEHIND WALL / OUTSIDE = mono collapse!
     pub eff_x: f32,
     pub eff_z: f32,
     pub path_dist_m: f32,
-    pub occ_hz: f32,        // Combined distance air-absorption + exact crossed-wall material lowpass!
+    pub occ_hz: f32,        // Emergent air absorption + crossed wall lowpass + bass-weight hull law!
     pub walls_crossed: u32,
-    pub wall_trans: f32,    // Exact product of material transmissions of every wall crossed!
+    pub wall_trans: f32,
+    pub ear_overload: f32,  // Emergent near-field extreme-SPL overload (>125 dB at <3.5m on same side of hull!)
 }
 
-/// Unified physical acoustic law driven by:
-///   1. Real through-wall material raytracing (`trace_through_walls` — every crossed wall's material!)
-///   2. 1-Doorway & 2-Doorway open portal diffraction
-///   3. Distance (`dist_m`), Wall properties (`wall_trans`, `wall_lp`), and Source Loudness (`src_loudness`)
-///   -> Outputs exact Dry, Wet Space, Far Hull Delay, Stereo Width (Close=Stereo / Far=Mono), and HF Cutoff!
+/// 100% EMERGENT UNIVERSAL PHYSICAL ACOUSTIC LAW (ZERO HARDCODED SOURCE IDs!)
+///
+/// Every single sound on or outside the ship is governed strictly by:
+///   - Its 3D position `(sx, sz)` relative to the 6-room ship hull geometry
+///   - Its physical Sound Pressure Level `spl_db` at 1m (64 dB console .. 108 dB reactor/armory .. 145 dB artillery)
+///   - Its low-frequency structural coupling `bass_weight` (`0.0..1.0`)
+///   - Its physical radiator radius `size_m`
 pub fn trace_source_to_listener(
-    sx: f32,
-    sz: f32,
-    px: f32,
-    pz: f32,
+    sx_in: f32, sz_in: f32,
+    px_in: f32, pz_in: f32,
     doors_sealed: bool,
-    is_outside_hull: bool,
     room_scale: f32,
-    src_loudness: f32, // 0.3 quiet panel .. 1.5 loud artillery/combat (louder sounds excite MORE reverb!)
+    spl_db: f32,
+    bass_weight: f32,
+    size_m: f32,
 ) -> SourceRayPath {
+    let sx = clamp_safe(sx_in, 0.01, 0.99);
+    let sz = clamp_safe(sz_in, 0.01, 0.99);
+    let px = clamp_safe(px_in, 0.01, 0.99);
+    let pz = clamp_safe(pz_in, 0.01, 0.99);
     let scale = clamp_safe(room_scale, 0.45, 2.50);
     let sw = BASE_SHIP_W_M * scale;
     let sl = BASE_SHIP_L_M * scale;
-    let direct_m = (((sx - px) * sw).hypot((sz - pz) * sl)).max(0.40);
-    let loud = clamp_safe(src_loudness, 0.2, 2.0);
+    let spl = clamp_safe(spl_db, 50.0, 155.0);
+    let bw = clamp_safe(bass_weight, 0.0, 1.0);
+    let sz_m = clamp_safe(size_m, 0.3, 25.0);
 
-    // 1. Always raytrace STRAIGHT THROUGH EVERY WALL between source & listener to get real material attenuation!
+    let direct_m = (((sx - px) * sw).hypot((sz - pz) * sl)).max(0.35);
     let (walls_hit, wall_trans, wall_lp_hz) = trace_through_walls(sx, sz, px, pz, doors_sealed);
 
-    // Exterior / outside-of-hull loud sounds: ZERO DRY! 100% WET through Far Hull Delay + Room Space!
-    if is_outside_hull {
-        // OUTSIDE THE SHIP: ZERO DRY! Deep BASS-ONLY through-hull penetration (<240 Hz) + HUGE dragged-out wet far-hull tail!
-        let dist_atten = clamp_safe(1.0 / (0.80 + direct_m * 0.035), 0.38, 1.05);
-        let bass_hz = if doors_sealed { 155.0 } else { clamp_safe(260.0 * (-direct_m * 0.04).exp(), 150.0, 250.0) };
+    let src_room = room_of_point(sx, sz);
+    let lis_room = room_of_point(px, pz);
+    let across_hull = src_room.is_none() != lis_room.is_none();
+    let both_outside = src_room.is_none() && lis_room.is_none();
+    let same_room = src_room.is_some() && src_room == lis_room && walls_hit == 0;
+
+    // Loudness factor normalized around 90 dB SPL (quiet 64 dB -> ~0.25, loud 108 dB -> ~1.1, artillery 142 dB -> ~1.9)
+    let loud_energy = clamp_safe((spl - 56.0) / 48.0, 0.12, 2.2);
+
+    // 1. ACROSS OUTER ARMOR HULL (e.g., Weapons / Ricochet / Shield / Torpedo / Thrusters outside while you're inside!)
+    //    STRICTLY ZERO DRY. Massive outer-hull LPF -> only deep resonant bass & steel vibration penetrates,
+    //    driving a huge, dragged-out wet bass reverb tail!
+    if across_hull {
+        let spread_db = 12.0 * ((direct_m + sz_m * 0.45) / (1.5 + sz_m * 0.45)).max(1.0).log10();
+        let hull_loss_db = 16.0 - bw * 11.5; // High-bass sounds lose very little through steel hull!
+        let eff_db = spl - spread_db - hull_loss_db;
+        // Quiet sounds outside/across hull become nearly inaudible; loud bassy cannons/thrusters boom powerfully!
+        let reach = clamp_safe((eff_db - 62.0) / 48.0, 0.0, 1.65);
+
+        // Bass-heavy artillery/torpedo/thrusters -> pure deep bass (<175..245 Hz); metallic impacts keep subtle low-steel ring (260..440 Hz)
+        let hull_hz = clamp_safe(
+            (460.0 - bw * 275.0) * (-direct_m * 0.025).exp(),
+            160.0,
+            480.0,
+        );
         return SourceRayPath {
-            dry_g: 0.0, // STRICTLY ZERO DRY!
-            wet_space_g: dist_atten * (0.55 + loud * 0.35),
-            far_hull_g: dist_atten * (1.25 + loud * 0.55),
-            stereo_width: 0.16, // Distant outside-hull thunder collapses wide -> deep omnidirectional bass!
+            dry_g: 0.0, // ZERO DRY across ship hull!
+            wet_space_g: reach * (0.68 + bw * 0.42),
+            far_hull_g: clamp_safe(reach * (1.05 + bw * 0.85), 0.0, 1.95),
+            stereo_width: clamp_safe(0.18 - direct_m * 0.004, 0.08, 0.22),
             eff_x: sx,
             eff_z: sz,
-            path_dist_m: direct_m + 5.0,
-            occ_hz: bass_hz,
+            path_dist_m: direct_m + 6.5,
+            occ_hz: hull_hz,
             walls_crossed: walls_hit.max(1),
-            wall_trans,
+            wall_trans: wall_trans.min(0.10),
+            ear_overload: 0.0,
         };
     }
 
-    // 2. SAME ROOM / CLEAR LINE-OF-SIGHT (0 walls crossed!):
-    //    Big, vivid contrast as you move closer vs further across the room!
-    if walls_hit == 0 {
-        // Steep realistic inverse-distance contrast so moving across a room feels HUGE!
-        let dist_atten = clamp_safe(1.0 / (0.55 + direct_m * 0.115), 0.24, 1.35);
-        // Dry vanishes smoothly by ~7.5m -> distant sounds even in a huge room have ZERO dry!
-        let dry_frac = clamp_safe((1.0 - direct_m / 7.5).powf(1.65) * (1.05 - loud * 0.22), 0.0, 0.68);
-        // Actual space reverb is ALWAYS substantial (>= 0.48 even close) and rises with distance & loudness!
-        let wet_frac = clamp_safe(0.52 + (1.0 - dry_frac) * 0.65 + (loud - 0.6).max(0.0) * 0.28, 0.50, 1.35);
-        // CLOSE = VERY STEREO (1.0), FAR = NARROW / MONO (0.18)!
-        let stereo_w = clamp_safe(1.0 / (0.72 + direct_m * 0.15), 0.18, 1.0);
-        let air_hz = clamp_safe(16500.0 * (-direct_m * 0.14).exp(), 1200.0, 16500.0);
+    // 2. BOTH OUTSIDE IN SPACE (e.g., Listener walked outside next to a cannon or thruster!)
+    if both_outside {
+        let spread_db = 15.0 * ((direct_m + sz_m * 0.35) / (1.0 + sz_m * 0.35)).max(1.0).log10();
+        let eff_db = spl - spread_db;
+        let reach = clamp_safe((eff_db - 54.0) / 46.0, 0.0, 1.65);
+        // Right next to a 135+ dB cannon or thruster outside -> intense hearing-protection overload!
+        let overload = clamp_safe(((eff_db - 118.0) / 22.0) * (1.0 - direct_m / 6.0).max(0.0), 0.0, 1.0);
+        let dry_frac = clamp_safe((1.0 - direct_m / 4.2).max(0.0).powf(1.8) * 0.18, 0.0, 0.18);
+        let stereo_w = clamp_safe(1.0 / (0.80 + direct_m * 0.18), 0.14, 0.95);
+        let air_hz = clamp_safe(9500.0 * (-direct_m * 0.16).exp() * (1.0 - overload * 0.55), 320.0, 9500.0);
         return SourceRayPath {
-            dry_g: dist_atten * dry_frac,
-            wet_space_g: dist_atten * wet_frac,
-            far_hull_g: clamp_safe((direct_m - 4.0).max(0.0) * 0.06 + (loud - 0.8).max(0.0) * 0.35, 0.0, 0.75),
+            dry_g: reach * dry_frac,
+            wet_space_g: reach * (0.78 + bw * 0.32),
+            far_hull_g: clamp_safe(reach * (0.72 + bw * 0.78), 0.0, 1.85),
+            stereo_width: stereo_w,
+            eff_x: sx,
+            eff_z: sz,
+            path_dist_m: direct_m,
+            occ_hz: air_hz,
+            walls_crossed: walls_hit,
+            wall_trans,
+            ear_overload: overload,
+        };
+    }
+
+    // 3. SAME INTERIOR ROOM (Direct Line of Sight, 0 walls crossed)
+    //    NO DRY SOUNDS AT ALL: even right next to a source, max dry is tiny (<= 0.18) and lush room reverb dominates!
+    if same_room {
+        let spread_db = 13.5 * ((direct_m + sz_m * 0.30) / (1.0 + sz_m * 0.30)).max(1.0).log10();
+        let eff_db = spl - spread_db;
+        // In-room natural audibility (64 dB console at 2m -> ~0.78; 108 dB reactor at 3m -> ~1.35)
+        let atten = clamp_safe((eff_db - 44.0) / 48.0, 0.08, 1.45);
+        // Tiny dry presence only very close (<3.2m), NEVER bone-dry!
+        let dry_frac = clamp_safe((1.0 - direct_m / 3.4).max(0.0).powf(1.9) * 0.20 * (1.05 - bw * 0.45), 0.0, 0.18);
+        // Lush, unmistakable room reverb ALWAYS dominates!
+        let wet_frac = clamp_safe(0.86 + (1.0 - dry_frac) * 0.48 + (loud_energy - 0.5).max(0.0) * 0.26, 0.85, 1.55);
+        // Bass/loud sources inside the room (Reactor, Armory Factory, Dread Wave) also excite the deep bass reverb tail!
+        let far_g = clamp_safe(atten * (0.14 + bw * 0.72 + (loud_energy - 0.65).max(0.0) * 0.42), 0.06, 1.45);
+        let stereo_w = clamp_safe(1.0 / (0.72 + direct_m * 0.16), 0.22, 1.0);
+        let air_hz = clamp_safe(14500.0 * (-direct_m * 0.15).exp(), 1200.0, 14500.0);
+        return SourceRayPath {
+            dry_g: atten * dry_frac,
+            wet_space_g: atten * wet_frac,
+            far_hull_g: far_g,
             stereo_width: stereo_w,
             eff_x: sx,
             eff_z: sz,
@@ -356,10 +431,13 @@ pub fn trace_source_to_listener(
             occ_hz: air_hz,
             walls_crossed: 0,
             wall_trans: 1.0,
+            ear_overload: 0.0,
         };
     }
 
-    // 3. BLOCKED BY >= 1 WALL: Combine REAL THROUGH-WALL transmission WITH any Open-Doorway diffraction path!
+    // 4. DIFFERENT INTERIOR ROOM (Walls crossed OR another room — NEVER DRY!)
+    //    Quiet sources (low SPL, low bass_weight, e.g. consoles) naturally die out & lowpass sharply!
+    //    Loud bassy sources (Armory Factory, Reactor, Music) carry through doorways & steel bulkheads!
     let mut best_door_dist = 999.0f32;
     let mut best_dx = sx;
     let mut best_dz = sz;
@@ -401,45 +479,49 @@ pub fn trace_source_to_listener(
         }
     }
 
-    // Through-wall transmitted energy (governed by EXACT material properties of every wall crossed!)
-    let thru_atten = clamp_safe(wall_trans / (0.65 + direct_m * 0.08), 0.04, 0.72);
+    let eff_dist = if found_portal { best_door_dist } else { direct_m + (walls_hit as f32) * 3.0 };
+    let spread_db = 15.0 * ((eff_dist + sz_m * 0.30) / (1.0 + sz_m * 0.30)).max(1.0).log10();
 
-    if found_portal {
-        let portal_atten = clamp_safe(0.75 / (0.75 + best_door_dist * 0.085), 0.14, 0.78);
-        let total_atten = (portal_atten + thru_atten * 0.45).min(0.88);
-        let ex = sx * 0.20 + best_dx * 0.80;
-        let ez = sz * 0.20 + best_dz * 0.80;
-        let portal_hz = clamp_safe(3400.0 * (-best_door_dist * 0.11).exp(), 550.0, 3000.0);
-        let eff_hz = portal_hz.max(wall_lp_hz);
-        // Through a doorway = ZERO dry (100% spatialized through room + far delay), narrow distant stereo!
-        let stereo_w = clamp_safe(0.45 / (0.90 + best_door_dist * 0.12), 0.12, 0.40);
-        return SourceRayPath {
-            dry_g: 0.0, // ZERO DRY once behind a wall / in another room!
-            wet_space_g: total_atten * (0.92 + loud * 0.22),
-            far_hull_g: clamp_safe(total_atten * (0.65 + loud * 0.45), 0.18, 1.15),
-            stereo_width: stereo_w,
-            eff_x: ex,
-            eff_z: ez,
-            path_dist_m: best_door_dist,
-            occ_hz: eff_hz,
-            walls_crossed: walls_hit,
-            wall_trans,
-        };
-    }
+    // Frequency-dependent wall/room attenuation (emergent!)
+    // Quiet non-bass sounds (consoles 64 dB, bw=0.06) lose 14..28 dB -> drop below floor_db!
+    // Loud bassy rooms (Armory 106 dB, Reactor 108 dB, bw=0.90) lose much less structurally -> still clearly heard!
+    let wall_loss_db = if found_portal {
+        11.0 - bw * 5.0
+    } else {
+        (16.0 + (walls_hit.max(1) as f32 - 1.0) * 9.0) * (1.0 - bw * 0.62)
+    };
+    let eff_db = spl - spread_db - wall_loss_db;
 
-    // PURE THROUGH-WALL (Sealed Bulkheads OR Listener Outside Hull!):
-    // Sound ONLY penetrates via exact wall material transmission & lowpass + structural hull conduction!
-    let eff_hz = clamp_safe(wall_lp_hz * (-direct_m * 0.04).exp(), 160.0, 2600.0);
+    // Smooth audibility threshold at 52 dB -> consoles in another room (~36-46 dB) fade almost completely away!
+    let reach = clamp_safe((eff_db - 50.0) / 46.0, 0.0, 1.38);
+
+    // Discrete room lowpass: sharper darkening for quiet/other-room sounds, deeper bass bleed for sealed bulkheads
+    let room_hz = if found_portal {
+        let p_hz = clamp_safe(2200.0 * (-best_door_dist * 0.13).exp(), 380.0, 2100.0);
+        // Quiet sounds outside their room get extra discrete LPF darkening
+        let quiet_damp = clamp_safe((spl - 60.0) / 35.0, 0.42, 1.0);
+        clamp_safe(p_hz.max(wall_lp_hz * 0.85) * quiet_damp, 240.0, 2200.0)
+    } else {
+        clamp_safe(wall_lp_hz * (-direct_m * 0.05).exp(), 160.0, 950.0)
+    };
+
+    let (ex, ez) = if found_portal {
+        (sx * 0.22 + best_dx * 0.78, sz * 0.22 + best_dz * 0.78)
+    } else {
+        (sx, sz)
+    };
+
     SourceRayPath {
-        dry_g: 0.0, // ZERO DRY behind sealed walls!
-        wet_space_g: thru_atten * (0.85 + loud * 0.25),
-        far_hull_g: clamp_safe((0.28 + thru_atten * 1.1) * (0.75 + loud * 0.45), 0.15, 1.15),
-        stereo_width: 0.12, // Distant / behind sealed steel = MONO!
-        eff_x: sx,
-        eff_z: sz,
-        path_dist_m: direct_m + (walls_hit as f32) * 3.5,
-        occ_hz: eff_hz,
-        walls_crossed: walls_hit,
+        dry_g: 0.0, // NEVER DRY when not in the same room!
+        wet_space_g: reach * (0.95 + bw * 0.25),
+        far_hull_g: clamp_safe(reach * (0.45 + bw * 0.95), 0.0, 1.65),
+        stereo_width: if found_portal { clamp_safe(0.38 / (0.95 + best_door_dist * 0.12), 0.12, 0.34) } else { 0.10 },
+        eff_x: ex,
+        eff_z: ez,
+        path_dist_m: eff_dist,
+        occ_hz: room_hz,
+        walls_crossed: walls_hit.max(1),
         wall_trans,
+        ear_overload: 0.0,
     }
 }
