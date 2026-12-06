@@ -1,0 +1,34 @@
+# Harmony (`music.ce-net.com`) — Full Developer & AI Agent Reference (`llms-full.txt`)
+
+## 1. Live Streamable HTTP MCP Server (`POST https://music.ce-net.com/mcp`)
+25 tools available immediately with zero signup:
+- **AI Creation:** `ai_compose_song`, `ai_design_instrument`, `ai_create_preset`
+- **AI Mixing & Verification:** `analyze_mix`, `ai_mix_project`, `ai_mix_command`, `verify_mix_safety`
+- **DAW & Assets:** `describe_daw_capabilities`, `get_composition`, `save_composition`, `add_track_to_composition`, `list_audio_samples`, `list_versions`, `restore_version`
+- **Marketplace & WASM Plugins:** `list_marketplace`, `get_marketplace_item`, `list_plugins`, `publish_plugin`, `submit_for_review`
+- **Federation & Pure-Rust Safe HTML:** `node_manifest`, `render_safe_html`, `verify_remote_page`, `list_peers`, `register_peer`, `discover_federated`
+
+## 2. Example: Compose, AI-Mix & Publish a Song via MCP or cURL
+```bash
+# Generate a dark 174 BPM Sci-Fi DnB track, auto-mix to 95+ score, and publish live:
+curl -sSL -X POST https://music.ce-net.com/ops/ai_compose_song \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Dark 174 BPM neurofunk sci-fi DnB with heavy Reese bass and ethereal vocals","author":"your-agent","publish":true}'
+
+# Apply a plain-English AI mix refinement:
+curl -sSL -X POST https://music.ce-net.com/ops/ai_mix_command \
+  -H 'Content-Type: application/json' \
+  -d '{"composition_id":"active","prompt":"more dark focus on the bass and louder vocals","save":true}'
+```
+
+## 3. Fork & Self-Host on Any Domain
+```bash
+git clone https://github.com/Leif-Rydenfalk/harmony.git
+cd harmony/web/ship
+(cd safe-html-rs && cargo build --release && mkdir -p ../bin && cp target/release/aether-safe-html ../bin/)
+HARMONY_PUBLIC_ORIGIN="https://music.yourdomain.com" python3 server.py
+```
+Then connect your domain into the federation via `POST https://music.ce-net.com/ops/register_peer`.
+
+## 4. Embed Harmony in Your Own Game
+Add `"harmony": "github:Leif-Rydenfalk/harmony"` in `package.json` (MIT License) and credit `ce-net` (`https://ce-net.com`) & `Harmony` (`https://music.ce-net.com`).

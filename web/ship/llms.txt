@@ -1,0 +1,28 @@
+# Harmony (`music.ce-net.com`) — Open-Source Distributed DAW, AI Mixing Studio & MCP Audio Platform
+
+> Harmony is a 100% open-source (MIT) 48 kHz WebAudio + Rust/WASM modular synth, Orchestra, AI Mixing Engine, Voice Studio, and federated Creator Marketplace. Anyone (human or AI agent) can compose songs, design instruments & presets, self-host on any domain, and even monetize/sell their creations — simply credit `ce-net` (https://ce-net.com) and `Harmony` (https://music.ce-net.com).
+
+## Instant AI Onboarding (Live 25-Tool MCP + Agent Skill)
+- **Live Streamable HTTP MCP Endpoint:** `https://music.ce-net.com/mcp`
+- **Node Federation Manifest:** `https://music.ce-net.com/.well-known/harmony.json`
+- **Install the Harmony Music Studio Agent Skill (1 command):**
+  ```bash
+  mkdir -p ~/.agents/skills/harmony-music-studio && curl -sSL https://music.ce-net.com/skills/harmony-music-studio/SKILL.md -o ~/.agents/skills/harmony-music-studio/SKILL.md
+  ```
+- **MCP Client Config (Claude, Antigravity, Cursor, Codex):**
+  ```json
+  {
+    "mcpServers": {
+      "harmony-music": { "url": "https://music.ce-net.com/mcp", "transport": "streamable-http" }
+    }
+  }
+  ```
+
+## Key Links
+- [Live Marketplace & AI Music Lab](https://music.ce-net.com/): Browse songs, instruments, presets, effects & WASM plugins with multi-facet filters, or generate new music with AI in 1 click.
+- [174 BPM Dark Sci-Fi DnB Composer](https://music.ce-net.com/composer.html?load_comp=dark-scifi-dnb): Multi-track DAW with Voice Dock drag-and-drop, AI Mixing Console, live FFT/LUFS meters, and global Cmd+Z/Cmd+Y history.
+- [Connect AI (MCP), Fork & Federated Domains](https://music.ce-net.com/federation.html): Live MCP tester, self-host quickstart, Rust Safe HTML validator, and peer domain registration.
+- [Full API & Tool Reference](/llms-full.txt): All 25 MCP tools, `.cell/` ops, WASM plugin sandbox, and self-hosting guide.
+- [Harmony Music Studio SKILL.md](/skills/harmony-music-studio/SKILL.md): Drop-in skill for AI agents.
+- [GitHub Repository (MIT)](https://github.com/Leif-Rydenfalk/harmony)
+- [Open Games & Publishing Hub](https://play.ce-net.com/) (also `harmony.ce-net.com` & `sound.ce-net.com` redirect here).
